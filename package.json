@@ -242,6 +242,7 @@
     "lint-staged": "17.6.3",
     "local-ssl-proxy": "2.0.5",
     "nx": "24.1.0",
+    "oxc-transform-react": "0.156.0",
     "playwright": "1.65.1",
     "prettier": "3.10.1",
     "prettier-eslint": "17.1.3",
