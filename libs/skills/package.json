@@ -14,7 +14,8 @@
       "development": "./src/context-tools/index.ts",
       "types": "./dist/context-tools/index.d.ts",
       "default": "./dist/context-tools/index.js"
-    }
+    },
+    "./encode-url-jev": "./dist/encode-url-jev/index.js"
   },
   "main": "./dist/index.js",
   "engines": {
@@ -28,7 +29,9 @@
     "@globalfishingwatch/data-transforms": "workspace:^",
     "@globalfishingwatch/datasets-client": "workspace:^",
     "@globalfishingwatch/dataviews-client": "workspace:^",
+    "@globalfishingwatch/i18n-labels": "workspace:^",
     "@platform/config": "workspace:^",
-    "@tanstack/router-core": "1.x"
+    "@tanstack/router-core": "1.x",
+    "@typesafe-ai/sdk": "~0.6.0"
   }
 }
