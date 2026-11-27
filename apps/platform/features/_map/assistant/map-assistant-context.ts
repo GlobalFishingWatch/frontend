@@ -1,6 +1,7 @@
 import { isNil, omitBy } from 'es-toolkit'
 
 import type { ApiEvent, Dataset, TrackSegment } from '@globalfishingwatch/api-types'
+import { DataviewType } from '@globalfishingwatch/api-types'
 import type { DeckLayerAtom } from '@globalfishingwatch/deck-layer-composer'
 import { deckLayersAtom } from '@globalfishingwatch/deck-layer-composer'
 import type {
@@ -316,6 +317,46 @@ type VesselLike = { id?: string; name?: string; shipname?: string; flag?: string
 const pickVessel = (vessel?: VesselLike) =>
   vessel && { id: vessel.id, name: vessel.name ?? vessel.shipname, flag: vessel.flag }
 
+const roundOptional = (n?: number) => (Number.isFinite(n) ? round(n as number) : undefined)
+
+const pickRfmoAuthorization = ({ rfmo, authorized }: { rfmo: string; authorized: boolean }) => ({
+  rfmo,
+  authorized,
+})
+
+/** One event as the popups and the vessel profile show it. Shared with the vessel profile tools */
+export function getSingleEventSummary(event: ApiEvent) {
+  const { encounter } = event
+  return {
+    id: event.id,
+    type: event.type,
+    start: toISO(event.start),
+    end: toISO(event.end),
+    position: event.position && [round(event.position.lon), round(event.position.lat)],
+    vessel: pickVessel(event.vessel),
+    encounteredVessel: pickVessel(encounter?.vessel),
+    port: event.port_visit?.intermediateAnchorage?.name ?? event.port?.name,
+    durationHrs: roundOptional(
+      event.port_visit?.durationHrs ?? event.loitering?.totalTimeHours ?? event.gap?.durationHours
+    ),
+    distanceFromShoreKm: roundOptional(
+      event.distances?.startDistanceFromShoreKm ?? event.loitering?.averageDistanceFromShoreKm
+    ),
+    nextPort: event.vessel?.nextPort?.name ?? event.nextPort?.name,
+    encounteredVesselNextPort: encounter?.vessel?.nextPort?.name,
+    ...(encounter && {
+      authorization: {
+        status: encounter.authorizationStatus,
+        rfmos: encounter.regionAuthorizations?.map(pickRfmoAuthorization),
+        vessels: encounter.vesselAuthorizations?.map(({ id, authorizations }) => ({
+          id,
+          rfmos: authorizations.map(pickRfmoAuthorization),
+        })),
+      },
+    }),
+  }
+}
+
 function getEventSummary(apiEvent: ExtendedFeatureEvent | VesselEventPickingObject) {
   if ('vessels' in apiEvent) {
     // events grouped by vessel (e.g. port visits in one port)
@@ -330,18 +371,7 @@ function getEventSummary(apiEvent: ExtendedFeatureEvent | VesselEventPickingObje
         .map((v) => ({ ...pickVessel(v), events: v.events })),
     }
   }
-  const event = apiEvent as ApiEvent
-  return {
-    id: event.id,
-    type: event.type,
-    start: toISO(event.start),
-    end: toISO(event.end),
-    position: event.position && [round(event.position.lon), round(event.position.lat)],
-    vessel: pickVessel(event.vessel),
-    encounteredVessel: pickVessel(event.encounter?.vessel),
-    port: event.port_visit?.intermediateAnchorage?.name ?? event.port?.name,
-    durationHrs: event.port_visit?.durationHrs,
-  }
+  return getSingleEventSummary(apiEvent as ApiEvent)
 }
 
 function getClickedFeatureSummary(feature: SliceExtendedFeature, datasets: Dataset[]) {
@@ -357,6 +387,16 @@ function getClickedFeatureSummary(feature: SliceExtendedFeature, datasets: Datas
     case 'vessel-event':
       return { ...base, event: getEventSummary(feature) }
     case 'fourwings-cell': {
+      if (feature.subcategory === DataviewType.FourwingsVector) {
+        const [speed, direction] = feature.aggregatedValues || []
+        return {
+          ...base,
+          cellCenter: getCellCenter(feature.coordinates).map(round),
+          speed: roundOptional(speed),
+          directionDeg: roundOptional(direction),
+          unit: feature.sublayers?.[0]?.unit,
+        }
+      }
       // activity / detections / environment cell, with the vessels the API returned for it
       return {
         ...base,
@@ -388,6 +428,21 @@ function getClickedFeatureSummary(feature: SliceExtendedFeature, datasets: Datas
         value: properties.value,
       }
     }
+    case 'vessel-track':
+      // a point of a vessel track: time, speed and depth as the popup shows them
+      return {
+        ...base,
+        trackPoint: {
+          name: feature.title,
+          vesselId: feature.vesselId,
+          timestamp: toISO(feature.timestamp),
+          speedKnots: roundOptional(feature.speed),
+          depthM: roundOptional(feature.depth),
+          courseDeg: roundOptional(feature.course),
+        },
+      }
+    case 'bathymetry-contour':
+      return { ...base, elevationM: feature.properties?.elevation }
     case 'context':
     case 'user':
       return {
