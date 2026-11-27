@@ -4,15 +4,10 @@ import { useAtomValue } from 'jotai'
 
 import { getUTCDate } from '@globalfishingwatch/data-transforms'
 import { getMergedDataviewId } from '@globalfishingwatch/dataviews-client'
-import {
-  deckLayerInstancesAtom,
-  getAvailableIntervalsInDataviews,
-  useFourwingsLayer,
-} from '@globalfishingwatch/deck-layer-composer'
+import { deckLayerInstancesAtom, useFourwingsLayer } from '@globalfishingwatch/deck-layer-composer'
 import type { FourwingsColorObject, FourwingsLayer } from '@globalfishingwatch/deck-layers'
-import { getFourwingsChunk, getSublayersVisibleValuesHash } from '@globalfishingwatch/deck-layers'
+import { getSublayersVisibleValuesHash } from '@globalfishingwatch/deck-layers'
 import { isMultiHueColorRampId, rgbaToString } from '@globalfishingwatch/deck-layers/utils'
-import { FOURWINGS_REAL_TIME_INTERVALS } from '@globalfishingwatch/deck-loaders'
 import type { ActivityTimeseriesFrame, TimebarColorScale } from '@globalfishingwatch/timebar'
 import { useTimebar } from '@globalfishingwatch/timebar'
 
@@ -24,14 +19,9 @@ import {
 import { selectViewport } from 'features/_map/workspace/selectors/app.viewport.selectors'
 import { selectIsRealTimeMode } from 'features/_map/workspace/workspace.selectors'
 
-import {
-  getColorScaleHash,
-  getGraphDataFromFourwingsHeatmap,
-  getGraphDataFromFourwingsPositions,
-  getLegendColorScale,
-} from './timebar.utils'
+import { getColorScaleHash, getLegendColorScale } from './timebar.utils'
+import { getHeatmapActivityFrames, getTimebarChunk } from './timebar-frames'
 
-const EMPTY_ACTIVITY_DATA = [] as ActivityTimeseriesFrame[]
 const lastLegendRampByLayer = new Map<string, { domain: number[]; colors: string[] }>()
 
 export const useHeatmapActivityGraph = () => {
@@ -49,20 +39,7 @@ export const useHeatmapActivityGraph = () => {
   const start = getUTCDate(rangeStart).getTime()
   const end = getUTCDate(rangeEnd).getTime()
   const id = dataviews?.length ? getMergedDataviewId(dataviews) : ''
-  const availableIntervals = isRealTimeMode
-    ? FOURWINGS_REAL_TIME_INTERVALS
-    : getAvailableIntervalsInDataviews(dataviews)
-  const chunk = getFourwingsChunk({
-    start,
-    end,
-    availableIntervals,
-    ...(isRealTimeMode &&
-      realTimeTimerange && {
-        intervalCacheMode: 'NONE',
-        bufferedStartTime: getUTCDate(realTimeTimerange.start).getTime(),
-        bufferedEndTime: getUTCDate(realTimeTimerange.end).getTime(),
-      }),
-  })
+  const chunk = getTimebarChunk({ start, end, dataviews, isRealTimeMode, realTimeTimerange })
   const fourwingsActivityLayer = useFourwingsLayer(id)
   const { loaded, instance } = fourwingsActivityLayer || {}
   const layerInstances = useAtomValue(deckLayerInstancesAtom)
@@ -93,26 +70,8 @@ export const useHeatmapActivityGraph = () => {
   }, [id, colorScaleHash])
 
   const onViewportDataChange = useEffectEvent(() => {
-    if (!loaded || !instance) {
-      return
-    }
-    const { sublayers, aggregationOperation } = instance.props
-    const range = { start: chunk.bufferedStart, end: chunk.bufferedEnd, interval: chunk.interval }
-    if (visualizationMode === 'positions') {
-      const positions = instance.getViewportPositions()
-      setData(
-        getGraphDataFromFourwingsPositions(positions, {
-          ...range,
-          sublayersLength: sublayers.length,
-        }) || EMPTY_ACTIVITY_DATA
-      )
-    } else {
-      const cells = instance.getViewportData({ onlyValuesAndStartFrame: true })
-      setData(
-        cells?.length
-          ? getGraphDataFromFourwingsHeatmap(cells, { ...range, sublayers, aggregationOperation })
-          : EMPTY_ACTIVITY_DATA
-      )
+    if (loaded && instance) {
+      setData(getHeatmapActivityFrames(instance, chunk, visualizationMode))
     }
   })
 
