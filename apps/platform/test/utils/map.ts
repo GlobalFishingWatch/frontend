@@ -217,11 +217,13 @@ export async function openMapPopupAt({
   router,
   longitude,
   latitude,
+  timeout = 20000,
 }: {
   jotaiStore: JotaiStore
   router: MapRouter
   longitude: number
   latitude: number
+  timeout?: number
 }) {
   await waitForMapViewport(jotaiStore)
   await waitForLayersLoaded(jotaiStore)
@@ -234,7 +236,9 @@ export async function openMapPopupAt({
     search: (prev: QueryParams) => ({ ...prev, clickedCoordinates }),
   }
   await router.navigate(options)
-  await expect.element(page.getByTestId(MAP_POPUP_TESTID).first()).toBeVisible()
+  // the app re-picks the clicked point once its layers settle (useClickedEventUrlSync allows 30s);
+  // the 5s poll default is too short on a CI worker
+  await expect.element(page.getByTestId(MAP_POPUP_TESTID).first(), { timeout }).toBeVisible()
 }
 
 type MapRouter = Awaited<ReturnType<typeof render>>['router']
