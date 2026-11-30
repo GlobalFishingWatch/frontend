@@ -53,6 +53,18 @@ on 3003 and reuse `src/paths.ts` URL shapes; anything worth keeping becomes a sp
 
 Vitest is not an alternative — see [[platform-testing]].
 
+## CI reports are uploaded encrypted (since 2026-11-30)
+
+Artifacts of this public repo are downloadable by anyone, and a Playwright report holds the test
+user's credentials (traces record form fills, network headers and page snapshots). On failure, both
+e2e workflows run `scripts/report-crypt.sh encrypt` and upload only `playwright-report.tar.gz.enc`
+(`if-no-files-found: error`, so a missing key means no upload, never a plain one). Key:
+`PLAYWRIGHT_REPORT_KEY`, a repository secret, shared through the team password manager.
+
+Read a CI report with `pnpm nx show-report:ci platform-e2e --run=<run id>`. It needs `gh` auth and
+`PLAYWRIGHT_REPORT_KEY` in `apps/platform-e2e/.env` (Nx loads it), and it replaces the local
+`playwright-report`. Never upload `playwright-report` or `test-results` unencrypted.
+
 ## Anything that auto-opens on first visit must be added to `disableWelcomePopups`
 
 `src/fixtures.ts` applies `helpers/modals.ts#disableWelcomePopups` as an **auto** fixture, so every

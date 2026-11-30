@@ -53,12 +53,23 @@ jobs:
         # Chromium and WebKit stay headless and ignore it.
         run: xvfb-run -a pnpm exec playwright test --workers=1 --grep "@smoke|@extended"
 
+      # Artifacts of a public repo are public and the report holds credentials. Read it with
+      # `pnpm nx show-report:ci platform-e2e --run=<run id>`
+      - name: Encrypt Playwright report
+        if: failure()
+        run: apps/platform-e2e/scripts/report-crypt.sh encrypt playwright-report.tar.gz.enc
+        env:
+          PLAYWRIGHT_REPORT_KEY: ${{ secrets.PLAYWRIGHT_REPORT_KEY }}
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report-${{ github.run_id }}
-          path: apps/platform-e2e/playwright-report
+          path: playwright-report.tar.gz.enc
+          # Never fall back to the plain report: no key, no upload
+          if-no-files-found: error
+          retention-days: 7
 
   notify-failure:
     name: Notify Slack on failure
