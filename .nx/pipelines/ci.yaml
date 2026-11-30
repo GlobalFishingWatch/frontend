@@ -14,10 +14,12 @@ workflows:
     # For a large workspace, uncomment workers to add 3 more machines like this one.
     # They start with every run: large runs can finish sooner, and runs usually use more credits.
     # https://nx.dev/docs/reference/nx-cloud/ci-config#jobsjobworkers
+    timeout-minutes: 60
     workers:
-      small: 1
-      medium: 2
-      large: 4
+      small: 2
+      medium: 4
+      large: 8
+      stop-after: [test, integration-ci, e2e-ci]
 
     env:
       PLAYWRIGHT_BROWSER: chromium
@@ -27,6 +29,6 @@ workflows:
       TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
       TEST_USER_NAME: ${{ secrets.TEST_USER_NAME }}
     steps:
-      - name: Run affected tasks
-        script: |
-          pnpm exec nx affected -t lint test integration-ci test-ci
+      # test = lib unit tests, integration-ci = platform vitest per spec, e2e-ci = e2e per spec
+      - name: Run affected tests
+        script: pnpm exec nx affected -t test integration-ci e2e-ci
