@@ -52,7 +52,10 @@ export async function waitForLayersLoaded(
         `[layers] ${Math.round(now - start)}ms loading: [${pending.join(', ')}] missing: [${missing.join(', ')}]`
       )
     }
-    if (!pending.length && !missing.length && Object.keys(layers).length > 0) {
+    // a basemap alone is not "loaded": the data layers register a few renders later, and on a slow
+    // worker this check used to pass before the vessel track even existed
+    const hasDataLayers = Object.keys(layers).some((id) => !id.startsWith('basemap'))
+    if (!pending.length && !missing.length && hasDataLayers) {
       loadedSince ??= now
       if (now - loadedSince >= settleMs) return
     } else {
@@ -228,6 +231,19 @@ export async function openMapPopupAt({
   await waitForMapViewport(jotaiStore)
   await waitForLayersLoaded(jotaiStore)
   await waitForViewportSettled(jotaiStore)
+  // the app picks the URL point once and gives up if nothing is drawn there yet, so wait until it is
+  await vi.waitFor(
+    () => {
+      const deck = jotaiStore.get(mapInstanceAtom)
+      const viewport = deck?.getViewports?.().find((v: { id?: string }) => v.id === MAP_VIEW_ID)
+      const [x, y] = viewport?.project([longitude, latitude]) || []
+      const picked = deck?.pickMultipleObjects({ x, y, radius: 0 }) || []
+      if (!picked.some((info) => info.layer && !info.layer.id.startsWith('basemap'))) {
+        throw new Error(`Nothing pickable at ${longitude}, ${latitude} yet`)
+      }
+    },
+    { timeout, interval: 500 }
+  )
   const clickedCoordinates: [number, number] = [longitude, latitude]
   const options: NavigateOptions & {
     search?: QueryParams | ((prev: QueryParams) => QueryParams)
