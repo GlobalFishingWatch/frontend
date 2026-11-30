@@ -44,10 +44,12 @@ export function setMapCoordinates(
   jotaiStore: ReturnType<typeof useStore>,
   coordinates: Partial<ViewStateMap<MapView>>
 ) {
-  if (jotaiStore.get(boundsAtom).isTransitioning) return
-  const viewState = getSafeViewState(coordinates)
-  jotaiStore.set(viewStateAtom, (prev) => ({ ...prev, ...viewState }))
-  jotaiStore.get(mapInstanceAtom)?.setProps({ viewState: viewState as ViewStateMap<MapView> })
+  if (jotaiStore.get(boundsAtom).isTransitioning) {
+    return
+  }
+  jotaiStore.set(viewStateAtom, (prev) => ({ ...prev, ...getSafeViewState(coordinates) }))
+  const viewState = jotaiStore.get(viewStateAtom) as ViewStateMap<MapView>
+  jotaiStore.get(mapInstanceAtom)?.setProps({ viewState })
 }
 
 // Hook to set only the map coordinates (longitude, latitude and zoom)
