@@ -53,6 +53,19 @@ on 3003 and reuse `src/paths.ts` URL shapes; anything worth keeping becomes a sp
 
 Vitest is not an alternative — see [[platform-testing]].
 
+## Turnstile is stubbed in every spec (since 2026-11-27)
+
+Headless Chromium gets Cloudflare's interactive challenge, so logged-in specs stalled behind the
+"Confirm you're human" modal whenever the session refreshed in the browser. That happens in the
+map, report, workspace and user specs too, not only `LoginFlow` (measured 2026-11-27: 10 widget
+loads in one full run). `GFWAPI` solves the widget in
+the browser before the request leaves, so the block is client-side. `src/fixtures.ts` applies
+`helpers/captcha.ts#stubTurnstile` as an auto fixture: it serves a fake `api.js` that solves every
+widget at once.
+
+If a spec starts failing with `invalid captcha` while the stub is active, ask the API team.
+Do not add a captcha exemption for the test user on your own.
+
 ## Anything that auto-opens on first visit must be added to `disableWelcomePopups`
 
 `src/fixtures.ts` applies `helpers/modals.ts#disableWelcomePopups` as an **auto** fixture, so every

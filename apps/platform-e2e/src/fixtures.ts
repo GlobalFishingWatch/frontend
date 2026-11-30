@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/rules-of-hooks -- Playwright fixture `use`, not a React hook */
 import { test as base } from 'playwright/test'
 
+import { stubTurnstile } from './helpers/captcha'
 import { setLowResActivityTiles } from './helpers/map'
 import { disableWelcomePopups } from './helpers/modals'
 import { deleteUserResources, getCreatedUserResourceUrl } from './helpers/user-resources'
@@ -18,6 +19,7 @@ export const test = base.extend<{
   vesselProfilePage: VesselProfilePage
   welcomePopupsDisabled: void
   lowResActivityTiles: void
+  turnstileStubbed: void
   userResourcesCleanup: void
 }>({
   // The test user is shared by every run, so whatever a spec creates (datasets, workspaces,
@@ -51,6 +53,13 @@ export const test = base.extend<{
   lowResActivityTiles: [
     async ({ page }, use) => {
       await setLowResActivityTiles(page)
+      await use()
+    },
+    { auto: true },
+  ],
+  turnstileStubbed: [
+    async ({ context }, use) => {
+      await stubTurnstile(context)
       await use()
     },
     { auto: true },
