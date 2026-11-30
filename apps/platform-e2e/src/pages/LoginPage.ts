@@ -195,7 +195,9 @@ export class LoginPage {
   }
 
   async expectUserVisible() {
-    await expect(this.page.getByText(this.TEST_USER_NAME)).toBeVisible()
+    await expect(
+      this.page.getByRole('paragraph').filter({ hasText: this.TEST_USER_NAME })
+    ).toBeVisible()
     await expect(this.page.getByText(this.TEST_USER_EMAIL)).toBeVisible()
   }
 
