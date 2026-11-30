@@ -53,7 +53,7 @@ export class WorkspacePage {
     this.saveAsNewWorkspaceOption = page.getByText('Save as a new workspace')
     this.saveWorkspaceHeading = page.getByRole('heading', { name: SAVE_WORKSPACE_LABEL })
     this.workspaceNameInput = page.getByTestId(CREATE_WORKSPACE_NAME_TESTID)
-    this.dynamicTimeRangeOption = page.getByText('Dynamic')
+    this.dynamicTimeRangeOption = page.getByText('Dynamic', { exact: true })
     this.daysFromLatestUpdateInput = page.getByLabel(DAYS_FROM_LATEST_UPDATE_LABEL)
     this.createWorkspaceButton = page.getByText('Create new workspace')
     this.userWorkspacesTab = page.getByTestId(USER_WORKSPACES_TAB_TESTID)
@@ -64,14 +64,6 @@ export class WorkspacePage {
 
   private userWorkspaceRow(name: string) {
     return this.page.getByRole('listitem').filter({ hasText: name })
-  }
-
-  async setFixedTime(time: Date) {
-    await this.page.clock.setFixedTime(time)
-  }
-
-  async open(path: string) {
-    await this.page.goto(path)
   }
 
   async saveAsNewWorkspace(
@@ -108,9 +100,7 @@ export class WorkspacePage {
   }
 
   async removeUserWorkspace(name: string) {
-    this.page.on('dialog', async (dialog) => {
-      await dialog.accept()
-    })
+    this.page.once('dialog', (dialog) => dialog.accept())
 
     await this.userWorkspaceRow(name).getByTestId(REMOVE_WORKSPACE_BUTTON_TESTID).click()
 
@@ -119,8 +109,8 @@ export class WorkspacePage {
     await this.page.waitForTimeout(TIMEOUTS.SHORT)
   }
 
-  async expectWorkspaceNotVisible(name: string) {
-    await expect(this.page.getByText(name)).not.toBeVisible()
+  async expectUserWorkspaceRemoved(name: string) {
+    await expect(this.userWorkspaceRow(name)).toHaveCount(0)
   }
 
   async expectPrivateWorkspaceMessage() {
@@ -128,7 +118,9 @@ export class WorkspacePage {
   }
 
   async expectWorkspaceTitleVisible(pattern: RegExp) {
-    await expect(this.page.getByText(pattern).first()).toBeVisible({ timeout: TIMEOUTS.LONG })
+    await expect(this.page.getByRole('heading', { level: 2, name: pattern })).toBeVisible({
+      timeout: TIMEOUTS.LONG,
+    })
   }
 
   async unlockWithPassword(password: string) {
