@@ -3,9 +3,12 @@ name: E2E Tests
 # Runs the affected Playwright specs on the runner as `test-ci`, which the Playwright plugin splits
 # into one `test-ci--<file>` task per spec; each waits for `platform:start`. Nx Cloud is disabled
 # (NX_NO_CLOUD): no distributed workers. Task results are cached per PR by the nx-cache action.
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+# Nx Cloud CI now runs CI for this repository, so this workflow no longer runs on its own.
+# To run it again on every change, restore the triggers below and remove `on: workflow_dispatch`.
+# on:
+#   pull_request:
+#     types: [opened, synchronize, reopened, ready_for_review]
+on: workflow_dispatch
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
