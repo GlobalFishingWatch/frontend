@@ -53,6 +53,10 @@ sentryInit({
     /Failed to create WebGL context/,
     // Injected by the Google app's in-app browser on iOS, not our code (FRONTEND-ZN).
     /window\.webkit\.messageHandlers/,
+    // Injected by the SnapTube Android app's WebView bridge, not our code (FRONTEND-YT).
+    /Java bridge method invocation error/,
+    // Ad/push SDK injected by an extension or adware; our HTML and GTM never load it (FRONTEND-105).
+    /notifadz\.com/,
   ],
   dataCollection: { userInfo: true, httpBodies: [] },
   tracesSampleRate: 0.1,
