@@ -66,9 +66,8 @@ jobs:
           # is intended, so skip that check.
           NX_SKIP_ATOMIZER_VALIDATION: 'true'
 
-      - name: Upload Playwright reports
+      - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: ./.github/actions/upload-playwright-report
         with:
-          name: playwright-report-${{ github.run_id }}
-          path: apps/platform-e2e/playwright-report
+          passphrase: ${{ secrets.PLAYWRIGHT_REPORT_PASSPHRASE }}
