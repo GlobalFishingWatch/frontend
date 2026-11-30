@@ -51,6 +51,10 @@ import {
   useDatasetModalOpenConnect,
 } from 'features/modals/modals.hooks'
 
+import { isMigramarDataview } from '../environmental/migramar/migramar.hooks'
+import MigramarLayerLegend from '../environmental/migramar/MigramarLayerLegend'
+import MigramarLayerSelection from '../environmental/migramar/MigramarLayerSelection'
+import MigramarLayerSelectors from '../environmental/migramar/MigramarLayerSelectors'
 import DatasetNotFound from '../shared/DatasetNotFound'
 import DatasetSchemaField from '../shared/DatasetSchemaField'
 import ExpandedContainer from '../shared/ExpandedContainer'
@@ -65,6 +69,7 @@ import Title from '../shared/Title'
 import { useUserLayerMetadata } from './user-layer-track-panel.hooks'
 import UserLayerTrackPanel from './UserLayerTrackPanel'
 
+import migramarStyles from '../environmental/migramar/Migramar.module.css'
 import styles from 'features/_map/workspace/shared/LayerPanel.module.css'
 
 type UserPanelProps = {
@@ -120,6 +125,7 @@ function UserPanel({
 
   const { filtersAllowed } = getFiltersInDataview(dataview)
   const hasSchemaFilters = filtersAllowed.some(showSchemaFilter)
+  const isMigramar = isMigramarDataview(dataview)
   const hasSchemaFilterSelection = filtersAllowed.some(
     (schema) => schema.optionsSelected?.length > 0
   )
@@ -219,7 +225,7 @@ function UserPanel({
           className={styles.switch}
           dataview={dataview}
           onToggle={onToggle}
-          color={hasFeaturesColoredByField ? COLOR_SECONDARY_BLUE : undefined}
+          color={hasFeaturesColoredByField || isMigramar ? COLOR_SECONDARY_BLUE : undefined}
           testId={`context-layer-${dataview.id}`}
         />
         {ONLY_GFW_STAFF_DATAVIEW_SLUGS.includes(dataview.dataviewId as string) && (
@@ -263,7 +269,8 @@ function UserPanel({
                   onClick={onEditClick}
                 />
               )}
-              <Fragment>
+              {/* Migramar polygons are coloured by category, the layer colour is not used */}
+              {!isMigramar && (
                 <LayerProperties
                   dataview={dataview}
                   open={propertiesOpen}
@@ -284,7 +291,7 @@ function UserPanel({
                       : POINT_PROPERTIES
                   }
                 />
-              </Fragment>
+              )}
               <FitBounds
                 hasError={Boolean(error)}
                 layer={instance as UserTracksLayer}
@@ -303,13 +310,18 @@ function UserPanel({
                 }
                 dataviewId={dataview.id}
               />
-              {hasSchemaFilters &&
+              {(hasSchemaFilters || isMigramar) &&
                 !HIDDEN_DATAVIEW_FILTERS.includes(dataview.dataviewId as string) && (
                   <ExpandedContainer
                     visible={filterOpen}
                     onClickOutside={closeExpandedContainer}
                     component={
-                      <Filters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
+                      <Fragment>
+                        {isMigramar && <MigramarLayerSelectors dataview={dataview} />}
+                        {hasSchemaFilters && (
+                          <Filters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
+                        )}
+                      </Fragment>
                     }
                   >
                     <div className={styles.filterButtonWrapper}>
@@ -396,6 +408,18 @@ function UserPanel({
             </div>
           )}
           {hasFeaturesColoredByField && <UserLayerTrackPanel dataview={dataview} />}
+        </div>
+      )}
+      {layerActive && isMigramar && !error && !datasetError && (
+        <div
+          className={cx(styles.properties, styles.drag, {
+            [styles.dragging]: isSorting && activeIndex > -1,
+          })}
+        >
+          <div className={migramarStyles.panelBody}>
+            <MigramarLayerSelection dataview={dataview} />
+            <MigramarLayerLegend />
+          </div>
         </div>
       )}
       {layerActive && hasLegend && !error && !datasetError && (

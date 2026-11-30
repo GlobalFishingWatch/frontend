@@ -38,6 +38,7 @@ type ContextTooltipRowProps = {
     feature: ContextPickingObject | UserLayerPickingObject,
     layerSources?: string
   ) => void
+  children?: React.ReactNode
 }
 
 const ContextTooltipRow = ({
@@ -52,6 +53,7 @@ const ContextTooltipRow = ({
   feature,
   handleDownloadClick,
   handleReportClick,
+  children,
 }: ContextTooltipRowProps) => {
   const { t } = useTranslation()
   const isTrackCorrectionOpen = useSelector(selectTrackCorrectionOpen)
@@ -64,17 +66,19 @@ const ContextTooltipRow = ({
   }
   const areaInViewport = useAreaInViewport(feature, canExpand && panelMounted)
 
+  const isToggleable = canExpand || (!!children && !!onToggleExpand)
+
   const parsedLabel = htmlSafeParse(label)
   const showReport = handleReportClick && !isTrackCorrectionOpen
   return (
     <div
       className={cx(styles.row, styles.popupSectionRow, {
-        [layerStyles.rowColumnDetails]: canExpand,
+        [layerStyles.rowColumnDetails]: canExpand || !!children,
       })}
       key={id}
     >
       <div className={layerStyles.rowHeader}>
-        {canExpand ? (
+        {isToggleable ? (
           <button type="button" className={layerStyles.labelToggle} onClick={onToggleExpand}>
             <span className={styles.rowText}>{parsedLabel}</span>
           </button>
@@ -94,7 +98,7 @@ const ContextTooltipRow = ({
                 onClick={fitAreaBounds}
               />
             )}
-            {!expanded && showReport && (
+            {!(canExpand && expanded) && showReport && (
               <ContextLayerReportLink feature={feature} onClick={handleReportClick} />
             )}
             {!canExpand && handleDownloadClick && (
@@ -105,7 +109,7 @@ const ContextTooltipRow = ({
                 <IconButton icon="info" tooltip={t((t) => t.common.learnMore)} size="small" />
               </a>
             )}
-            {canExpand && (
+            {isToggleable && (
               <IconButton
                 icon={expanded ? 'section-collapse' : 'section-expand'}
                 tooltip={t((t) => (expanded ? t.common.collapseSection : t.common.expandSection))}
@@ -116,6 +120,7 @@ const ContextTooltipRow = ({
           </div>
         )}
       </div>
+      {(!isToggleable || expanded) && children}
       {canExpand && (
         <div
           className={cx(layerStyles.sparklineReveal, { [layerStyles.open]: expanded })}

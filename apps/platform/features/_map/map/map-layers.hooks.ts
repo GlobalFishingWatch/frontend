@@ -27,6 +27,7 @@ import { useTimebarTracksGraphExtent } from 'features/_map/map/timebar-graph.hoo
 import { selectRealTimeTimerange } from 'features/_map/timebar/timebar.selectors'
 import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
 import { useSetFourwingsVisualizationMode } from 'features/_map/workspace/activity/activity.hooks'
+import { useMigramarDataviewsColors } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import {
   selectActivityVisualizationMode,
   selectBivariateDataviews,
@@ -218,8 +219,10 @@ export const useMapDataviewsLayers = () => {
     workspacesListDataview,
   ])
 
+  const dataviewsWithMigramarColors = useMigramarDataviewsColors(dataviews as DataviewInstance[])
+
   const layers = useDeckLayerComposer({
-    dataviews: dataviews as DataviewInstance[],
+    dataviews: dataviewsWithMigramarColors,
     globalConfig,
   })
 

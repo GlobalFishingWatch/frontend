@@ -273,6 +273,9 @@ export abstract class UserBaseLayer<
     const aggregatedProperty = layers.flatMap((l) =>
       l.sublayers?.flatMap((s) => s.aggregateByProperty || [])
     )
+    const featureColorProperties = layers.flatMap((l) =>
+      l.sublayers?.flatMap((s) => s.featureColorProperty || [])
+    )
     const stepsPickValue = (this.props as UserPolygonsLayerProps)?.stepsPickValue
     const circleRadiusProperty = (this.props as UserPointsLayerProps)?.circleRadiusProperty
     const tilesUrlObject = new URL(tilesUrl)
@@ -285,6 +288,7 @@ export abstract class UserBaseLayer<
       circleRadiusProperty || '',
       ...filters,
       ...aggregatedProperty,
+      ...featureColorProperties,
     ].filter((p) => !!p)
     const uniqProperties = Array.from(new Set([...properties]))
     if (uniqProperties.length) {

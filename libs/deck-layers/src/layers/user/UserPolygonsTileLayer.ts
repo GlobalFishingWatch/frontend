@@ -23,7 +23,10 @@ import {
   getPMTilesSublayerProps,
   isPMTilesUrl,
 } from '#layers/_shared/tiles.utils'
-import type { ContextSublayerCallbackParams } from '#layers/context/context.types'
+import type {
+  ContextSublayerCallbackParams,
+  ContextSubLayerConfig,
+} from '#layers/context/context.types'
 import {
   getContextFiltersHash,
   hasSublayerFilters,
@@ -43,6 +46,10 @@ import type { UserBaseLayerState } from './UserBaseLayer'
 import { UserBaseLayer } from './UserBaseLayer'
 
 type _UserContextLayerProps = TileLayerProps & UserPolygonsLayerProps
+
+const FEATURE_COLORS_OPACITY = 0.7
+const FEATURE_COLORS_NO_DATA_LINE: Color = [255, 255, 255, 102] // white at 40%
+const featuresWithColorCache = new WeakMap<object, { hash: string; data: unknown }>()
 
 const defaultProps: DefaultProps<_UserContextLayerProps> = {
   maxRequests: 100,
@@ -199,6 +206,52 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
       : COLOR_TRANSPARENT
   }
 
+  _getFeatureColor = (d: GeoJsonProperties, sublayer: ContextSubLayerConfig) =>
+    sublayer.featureColors && sublayer.featureColorProperty
+      ? sublayer.featureColors[d?.properties?.[sublayer.featureColorProperty]]
+      : undefined
+
+  _getFeatureLineColor = (d: GeoJsonProperties, sublayer: ContextSubLayerConfig): Color => {
+    const featureColor = this._getFeatureColor(d, sublayer)
+    return featureColor ? hexToDeckColor(featureColor) : FEATURE_COLORS_NO_DATA_LINE
+  }
+
+  _getFeaturesWithColor = <T>(data: T, sublayer: ContextSubLayerConfig, hash: string): T => {
+    if (!data || typeof data !== 'object') return data
+    const cached = featuresWithColorCache.get(data)
+    if (cached?.hash === hash) return cached.data as T
+    const features = Array.isArray(data) ? data : (data as { features?: unknown[] }).features
+    if (!features) return data
+    const filtered = (features as GeoJsonProperties[]).filter(
+      (f) => !!this._getFeatureColor(f, sublayer)
+    )
+    const result = (Array.isArray(data) ? filtered : { ...data, features: filtered }) as T
+    featuresWithColorCache.set(data, { hash, data: result })
+    return result
+  }
+
+  _getFeatureFillColor = (
+    d: GeoJsonProperties,
+    { layer, sublayer }: ContextSublayerCallbackParams
+  ): Color => {
+    if (
+      hasSublayerFilters(sublayer) &&
+      !supportDataFilterExtension(sublayer, this._getTimeFilterProps()) &&
+      !isFeatureInFilters(d, sublayer.filters, sublayer.filterOperators)
+    ) {
+      return COLOR_TRANSPARENT
+    }
+    const isHighlighted = getPickedFeatureToHighlight(d, this._getHighlightedFeatures(), {
+      idProperty: layer.idProperty || DEFAULT_ID_PROPERTY,
+      datasetId: layer.datasetId,
+    })
+    const featureColor = this._getFeatureColor(d, sublayer)
+    // keep the category colour on hover/click, just stronger; highlight lines mark the feature
+    return featureColor
+      ? hexToDeckColor(featureColor, isHighlighted ? 1 : FEATURE_COLORS_OPACITY)
+      : COLOR_TRANSPARENT
+  }
+
   _getFillStepsColor = (
     d: GeoJsonProperties,
     { layer, sublayer }: ContextSublayerCallbackParams
@@ -236,6 +289,7 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
     const hasColorSteps = steps !== undefined && steps.length > 0 && stepsPickValue !== undefined
     const highlightedFeaturesHash = highlightedFeatures.map((f) => f.id).join(',')
     return layers.map((layer) => {
+      const featureColorsHash = JSON.stringify(layer.sublayers.map((s) => s.featureColors ?? null))
       const isPMTiles = isPMTilesUrl(layer.tilesUrl)
       const TilesLayer = (isPMTiles ? PMTilesLayer : TileLayer) as typeof TileLayer
       const getSublayerProps = isPMTiles ? getPMTilesSublayerProps : getMVTSublayerProps
@@ -254,7 +308,7 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
         onTileError: this._onLayerError,
         onViewportLoad: this.props.onViewportLoad,
         updateTriggers: {
-          renderSubLayers: [highlightedFeaturesHash],
+          renderSubLayers: [highlightedFeaturesHash, featureColorsHash],
         },
         renderSubLayers: (props) => {
           const mvtSublayerProps = {
@@ -277,15 +331,42 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
                   getPolygonOffset: (params) =>
                     getLayerGroupOffset(LayerGroup.OutlinePolygonsBackground, params),
                   getFillColor: (d) =>
-                    hasColorSteps
-                      ? this._getFillStepsColor(d, { layer, sublayer })
-                      : this._getFillColor(d, { layer, sublayer }),
+                    sublayer.featureColors
+                      ? COLOR_TRANSPARENT
+                      : hasColorSteps
+                        ? this._getFillStepsColor(d, { layer, sublayer })
+                        : this._getFillColor(d, { layer, sublayer }),
                   updateTriggers: {
-                    getFillColor: [highlightedFeatures, filtersHash, sublayer.color],
+                    getFillColor: [
+                      highlightedFeatures,
+                      filtersHash,
+                      sublayer.color,
+                      featureColorsHash,
+                    ],
                     ...updateTrigger,
                   },
                 }
               ),
+              // Only features with a colour are above bathymetry/heatmaps
+              sublayer.featureColors &&
+                new GeoJsonLayer<GeoJsonProperties, { data: any; dataviewId: string }>(
+                  mvtSublayerProps,
+                  {
+                    id: `${sublayerPrefix}-feature-fills-${filtersHash}`,
+                    data: this._getFeaturesWithColor(props.data, sublayer, featureColorsHash),
+                    dataviewId: sublayer.dataviewId,
+                    stroked: false,
+                    pickable: layer?.pickable ?? pickable,
+                    ...extensionFilterProps,
+                    getPolygonOffset: (params) =>
+                      getLayerGroupOffset(LayerGroup.OutlinePolygons, params),
+                    getFillColor: (d) => this._getFeatureFillColor(d, { layer, sublayer }),
+                    updateTriggers: {
+                      getFillColor: [highlightedFeatures, filtersHash, featureColorsHash],
+                      ...updateTrigger,
+                    },
+                  }
+                ),
               new GeoJsonLayer<GeoJsonProperties, { data: any }>(mvtSublayerProps, {
                 id: `${sublayerPrefix}-lines-${filtersHash}`,
                 lineWidthMinPixels: 0,
@@ -293,10 +374,12 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
                 filled: false,
                 ...extensionFilterProps,
                 getPolygonOffset: (params) => getLayerGroupOffset(LayerGroup.CustomLayer, params),
-                getLineColor: hexToDeckColor(sublayer.color),
+                getLineColor: sublayer.featureColors
+                  ? (d: GeoJsonProperties) => this._getFeatureLineColor(d, sublayer)
+                  : hexToDeckColor(sublayer.color),
                 getLineWidth: sublayer.thickness || 1,
                 updateTriggers: {
-                  getLineColor: [filtersHash, sublayer.color],
+                  getLineColor: [filtersHash, sublayer.color, featureColorsHash],
                   getLineWidth: [filtersHash, sublayer.thickness],
                   ...updateTrigger,
                 },
