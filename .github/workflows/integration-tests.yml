@@ -4,9 +4,12 @@ name: Integration Tests
 # @nx/vitest plugin splits into one `integration-ci--<file>` task per spec. All of them are
 # run on the runner, one spec at a time. Nx Cloud is disabled (NX_NO_CLOUD): no distributed workers.
 # Task results are cached per PR by the nx-cache action.
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, closed]
+# Nx Cloud CI now runs CI for this repository, so this workflow no longer runs on its own.
+# To run it again on every change, restore the triggers below and remove `on: workflow_dispatch`.
+# on:
+#   pull_request:
+#     types: [opened, synchronize, reopened, ready_for_review, closed]
+on: workflow_dispatch
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
