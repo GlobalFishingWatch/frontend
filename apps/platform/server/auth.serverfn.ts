@@ -57,6 +57,13 @@ export const refreshTokenServerFn = createServerFn({ method: 'POST' })
     }
   })
 
+export const hasRefreshTokenServerFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<boolean> => {
+    const { getCookie } = await import('@tanstack/react-start/server')
+    return Boolean(getCookie(USER_REFRESH_TOKEN_COOKIE_KEY))
+  }
+)
+
 export const clearAuthCookiesServerFn = createServerFn({ method: 'POST' }).handler(
   async (): Promise<boolean> => {
     const { setCookie } = await import('@tanstack/react-start/server')

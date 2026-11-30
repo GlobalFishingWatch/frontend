@@ -83,6 +83,9 @@ type InternalFetchOptions<Body = unknown> = {
 // Gets the captcha token for the protected refresh route, undefined without a captcha container
 export type RefreshStrategy = (captchaToken?: string) => Promise<UserTokens>
 export type SessionInvalidateStrategy = () => void | Promise<unknown>
+// Whether a refresh token exists where the client cannot read it (an httpOnly cookie). Checked
+// before the refresh captcha, so a visitor with no session never gets a challenge
+export type HasRefreshTokenStrategy = () => Promise<boolean>
 
 export type RequestStatus = 'idle' | 'refreshingToken' | 'logging' | 'downloading'
 export type CaptchaChallengeState = {
@@ -114,6 +117,7 @@ export class GFW_API_CLASS {
   private refreshTokenStorage: TokenStorage
   private refreshStrategy: RefreshStrategy | null = null
   private sessionInvalidateStrategy: SessionInvalidateStrategy | null = null
+  private hasRefreshTokenStrategy: HasRefreshTokenStrategy | null = null
   private defaultHeaders: HeadersInit = {}
   private captchaContainer: HTMLElement | null = null
   // One widget at a time, each token is single use
@@ -220,6 +224,7 @@ export class GFW_API_CLASS {
     tokenStorage,
     refreshStrategy,
     sessionInvalidateStrategy,
+    hasRefreshTokenStrategy,
     defaultHeaders,
     debug,
   }: {
@@ -227,6 +232,7 @@ export class GFW_API_CLASS {
     tokenStorage?: TokenStorage
     refreshStrategy?: RefreshStrategy
     sessionInvalidateStrategy?: SessionInvalidateStrategy
+    hasRefreshTokenStrategy?: HasRefreshTokenStrategy
     defaultHeaders?: HeadersInit
     debug?: DebugMode
   } = {}) {
@@ -245,6 +251,9 @@ export class GFW_API_CLASS {
     }
     if (sessionInvalidateStrategy) {
       this.sessionInvalidateStrategy = sessionInvalidateStrategy
+    }
+    if (hasRefreshTokenStrategy) {
+      this.hasRefreshTokenStrategy = hasRefreshTokenStrategy
     }
     if (defaultHeaders) {
       this.defaultHeaders = defaultHeaders
@@ -749,6 +758,18 @@ export class GFW_API_CLASS {
     })
   }
 
+  private async hasRefreshToken() {
+    if (!this.hasRefreshTokenStrategy) {
+      return true
+    }
+    try {
+      return await this.hasRefreshTokenStrategy()
+    } catch (e) {
+      this.debugAuthWarn('hasRefreshTokenStrategy failed, refreshing anyway', e)
+      return true
+    }
+  }
+
   async refreshAPIToken() {
     if (this.refreshingToken) {
       this.debugAuth('refreshAPIToken — joining in-flight refresh')
@@ -759,13 +780,20 @@ export class GFW_API_CLASS {
       this.debugAuthState('refreshAPIToken — via refreshStrategy')
       const strategy = this.refreshStrategy
       this.status = 'refreshingToken'
-      // Solved before the cross-tab lock: a challenge waiting for an interaction would block every tab
-      this.refreshingToken = this.getCaptchaToken(CAPTCHA_ACTIONS.refreshToken)
-        .then((captchaToken) => this.withTokenRefreshLock(() => strategy(captchaToken)))
-        .finally(() => {
-          this.status = 'idle'
-          this.refreshingToken = null
-        })
+      this.refreshingToken = (async () => {
+        if (await this.hasRefreshToken()) {
+          // Solved before the cross-tab lock: a challenge waiting for an interaction would block every tab
+          const captchaToken = await this.getCaptchaToken(CAPTCHA_ACTIONS.refreshToken)
+          return this.withTokenRefreshLock(() => strategy(captchaToken))
+        }
+        this.debugAuthWarn('refreshAPIToken — no refresh token, skipping the captcha')
+        const error: any = new Error('No refresh token')
+        error.status = 401
+        throw error
+      })().finally(() => {
+        this.status = 'idle'
+        this.refreshingToken = null
+      })
       return this.refreshingToken
     }
 
