@@ -11,7 +11,11 @@ import { createCookieTokenStorage, GFWAPI } from '@globalfishingwatch/api-client
 
 import { clientEnv } from 'data/env'
 import { USER_TOKEN_COOKIE_KEY } from 'features/app/app.config'
-import { clearAuthCookiesServerFn, refreshTokenServerFn } from 'server/auth.serverfn'
+import {
+  clearAuthCookiesServerFn,
+  hasRefreshTokenServerFn,
+  refreshTokenServerFn,
+} from 'server/auth.serverfn'
 import { getLocalStorageItem, removeLocalStorageItem, setLocalStorageItem } from 'utils/dom'
 
 import 'utils/polyfills'
@@ -31,6 +35,7 @@ GFWAPI.configure({
   tokenStorage: createCookieTokenStorage(USER_TOKEN_COOKIE_KEY),
   refreshStrategy: (captchaToken) => refreshTokenServerFn({ data: { captchaToken } }),
   sessionInvalidateStrategy: () => clearAuthCookiesServerFn(),
+  hasRefreshTokenStrategy: () => hasRefreshTokenServerFn(),
 })
 
 // A failed dynamic import usually means the deployed assets changed between deploys
