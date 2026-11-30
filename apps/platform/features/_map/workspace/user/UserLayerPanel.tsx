@@ -418,7 +418,7 @@ function UserPanel({
         >
           <div className={migramarStyles.panelBody}>
             <MigramarLayerSelection dataview={dataview} />
-            <MigramarLayerLegend />
+            <MigramarLayerLegend dataview={dataview} />
           </div>
         </div>
       )}

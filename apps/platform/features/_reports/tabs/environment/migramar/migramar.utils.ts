@@ -23,6 +23,11 @@ export function hasYearData(row: MigramarRow): boolean {
   )
 }
 
+/** Rows without P20-P80 thresholds have no category levels (graph dots stay default blue) */
+export function hasLevels({ P20, P40, P60, P80 }: MigramarRow): boolean {
+  return [P20, P40, P60, P80].every((p) => !isNaN(parseFloat(p)))
+}
+
 export function getCategory(value: number, { P20, P40, P60, P80 }: MigramarRow): number | null {
   const p20 = parseFloat(P20)
   const p40 = parseFloat(P40)

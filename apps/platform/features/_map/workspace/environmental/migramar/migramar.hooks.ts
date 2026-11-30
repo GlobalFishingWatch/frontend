@@ -12,6 +12,7 @@ import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.h
 import {
   getMigramarAreaColors,
   getMigramarRowValue,
+  hasLevels,
   hasYearData,
   MIGRAMAR_DATASET_PREFIX,
   type MigramarRowValue,
@@ -147,7 +148,19 @@ export function useMigramarLayerSelection(dataview: UrlDataviewInstance) {
     [dataview.id, upsertDataviewInstance]
   )
 
-  return { ...selection, selectSpecies, selectIndicator, loading }
+  // Category legend only makes sense when the selected rows have P20-P80 thresholds
+  const showLevels = useMemo(
+    () =>
+      !!data?.rows.some(
+        (r) =>
+          r.species === selection.species?.id &&
+          r.indicator === selection.indicator?.id &&
+          hasLevels(r)
+      ),
+    [data, selection.species, selection.indicator]
+  )
+
+  return { ...selection, selectSpecies, selectIndicator, loading, showLevels }
 }
 
 /** Adds per-area category colours to Migramar dataviews so the polygons are filled */
