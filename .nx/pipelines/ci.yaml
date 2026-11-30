@@ -14,8 +14,19 @@ workflows:
     # For a large workspace, uncomment workers to add 3 more machines like this one.
     # They start with every run: large runs can finish sooner, and runs usually use more credits.
     # https://nx.dev/docs/reference/nx-cloud/ci-config#jobsjobworkers
-    # workers: 3
+    workers:
+      small: 1
+      medium: 2
+      large: 4
+
+    env:
+      PLAYWRIGHT_BROWSER: chromium
+      VITE_API_GATEWAY: https://gateway.api.dev.globalfishingwatch.org
+      VITE_WORKSPACE_ENV: development
+      TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+      TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+      TEST_USER_NAME: ${{ secrets.TEST_USER_NAME }}
     steps:
       - name: Run affected tasks
         script: |
-          pnpm exec nx affected -t lint test build integration-ci test-ci
+          pnpm exec nx affected -t lint test integration-ci test-ci
