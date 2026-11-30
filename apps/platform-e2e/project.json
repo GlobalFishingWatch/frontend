@@ -6,7 +6,7 @@
   "tags": ["e2e"],
   "implicitDependencies": ["platform"],
   "targets": {
-    "test": {
+    "e2e": {
       "cache": false,
       "dependsOn": [],
       "configurations": {

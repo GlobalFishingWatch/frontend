@@ -19,6 +19,7 @@
     {
       "plugin": "@nx/vitest",
       "options": {
+        "testTargetName": "integration",
         "ciTargetName": "integration-ci"
       },
       "include": ["apps/platform/**/*"]
@@ -26,8 +27,8 @@
     {
       "plugin": "@nx/playwright/plugin",
       "options": {
-        "targetName": "test",
-        "ciTargetName": "test-ci"
+        "targetName": "e2e",
+        "ciTargetName": "e2e-ci"
       }
     },
     {
@@ -69,7 +70,7 @@
     }
   ],
   "targetDefaults": {
-    "test-ci--**/**": {
+    "e2e-ci--**/**": {
       "options": {
         "args": "--pass-with-no-tests"
       }

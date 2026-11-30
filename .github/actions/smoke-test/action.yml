@@ -102,7 +102,7 @@ runs:
 
     - name: Run smoke tests
       shell: bash
-      run: pnpm exec nx test platform-e2e -c smoke
+      run: pnpm exec nx e2e platform-e2e -c smoke
       env:
         NX_DAEMON: 'false'
         NX_CLOUD_ACCESS_TOKEN: ${{ inputs.nx-cloud-access-token }}

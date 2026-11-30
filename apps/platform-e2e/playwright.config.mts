@@ -17,7 +17,7 @@ const baseURL = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:300
 // Everywhere else a bad cert must still fail the run.
 const ignoreHTTPSErrors = process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === 'true'
 // Only the `screenshots` target sets this (project.json). Nx builds the graph without it, so the
-// per-file `test-ci--*` tasks never include the pixel comparisons, whose baselines are local.
+// per-file `e2e-ci--*` tasks never include the pixel comparisons, whose baselines are local.
 const screenshots = process.env.PLAYWRIGHT_SCREENSHOTS === 'true'
 // Only `screenshots:local` sets this. Without it the screenshot suite photographs production and
 // needs no local server; with it, it photographs `platform:serve` and keeps its own baselines,

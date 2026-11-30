@@ -58,7 +58,7 @@ jobs:
         run: |
           rm -rf "$RECORDED_DIR"
           mkdir -p "$RECORDED_DIR"
-          pnpm exec nx test platform --skip-nx-cache --output-style=static -- test/integration 2>&1 | tee record-output.txt || true
+          pnpm exec nx integration platform --skip-nx-cache --output-style=static -- test/integration 2>&1 | tee record-output.txt || true
           # Nx prefixes each line with 'platform: '
           grep -E '(Test Files|Tests) +[0-9]' record-output.txt | tail -2 | sed -E 's/^platform: +//' | tr -s ' ' > record-summary.txt || true
 
@@ -71,7 +71,7 @@ jobs:
       # runs on it. Replay here instead and put the result in the PR body.
       - name: Replay offline
         run: |
-          pnpm exec nx test platform --skip-nx-cache --output-style=static -- test/integration 2>&1 | tee replay-output.txt || true
+          pnpm exec nx integration platform --skip-nx-cache --output-style=static -- test/integration 2>&1 | tee replay-output.txt || true
           # Nx prefixes each line with 'platform: '
           grep -E '(Test Files|Tests) +[0-9]' replay-output.txt | tail -2 | sed -E 's/^platform: +//' | tr -s ' ' > replay-summary.txt || true
 
