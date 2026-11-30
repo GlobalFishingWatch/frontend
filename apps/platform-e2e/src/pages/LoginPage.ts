@@ -16,7 +16,7 @@ import { waitForHydration } from '../helpers/hydration'
 import { disableWelcomePopups } from '../helpers/modals'
 import { MAP_PATH } from '../paths'
 
-const GATEWAY_SESSION_COOKIE = 'koa.sess'
+const GATEWAY_SESSION_COOKIE = 'sso.session'
 
 function requireEnv(name: string): string {
   const value = process.env[name]
