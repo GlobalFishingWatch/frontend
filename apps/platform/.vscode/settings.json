@@ -6,7 +6,6 @@
   "js/ts.disableAutomaticTypeAcquisition": true,
   "files.watcherExclude": {
     "**/.nitro/**": true,
-    "**/.nx/**": true,
     "**/.output/**": true,
     "**/.turbo/**": true,
     "**/.vitest/**": true,
