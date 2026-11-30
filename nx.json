@@ -70,7 +70,25 @@
     }
   ],
   "targetDefaults": {
+    "e2e-ci": {
+      "inputs": [
+        "default",
+        "^production",
+        "^{projectRoot}/tsconfig*.json",
+        "{workspaceRoot}/apps/tsconfig.apps.base.json",
+        { "externalDependencies": ["@playwright/test"] },
+        { "env": "CI" }
+      ]
+    },
     "e2e-ci--**/**": {
+      "inputs": [
+        "default",
+        "^production",
+        "^{projectRoot}/tsconfig*.json",
+        "{workspaceRoot}/apps/tsconfig.apps.base.json",
+        { "externalDependencies": ["@playwright/test"] },
+        { "env": "CI" }
+      ],
       "options": {
         "args": "--pass-with-no-tests"
       }
