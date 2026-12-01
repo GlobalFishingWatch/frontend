@@ -79,6 +79,13 @@
         "command": "pnpm exec playwright show-report {projectRoot}/playwright-report"
       }
     },
+    "ci-report": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash {projectRoot}/scripts/ci-report.sh {args.run}"
+      }
+    },
     "screenshots:report": {
       "executor": "nx:run-commands",
       "options": {
