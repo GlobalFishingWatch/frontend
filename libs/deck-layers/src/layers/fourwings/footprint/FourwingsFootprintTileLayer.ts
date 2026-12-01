@@ -3,9 +3,9 @@ import { CompositeLayer } from '@deck.gl/core'
 import type {
   _Tile2DHeader as Tile2DHeader,
   _TileLoadProps as TileLoadProps,
+  TileLayer,
   TileLayerProps,
 } from '@deck.gl/geo-layers'
-import { TileLayer } from '@deck.gl/geo-layers'
 
 import { filterFeaturesByBounds } from '@globalfishingwatch/data-transforms'
 import type {
@@ -32,6 +32,7 @@ import {
   fourwingsRefinementStrategy,
   getAreTilePositionsAvailable,
 } from '#layers/fourwings/fourwings-tile.utils'
+import { FourwingsTileLayer } from '#layers/fourwings/FourwingsTileLayer'
 import { fetchFourwingsTileData } from '#layers/fourwings/heatmap/fourwings-heatmap.fetch'
 import {
   getFourwingsChunk,
@@ -192,7 +193,7 @@ export class FourwingsFootprintTileLayer extends CompositeLayer<FourwingsFootpri
     const { resolution = 'default' } = this.props
     const cacheKey = this._getTileDataCacheKey()
 
-    return new TileLayer(
+    return new FourwingsTileLayer(
       this.props,
       this.getSubLayerProps({
         id: `tiles-footprint`,
