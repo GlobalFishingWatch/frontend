@@ -271,7 +271,7 @@ const VesselAreas = ({ updateAreaLayersVisibility }: VesselAreasProps) => {
                           {t((t) => (t.event as any)[key], {
                             defaultValue: key,
                             count: value as number,
-                          } as any)}
+                          })}
                           : <I18nNumber number={value} />
                         </p>
                       )
