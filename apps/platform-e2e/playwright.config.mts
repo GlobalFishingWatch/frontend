@@ -19,6 +19,10 @@ const ignoreHTTPSErrors = process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === 'true'
 // Only the `screenshots` target sets this (project.json). Nx builds the graph without it, so the
 // per-file `test-ci--*` tasks never include the pixel comparisons, whose baselines are local.
 const screenshots = process.env.PLAYWRIGHT_SCREENSHOTS === 'true'
+// Only `screenshots:local` sets this. Without it the screenshot suite photographs production and
+// needs no local server; with it, it photographs `platform:serve` and keeps its own baselines,
+// because dev-API data never matches the committed production PNGs.
+const screenshotsLocal = screenshots && !!process.env.SCREENSHOTS_BASE_URL
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -41,7 +45,9 @@ export default defineConfig({
       maxDiffPixelRatio: 0.01,
     },
   },
-  snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
+  snapshotPathTemplate: screenshotsLocal
+    ? '{testDir}/__screenshots__/local/{arg}{ext}'
+    : '{testDir}/__screenshots__/{arg}{ext}',
   /* Retry on CI only */
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? undefined : 1,
@@ -109,20 +115,25 @@ export default defineConfig({
    * stops inferring that. The smoke run (`test`, against the built image and its TLS proxy) opts
    * out in project.json; there reuseExistingServer finds the image already listening on `url`, so
    * the command never runs.
+   * Production screenshots load absolute production URLs, so they get no server at all; the
+   * graph is built without PLAYWRIGHT_SCREENSHOTS, so the inference above is unaffected.
    */
-  webServer: {
-    command: 'pnpm nx run platform:start',
-    url: baseURL,
-    ignoreHTTPSErrors,
-    reuseExistingServer: true,
-    timeout: 120 * 1000,
-    // Playwright ignores the server's stdout by default, which hides Nx's task lines and Vite's
-    // startup: only the stderr spinners showed, then nothing until the first test.
-    stdout: 'pipe',
-    // Without this Playwright SIGKILLs the command's process group, so Nx never stops its
-    // continuous tasks: they run outside that group and Vite kept listening on 3003 (plus the
-    // i18n watcher) after the run. SIGINT is Nx's Ctrl-C path: it stops them silently, while
-    // SIGTERM also works but prints every task as failed. SIGKILL after 10s if Nx hangs.
-    gracefulShutdown: { signal: 'SIGINT', timeout: 10_000 },
-  },
+  webServer:
+    screenshots && !screenshotsLocal
+      ? undefined
+      : {
+          command: 'pnpm nx run platform:start',
+          url: baseURL,
+          ignoreHTTPSErrors,
+          reuseExistingServer: true,
+          timeout: 120 * 1000,
+          // Playwright ignores the server's stdout by default, which hides Nx's task lines and Vite's
+          // startup: only the stderr spinners showed, then nothing until the first test.
+          stdout: 'pipe',
+          // Without this Playwright SIGKILLs the command's process group, so Nx never stops its
+          // continuous tasks: they run outside that group and Vite kept listening on 3003 (plus the
+          // i18n watcher) after the run. SIGINT is Nx's Ctrl-C path: it stops them silently, while
+          // SIGTERM also works but prints every task as failed. SIGKILL after 10s if Nx hangs.
+          gracefulShutdown: { signal: 'SIGINT', timeout: 10_000 },
+        },
 })
