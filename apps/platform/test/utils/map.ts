@@ -36,6 +36,10 @@ export async function waitForLayersLoaded(
 ) {
   const start = performance.now()
   let loadedSince: number | undefined
+  // For the timeout message: an empty map and layers that keep reloading both time out with
+  // nothing pending, and need different fixes.
+  let timesLoaded = 0
+  let longestLoadedMs = 0
   let lastLog = start
   for (;;) {
     const layers = jotaiStore.get(deckLayersStateAtom)
@@ -52,15 +56,25 @@ export async function waitForLayersLoaded(
         `[layers] ${Math.round(now - start)}ms loading: [${pending.join(', ')}] missing: [${missing.join(', ')}]`
       )
     }
-    if (!pending.length && !missing.length && Object.keys(layers).length > 0) {
-      loadedSince ??= now
+    const layerCount = Object.keys(layers).length
+    if (!pending.length && !missing.length && layerCount > 0) {
+      if (loadedSince === undefined) {
+        loadedSince = now
+        timesLoaded++
+      }
+      longestLoadedMs = Math.max(longestLoadedMs, now - loadedSince)
       if (now - loadedSince >= settleMs) return
     } else {
       loadedSince = undefined
     }
     if (now - start > timeout) {
+      const state = !layerCount
+        ? 'No layers were created'
+        : timesLoaded
+          ? `All layers were loaded ${timesLoaded} times but never for ${settleMs}ms (longest ${Math.round(longestLoadedMs)}ms)`
+          : 'The layers never all finished loading'
       throw new Error(
-        `Layers not loaded after ${timeout}ms. Loading: [${pending.join(', ')}]. Missing: [${missing.join(', ')}]`
+        `Layers not loaded after ${timeout}ms. ${state}. Layers: ${layerCount}. Loading: [${pending.join(', ')}]. Missing: [${missing.join(', ')}]`
       )
     }
     await new Promise((resolve) => setTimeout(resolve, 50))
