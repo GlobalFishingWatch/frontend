@@ -10,9 +10,9 @@ import { CompositeLayer } from '@deck.gl/core'
 import type {
   _Tile2DHeader as Tile2DHeader,
   _TileLoadProps as TileLoadProps,
+  TileLayer,
   TileLayerProps,
 } from '@deck.gl/geo-layers'
-import { TileLayer } from '@deck.gl/geo-layers'
 import { scaleLinear } from 'd3-scale'
 import { debounce, isEqual, sum } from 'es-toolkit'
 
@@ -53,6 +53,7 @@ import {
   fourwingsRefinementStrategy,
   getAreTilePositionsAvailable,
 } from '#layers/fourwings/fourwings-tile.utils'
+import { FourwingsTileLayer } from '#layers/fourwings/FourwingsTileLayer'
 import { hexToRgb } from '#utils'
 import { getBivariateRamp, getColorRamp } from '#utils/colorRamps'
 
@@ -666,7 +667,7 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
     const { resolution, comparisonMode } = this.props
     const { colorDomain, colorRanges, tilesCache, scales } = this.state
     const cacheKey = this._getTileDataCacheKey()
-    return new TileLayer(
+    return new FourwingsTileLayer(
       this.props,
       this.getSubLayerProps({
         id: `tiles-${resolution}`,
