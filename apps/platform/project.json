@@ -147,6 +147,7 @@
       "dependsOn": ["build:app"],
       "executor": "nx:run-commands",
       "continuous": true,
+      "readyWhen": { "logMatches": "Listening on" },
       "options": {
         "command": "node scripts/serve-ssr.mjs",
         "cwd": "apps/platform"
