@@ -103,7 +103,7 @@ were cancelled`, even when Integration Tests only read the remote cache and star
 - **The integration job does not log in (since 2026-11-23).** The specs replay recorded API
   responses with a fake token ([[integration-network-stub]]); `globalSetup`, and so the login,
   runs only when `VITEST_RECORD=true`. The `platform:test:login` step and `TEST_AUTH_TOKENS` were
-  removed from `integration-tests.yml`. Only the daily recording job logs in now.
+  removed from `integration-tests.yml`. Only the weekly recording job logs in now.
 - **One login at a time per test user.** The API keeps one token per user, and a new login
   invalidates the previous one. `auth-setup.ts` still honours `TEST_AUTH_TOKENS` (it writes the
   value and skips the login) for anyone who forwards tokens from a single login.

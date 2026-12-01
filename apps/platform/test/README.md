@@ -102,7 +102,7 @@ Details that explain most surprises:
 
 ## Re-recording the API responses
 
-A daily workflow (`.github/workflows/record-integration-fixtures.yml`, or a manual dispatch) re-records every spec from `develop`. It replays them offline, then opens or updates one draft PR from `chore/integration-fixtures` when the
+A weekly workflow (Sundays 05:00 UTC, `.github/workflows/record-integration-fixtures.yml`, or a manual dispatch) re-records every spec from `develop`. It replays them offline, then opens or updates one draft PR from `chore/integration-fixtures` when the
 recordings changed. Review that PR's diff for
 private data before merging; Integration Tests does not run on it, so its body carries the job's
 recording and replay results.

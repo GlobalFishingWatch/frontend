@@ -53,7 +53,7 @@ a service worker to a vitest browser page that already routes module requests th
   the app. `vi.mock` of `PLATFORM_MODE` in a spec closed the browser page and hung the run.
 - **Waits, never sleeps:** `waitForLayersLoaded` requires the loaded state to hold for a settle
   window, because right after an action the next load may not have started. It ignores the basemap.
-- **Recordings are refreshed daily** by `.github/workflows/record-integration-fixtures.yml`, or by
+- **Recordings are refreshed weekly** (Sundays 05:00 UTC since 2026-12-01; daily before) by `.github/workflows/record-integration-fixtures.yml`, or by
   a manual dispatch. Every run force-pushes the same PR, so it is reviewed once, before merging. It
   runs independently of `e2e-extended-daily.yml`: both log in as `TEST_USER_EMAIL`, but the e2e
   run uses the production API and the recording the dev API, which keep separate tokens
