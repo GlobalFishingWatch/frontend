@@ -429,8 +429,11 @@ type RecordingMeta = {
 /** A key that answers with another recording, without copying its body (track aliases) */
 type RecordingAlias = { key: string; aliasOf: string }
 
-// Headers the app reads off responses. Everything else is noise in a fixture.
+// Headers the app reads off responses. Everything else is noise in a fixture. `x-*` stays broad
+// because the app reads several (X-Deprecated-Dataset, the 4wings X-columns / X-rows / X-scale /
+// X-offset / X-empty-value / X-bins-0), and dropping one it needs would break replay silently.
 const RECORDED_HEADERS = /^(content-type|x-[\w-]+|timestamp-base)$/i
+const NOISE_HEADERS = /^(x-ratelimit-[\w-]+|x-cache|x-served-by)$/i
 
 // Fields of /auth/me that identify the test account's owner. Ids, groups and permissions stay:
 // they decide what the app shows.
@@ -761,7 +764,9 @@ async function recordResponse(url: URL, requestHeaders: Headers, pending: Promis
   const path = await getRecordingPath(key)
   const isJson = (response.headers.get('content-type') ?? '').includes('json')
   const headers = Object.fromEntries(
-    [...response.headers.entries()].filter(([name]) => RECORDED_HEADERS.test(name))
+    [...response.headers.entries()].filter(
+      ([name]) => RECORDED_HEADERS.test(name) && !NOISE_HEADERS.test(name)
+    )
   )
   const meta: RecordingMeta = {
     method: 'GET',

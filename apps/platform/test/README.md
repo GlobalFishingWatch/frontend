@@ -108,8 +108,8 @@ private data before merging; Integration Tests does not run on it, so its body c
 recording and replay results.
 
 Before the replay, the job runs `scripts/restore-unchanged-recordings.mjs`. It restores every
-recording that changed only in known noise (rate-limit headers, list order, AIS counters, dates that
-move forward each day), so the PR shows only real response changes. The rules, each with its reason,
+recording that changed only in known noise (list order, AIS counters, dates that move forward each
+day; headers that are pure noise, such as rate-limit counters, are never recorded at all), so the PR shows only real response changes. The rules, each with its reason,
 are in `test/fixtures/api/recording-ignore.json`. When a field keeps showing up in the PR without
 mattering, add it there, then check the rule against a past fixtures commit before merging:
 

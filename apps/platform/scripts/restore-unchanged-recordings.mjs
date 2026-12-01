@@ -45,10 +45,10 @@ const AFTER_TEST_END_DATE = '<after TEST_END_DATE>'
 
 const significantDigits = rules.numberPrecision?.significantDigits ?? 12
 const ignoredHeaders = new Set(
-  rules.headers.ignore.flatMap((r) => r.names.map((n) => n.toLowerCase()))
+  (rules.headers?.ignore ?? []).flatMap((r) => r.names.map((n) => n.toLowerCase()))
 )
 const unorderedHeaders = new Set(
-  rules.headers.unorderedLists.flatMap((r) => r.names.map((n) => n.toLowerCase()))
+  (rules.headers?.unorderedLists ?? []).flatMap((r) => r.names.map((n) => n.toLowerCase()))
 )
 
 // Endpoint patterns: '/v3/vessels/*' — '*' is exactly one path segment.
