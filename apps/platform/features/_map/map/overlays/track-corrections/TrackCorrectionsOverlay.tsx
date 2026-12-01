@@ -102,9 +102,7 @@ const TrackCorrectionOverlayIssue = ({ issue }: { issue: TrackCorrection }) => {
       tooltip={t((t) => t.trackCorrection.mapTooltip, {
         vesselName: issue.vesselName ?? '',
         date: formatI18nDate(issue.lastUpdated),
-        type: t(
-          (t) => t.trackCorrection[issue.type as keyof typeof t.trackCorrection]
-        ).toLocaleLowerCase(),
+        type: t((t) => t.trackCorrection[issue.type]).toLocaleLowerCase(),
       })}
     />
   )
