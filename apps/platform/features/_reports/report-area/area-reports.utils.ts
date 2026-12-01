@@ -3,9 +3,7 @@ import { uniq } from 'es-toolkit'
 import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import { DateTime } from 'luxon'
 import { matchSorter } from 'match-sorter'
-import { parse } from 'qs'
 
-import { API_VERSION } from '@globalfishingwatch/api-client'
 import {
   getFeatureBuffer,
   getTurfBbox,
@@ -182,17 +180,6 @@ export const getBufferedAreaBbox = ({
   return bufferedFeature?.geometry
     ? wrapGeometryBbox(bufferedFeature.geometry as MultiPolygon)
     : undefined
-}
-
-export const parseReportUrl = (url: string) => {
-  const reportConfig = parse(url.replace(`/${API_VERSION}/4wings/report?`, ''))
-  return {
-    id: reportConfig['region-id'],
-    dataset: reportConfig['region-dataset'],
-    start: (reportConfig['date-range'] as string)?.split(',')[0],
-    end: (reportConfig['date-range'] as string)?.split(',')[1],
-    datasets: reportConfig.datasets,
-  }
 }
 
 export function normalizeVesselProperties(identity: VesselLastIdentity) {

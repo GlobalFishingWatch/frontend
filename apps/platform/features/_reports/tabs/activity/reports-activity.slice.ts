@@ -14,13 +14,26 @@ import {
 } from 'features/_map/download/downloadActivity.config'
 import type { DateRange } from 'features/_map/download/downloadActivity.slice'
 import { ENTIRE_WORLD_REPORT_AREA_ID } from 'features/_reports/report-area/area-reports.config'
+import {
+  checkBeforeStartingReport,
+  clearTabRunningReport,
+  fetchLastReport,
+  getDoesNewReportReplaceRunning,
+  getIsSameReportQuery,
+  setTabRunningReport,
+} from 'features/_reports/shared/running-report'
 import { workspaceTabClicked } from 'features/nav/nav.actions'
 import { rootReducer } from 'reducers'
+import type { AppThunk } from 'store'
 import type { BufferOperation, BufferUnit } from 'types'
 import type { AsyncError } from 'utils/async-slice'
 import { AsyncReducerStatus } from 'utils/async-slice'
 import { getUTCDateTime } from 'utils/dates'
 
+import {
+  getIsRetryableReportVesselsError,
+  REPORT_REPLACED_ERROR_CODE,
+} from './report-vessels-request'
 import { resetReportData } from './reports-activity.actions'
 import type { ReportTimeComparisonValues } from './reports-activity.types'
 
@@ -44,9 +57,11 @@ interface ReportState {
   isPinningVessels: boolean
   reportRequestHash: string
   previewBuffer: PreviewBuffer
+  currentRequestId: string | null
+  retryAttempt: number
 }
 
-type ReportSliceState = { report: ReportState }
+export type ReportSliceState = { report: ReportState }
 
 const initialState: ReportState = {
   status: AsyncReducerStatus.Idle,
@@ -55,13 +70,15 @@ const initialState: ReportState = {
   isPinningVessels: false,
   reportRequestHash: '',
   previewBuffer: { ...previewBufferInitialState },
+  currentRequestId: null,
+  retryAttempt: 0,
 }
 type ReportRegion = {
   dataset: string
   id: string | number
 }
 
-type FetchReportVesselsThunkParams = {
+export type FetchReportVesselsThunkParams = {
   region: ReportRegion
   datasets: string[]
   includes: string[]
@@ -78,6 +95,7 @@ type FetchReportVesselsThunkParams = {
   reportBufferOperation?: BufferOperation
   timeComparison?: ReportTimeComparisonValues
   areaId?: string
+  resumeFromLastReport?: boolean
 }
 
 const REPORT_FIELDS_TO_INCLUDE = [
@@ -148,6 +166,36 @@ export const fetchReportVesselsThunk = createAsyncThunk(
   async (params: FetchReportVesselsThunkParams, { rejectWithValue }) => {
     try {
       const query = getReportQuery(params)
+      if (params.resumeFromLastReport) {
+        const lastReport = await fetchLastReport()
+        // The slot is per user and shared with downloads and other tabs: only our query counts
+        const isOwnReport =
+          lastReport.kind !== 'none' && getIsSameReportQuery(lastReport.uri, query)
+        if (lastReport.kind === 'running') {
+          if (!isOwnReport && getDoesNewReportReplaceRunning()) {
+            // Newest report wins: another report started after ours, so ours was cancelled
+            return rejectWithValue({
+              status: 409,
+              code: REPORT_REPLACED_ERROR_CODE,
+              message: 'Replaced by a newer report',
+            })
+          }
+          // Ours, or another report holding the lock: keep waiting without re-sending, which
+          // would start ours over or only get a 429
+          return rejectWithValue({
+            status: 429,
+            message: 'A report is still running',
+            metadata: { currentReportUrl: lastReport.uri ?? query },
+          })
+        }
+        if (lastReport.kind === 'result' && isOwnReport) {
+          return lastReport.entries
+        }
+        if (lastReport.kind === 'failed' && isOwnReport) {
+          // Running it again would most likely fail the same way, after up to 15 minutes
+          return rejectWithValue({ status: lastReport.status, message: lastReport.message })
+        }
+      }
       const vessels = await GFWAPI.fetch<APIPagination<ReportVesselsByDataset>>(
         `/4wings/report?${query}`
       )
@@ -209,19 +257,33 @@ const reportSlice = createSlice({
     setPinningVessels: (state, action: PayloadAction<boolean>) => {
       state.isPinningVessels = action.payload
     },
+    /** The user started a new report, so a previous wait no longer counts towards the retry limit */
+    reportVesselsRetriesReset: (state) => {
+      state.retryAttempt = 0
+    },
   },
   extraReducers: (builder) => {
-    builder.addCase(fetchReportVesselsThunk.pending, (state) => {
+    builder.addCase(fetchReportVesselsThunk.pending, (state, action) => {
       state.status = AsyncReducerStatus.Loading
+      state.error = null
+      state.currentRequestId = action.meta.requestId
     })
     builder.addCase(fetchReportVesselsThunk.fulfilled, (state, action) => {
+      if (action.meta.requestId !== state.currentRequestId) return
       state.status = AsyncReducerStatus.Finished
       state.data = action.payload
       state.reportRequestHash = getReportRequestHash(action.meta.arg)
+      state.currentRequestId = null
+      state.retryAttempt = 0
     })
     builder.addCase(fetchReportVesselsThunk.rejected, (state, action) => {
+      // A request the user reset or replaced: a reset already cleared the id
+      if (action.meta.requestId !== state.currentRequestId) return
+      state.currentRequestId = null
+      const error = action.payload as ReportStateError
       state.status = AsyncReducerStatus.Error
-      state.error = action.payload as ReportStateError
+      state.error = error
+      state.retryAttempt = getIsRetryableReportVesselsError(error) ? state.retryAttempt + 1 : 0
     })
     builder.addMatcher(isAnyOf(workspaceTabClicked, resetReportData), (state) => {
       state.status = AsyncReducerStatus.Idle
@@ -229,11 +291,52 @@ const reportSlice = createSlice({
       state.error = null
       state.reportRequestHash = ''
       state.previewBuffer = { ...previewBufferInitialState }
+      state.currentRequestId = null
+      state.retryAttempt = 0
     })
   },
 })
 
-export const { setReportRequestHash, setPreviewBuffer, setPinningVessels } = reportSlice.actions
+export const {
+  setReportRequestHash,
+  setPreviewBuffer,
+  setPinningVessels,
+  reportVesselsRetriesReset,
+} = reportSlice.actions
+
+type RequestReportVesselsOptions = {
+  /** An automatic check of a wait in progress: keeps counting attempts and skips the warning */
+  isRetry?: boolean
+  /** Asks the user before a new report cancels their running one (a translated `window.confirm`) */
+  confirmReplace?: () => boolean
+}
+
+/**
+ * Starts a vessels report, unless the user keeps the report already running for them, or that
+ * running report is this same one: then it waits for its result instead of starting it over.
+ */
+export const requestReportVesselsThunk =
+  (
+    params: FetchReportVesselsThunkParams,
+    { isRetry = false, confirmReplace = () => true }: RequestReportVesselsOptions = {}
+  ): AppThunk<Promise<void>> =>
+  async (dispatch) => {
+    const query = getReportQuery(params)
+    if (isRetry) {
+      await dispatch(fetchReportVesselsThunk({ ...params, resumeFromLastReport: true }))
+      return
+    }
+    const decision = await checkBeforeStartingReport(query, confirmReplace)
+    if (decision === 'skip') return
+    dispatch(reportVesselsRetriesReset())
+    if (decision === 'wait') {
+      await dispatch(fetchReportVesselsThunk({ ...params, resumeFromLastReport: true }))
+      return
+    }
+    setTabRunningReport(query)
+    await dispatch(fetchReportVesselsThunk(params))
+    clearTabRunningReport(query)
+  }
 
 const injectedReportSlice = rootReducer.inject(reportSlice)
 
@@ -256,6 +359,9 @@ export const selectReportIsPinningVessels = injectedReportSlice.selector(
 )
 export const selectReportRequestHash = injectedReportSlice.selector(
   (state) => state.report.reportRequestHash
+)
+export const selectReportVesselsRetryAttempt = injectedReportSlice.selector(
+  (state) => state.report.retryAttempt
 )
 
 export default reportSlice.reducer
