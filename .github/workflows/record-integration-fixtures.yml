@@ -72,34 +72,61 @@ jobs:
             --reporter=default --reporter=json --outputFile.json="$GITHUB_WORKSPACE/record-report.json" || true
           node -e "$REPORT_TOTALS" "$GITHUB_WORKSPACE/record-report.json" > record-summary.txt
 
+      # Tests against the live API fail now and then on a slow response (a layer wait timing out).
+      # Recording the failed spec files once more usually passes, and their recordings are fresh.
+      # Its saves append to the same log. A test that passes here is reported as flaky.
+      - name: Record failed specs again
+        env:
+          VITEST_RECORD: 'true'
+          VITEST_RECORDING_LOG: ${{ github.workspace }}/record-log.jsonl
+          TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+        run: |
+          specs=$(node apps/platform/scripts/recording-test-report.mjs failed-specs "$GITHUB_WORKSPACE/record-report.json" | tr '\n' ' ')
+          if [ -z "${specs// }" ]; then
+            echo "No spec failed while recording"
+            exit 0
+          fi
+          # shellcheck disable=SC2086 # one argument per spec file
+          pnpm exec nx test platform --skip-nx-cache --output-style=static -- $specs \
+            --reporter=default --reporter=json --outputFile.json="$GITHUB_WORKSPACE/retry-report.json" || true
+          node -e "$REPORT_TOTALS" "$GITHUB_WORKSPACE/retry-report.json" > retry-summary.txt
+
       - name: Check recordings for private data
         env:
           TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
         run: apps/platform/scripts/check-recordings.sh "$RECORDED_DIR"
 
-      # The job starts from an empty folder, so a test that fails stops recording and every
-      # recording it would have requested afterwards is deleted. Replaying the failed spec files
-      # against the committed recordings logs which recordings they read, so the summary can tell
-      # those deletions apart from requests the specs no longer make.
-      - name: Trace deleted recordings to the failed tests
+      # The job starts from an empty folder, so a test that still fails stopped recording, and every
+      # recording it would have requested afterwards is missing. Replaying the failed spec files
+      # against the committed recordings logs which recordings they read; the next step keeps those.
+      - name: Trace what the failed tests read
         env:
           VITEST_RECORDING_LOG: ${{ github.workspace }}/head-log.jsonl
         run: |
-          specs=$(node -e '
-            const report = require(process.argv[1])
-            const failed = report.testResults.filter((result) => result.status === "failed")
-            console.log(failed.map((result) => result.name.slice(result.name.indexOf("/test/") + 1)).join(" "))
-          ' "$GITHUB_WORKSPACE/record-report.json" 2>/dev/null || true)
-          if [ -z "$specs" ]; then
-            echo "No spec failed while recording"
+          specs=$(node apps/platform/scripts/recording-test-report.mjs failed-specs \
+            "$GITHUB_WORKSPACE/record-report.json" "$GITHUB_WORKSPACE/retry-report.json" | tr '\n' ' ')
+          if [ -z "${specs// }" ]; then
+            echo "No test failed while recording"
             exit 0
           fi
           mv "$RECORDED_DIR" "$RUNNER_TEMP/recorded-new"
           git checkout HEAD -- "$RECORDED_DIR"
           # shellcheck disable=SC2086 # one argument per spec file
-          pnpm exec nx test platform --skip-nx-cache --output-style=static -- $specs || true
+          pnpm exec nx test platform --skip-nx-cache --output-style=static -- $specs \
+            --reporter=default --reporter=json --outputFile.json="$GITHUB_WORKSPACE/head-report.json" || true
           rm -rf "$RECORDED_DIR"
           mv "$RUNNER_TEMP/recorded-new" "$RECORDED_DIR"
+
+      - name: Keep the committed recordings the failed tests need
+        run: |
+          node apps/platform/scripts/keep-failed-test-recordings.mjs \
+            --dir "$RECORDED_DIR" \
+            --record-report "$GITHUB_WORKSPACE/record-report.json" \
+            --retry-report "$GITHUB_WORKSPACE/retry-report.json" \
+            --head-log "$GITHUB_WORKSPACE/head-log.jsonl" \
+            --head-report "$GITHUB_WORKSPACE/head-report.json" \
+            --out "$GITHUB_WORKSPACE/kept.json"
 
       # Before the replay, so the replay runs against exactly what the PR will contain
       - name: Restore recordings that changed only in known noise
@@ -127,9 +154,10 @@ jobs:
           node apps/platform/scripts/summarize-recording-changes.mjs \
             --dir "$RECORDED_DIR" \
             --record-report "$GITHUB_WORKSPACE/record-report.json" \
-            --record-log "$GITHUB_WORKSPACE/record-log.jsonl" \
-            --head-log "$GITHUB_WORKSPACE/head-log.jsonl" \
+            --retry-report "$GITHUB_WORKSPACE/retry-report.json" \
             --replay-report "$GITHUB_WORKSPACE/replay-report.json" \
+            --record-log "$GITHUB_WORKSPACE/record-log.jsonl" \
+            --kept "$GITHUB_WORKSPACE/kept.json" \
             --commit-message commit-message.txt \
             --markdown recording-changes.md
           {
@@ -145,6 +173,9 @@ jobs:
             echo '| Run | Result |'
             echo '| --- | --- |'
             echo "| Recording, live dev API | $(tr '\n' ' ' < record-summary.txt) |"
+            if [ -f retry-summary.txt ]; then
+              echo "| Failed specs recorded again | $(tr '\n' ' ' < retry-summary.txt) |"
+            fi
             echo "| Replay, offline | $(tr '\n' ' ' < replay-summary.txt) |"
             echo
             echo "$(cat noise-summary.txt) Rules: \`apps/platform/test/fixtures/api/recording-ignore.json\`."

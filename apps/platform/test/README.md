@@ -117,8 +117,21 @@ mattering, add it there, then check the rule against a past fixtures commit befo
 node apps/platform/scripts/restore-unchanged-recordings.mjs apps/platform/test/fixtures/api/recorded --compare <commit>
 ```
 
-Added and deleted recordings are never restored. Many deletions usually mean specs failed during
-recording and stopped before their later requests, so check the recording result in the PR body.
+The job starts from an empty folder, so a test that fails while recording (often a layer wait
+timing out on the slow live API) would delete every recording it requests after the failure. Three
+steps prevent that:
+
+1. The failed spec files are recorded once more. A test that passes then is listed as flaky.
+2. The specs that still fail are replayed against the committed recordings with
+   `VITEST_RECORDING_LOG` set, which logs every recording each test reads.
+   `scripts/keep-failed-test-recordings.mjs` then puts back the deleted recordings those tests read.
+   When a failed test also fails in that replay, what it reads after the failure is unknown, so every
+   deleted recording is kept.
+3. `scripts/summarize-recording-changes.mjs` writes the commit message and a section of the PR body:
+   the failed tests with their error, the flaky ones, the recordings kept from the last recording,
+   and what was added or deleted. Kept recordings are not fresh: fix the test and re-run.
+
+Any other deleted recording was requested by no test in this run, so the specs no longer need it.
 
 Record locally when you write a new spec or change which requests one makes, so its PR can pass
 before the weekly job runs:
