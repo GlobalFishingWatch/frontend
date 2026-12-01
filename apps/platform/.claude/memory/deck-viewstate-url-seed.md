@@ -45,3 +45,23 @@ nothing re-fitted. `canFit` now also waits for `mapSizeAtom`.
 not just for `deckMap`. Reproduce with a report URL and repeated reloads — `playwright-cli`
 (global `@playwright/cli`) with a fixed viewport in a `--config` file works; resizing after load
 masks the bug because it triggers a fresh fit.
+
+## Third clobber: per-caller throttles reordered writes (fixed 2026-11-27)
+
+Same symptom, triggered by opening an area report while the map is still mounting
+(`render()` then `router.navigate()` at once in a spec; a fast click from the landing map in real
+use). `useMapSetViewState` was `throttle(…, 1)` created **per hook instance**. Deck's mount echo
+went through `DeckGLWrapper`'s throttle and the second echo was deferred as a trailing call. The
+report's queued `useFitAreaInViewport` fit replayed in that same millisecond through its own
+throttle and applied immediately, and then the stale trailing echo landed on top of it. The camera
+ended on the URL viewport, and the report waited on its placeholder indefinitely.
+
+Fixed in `map-view-state.hooks.ts`: one writer per Jotai store (`WeakMap`), shared by
+`useMapSetViewState` and the non-hook `setMapCoordinates`. Calls inside the throttle window are
+**merged**, not replaced, so a later write wins per field and an earlier call's extra fields (a
+`fitBounds` `transitionInterpolator` / `onTransitionEnd`) survive.
+
+**How to apply:** never create a throttled or debounced `viewStateAtom` writer per component.
+Delay is not the danger. The danger is a queued call firing after a newer one from somewhere else.
+`Reports.spec.tsx` "Data Comparison" navigates straight after `render()` with no
+`waitForLayersLoaded`, and that is the regression test. Don't add the wait back.
