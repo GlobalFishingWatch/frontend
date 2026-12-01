@@ -97,7 +97,7 @@ describe('Datasets', () => {
     await expect
       .element(getByTestId('map-popup-wrapper').getByRole('heading', { name: 'EEZs' }))
       .toBeVisible()
-  }, 60000)
+  })
 
   it('should add environment data layer', async () => {
     const testingMiddleware = createTestingMiddleware()

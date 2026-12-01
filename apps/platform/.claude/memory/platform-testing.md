@@ -33,6 +33,10 @@ nothing about your change. Replayed responses make it deterministic.
 - Typecheck and lint still apply: `pnpm nx typecheck platform`, `pnpm nx lint platform`.
 - Real SSR: `pnpm nx run platform:build:app`, then `node apps/platform/scripts/serve-ssr.mjs` and
   curl `http://localhost:3003/platform/...`.
+- **CI is ~3x slower than a dev machine** (measured 2026-12-01 on `VesselViewer`: 9–10s locally,
+  28–38s on `ubuntu-latest`, which has no GPU, so WebGL is software-rendered). `testTimeout` is
+  60s for that reason. Size any new wait timeout against CI, not against a local pass. A spec that
+  passes locally and times out on CI is usually this, not a regression.
 - CI runs the split `integration-ci` tasks on every PR that affects them, offline and with no
   login (since 2026-11-23; the `PLATFORM_INTEGRATION_TESTS` gate is gone) ([[split-e2e-directives]]).
 
