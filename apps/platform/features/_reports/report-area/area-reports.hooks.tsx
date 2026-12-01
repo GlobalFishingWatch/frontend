@@ -60,11 +60,14 @@ import {
   selectCurrentReport,
   selectReportAreaIds,
 } from 'features/_reports/reports.current.selectors'
+import { getIsSameReportQuery } from 'features/_reports/shared/running-report'
+import type { FetchReportVesselsThunkParams } from 'features/_reports/tabs/activity/reports-activity.slice'
 import {
-  fetchReportVesselsThunk,
   getReportQuery,
+  requestReportVesselsThunk,
   selectReportVesselsData,
   selectReportVesselsError,
+  selectReportVesselsRetryAttempt,
   selectReportVesselsStatus,
 } from 'features/_reports/tabs/activity/reports-activity.slice'
 import { useAppDispatch } from 'features/app/app.hooks'
@@ -120,7 +123,6 @@ export function useReportAreaCenter(bounds?: Bbox, params = defaultParams) {
   return useMemo(() => {
     if (!bounds) return null
     return getReportAreaCenter(bounds, params, screenshotMode)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bounds, params, screenshotMode, mapSize])
 }
 
@@ -368,6 +370,7 @@ export function useFetchReportArea() {
 }
 
 export function useFetchReportVessel() {
+  const { t } = useTranslation()
   const dispatch = useAppDispatch()
   const [, setLastReportUrl] = useLocalStorage<LastReportStorage[]>(LAST_REPORTS_STORAGE_KEY, [])
   const timerange = useSelector(selectTimeRange)
@@ -381,27 +384,10 @@ export function useFetchReportVessel() {
   const reportBufferOperation = useSelector(selectReportBufferOperation)
   const timeComparisonValues = useSelector(selectTimeComparisonValues)
 
-  const updateWorkspaceReportUrls = useCallback(
-    (reportUrl: any) => {
-      setLastReportUrl((lastReportUrls: LastReportStorage[]) => {
-        const newReportUrl = {
-          reportUrl,
-          workspaceUrl: getCurrentAppUrl(),
-        }
-        if (!lastReportUrls?.length) {
-          return [newReportUrl]
-        }
-        const reportUrlsExists = lastReportUrls.some(
-          (report) => report.workspaceUrl === newReportUrl.workspaceUrl
-        )
-        return reportUrlsExists ? lastReportUrls : [newReportUrl, lastReportUrls[0]]
-      })
-    },
-    [setLastReportUrl]
-  )
+  const retryAttempt = useSelector(selectReportVesselsRetryAttempt)
 
-  const dispatchFetchReport = useCallback(() => {
-    const params = {
+  const params = useMemo<FetchReportVesselsThunkParams>(
+    () => ({
       datasets: reportDataviews.map(({ datasets = [] }) =>
         datasets?.map((d: Dataset) => d.id).join(',')
       ),
@@ -421,26 +407,60 @@ export function useFetchReportVessel() {
       reportBufferOperation,
       timeComparison: timeComparisonValues,
       areaId,
-    }
-    const query = getReportQuery(params)
-    updateWorkspaceReportUrls(query)
-    dispatch(fetchReportVesselsThunk(params))
-  }, [
-    areaId,
-    datasetId,
-    dispatch,
-    reportBufferOperation,
-    reportBufferUnit,
-    reportBufferValue,
-    reportDataviews,
-    timeComparisonValues,
-    timerange,
-    updateWorkspaceReportUrls,
-  ])
+    }),
+    [
+      areaId,
+      datasetId,
+      reportBufferOperation,
+      reportBufferUnit,
+      reportBufferValue,
+      reportDataviews,
+      timeComparisonValues,
+      timerange,
+    ]
+  )
+  const reportQuery = useMemo(() => getReportQuery(params), [params])
+
+  const updateWorkspaceReportUrls = useCallback(
+    (reportUrl: string) => {
+      setLastReportUrl((lastReportUrls: LastReportStorage[]) => {
+        const newReportUrl = { reportUrl, workspaceUrl: getCurrentAppUrl() }
+        // Same report (same params) or same workspace: the newest entry replaces it, so the link
+        // shown next to a concurrent-report error points at where the report was last started
+        const others = (lastReportUrls || []).filter(
+          (report) =>
+            report.workspaceUrl !== newReportUrl.workspaceUrl &&
+            !getIsSameReportQuery(report.reportUrl, reportUrl)
+        )
+        return [newReportUrl, ...others].slice(0, 2)
+      })
+    },
+    [setLastReportUrl]
+  )
+
+  const dispatchFetchReport = useCallback(
+    ({ isRetry = false }: { isRetry?: boolean } = {}) => {
+      updateWorkspaceReportUrls(reportQuery)
+      dispatch(
+        requestReportVesselsThunk(params, {
+          isRetry,
+          confirmReplace: () => window.confirm(t((t) => t.analysis.confirmReplaceRunningReport)),
+        })
+      )
+    },
+    [dispatch, params, reportQuery, t, updateWorkspaceReportUrls]
+  )
 
   return useMemo(
-    () => ({ status, data, error, dispatchFetchReport }),
-    [status, data, error, dispatchFetchReport]
+    () => ({
+      status,
+      data,
+      error,
+      retryAttempt,
+      reportQuery,
+      dispatchFetchReport,
+    }),
+    [status, data, error, retryAttempt, reportQuery, dispatchFetchReport]
   )
 }
 
