@@ -13,8 +13,15 @@ import type { Dataview, DownloadActivity } from '@globalfishingwatch/api-types'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 
 import { ENTIRE_WORLD_REPORT_AREA_ID } from 'features/_reports/report-area/area-reports.config'
+import type { StartReportDecision } from 'features/_reports/shared/running-report'
+import {
+  checkBeforeStartingReport,
+  clearTabRunningReport,
+  setTabRunningReport,
+} from 'features/_reports/shared/running-report'
 import type { AreaKeyId, AreaKeys } from 'features/data/areas/areas.slice'
 import type { RootState } from 'reducers'
+import type { AppThunk } from 'store'
 import type { BufferOperation, BufferUnit } from 'types'
 import type { AsyncError } from 'utils/async-slice'
 import { AsyncReducerStatus } from 'utils/async-slice'
@@ -101,6 +108,53 @@ export const downloadActivityLastReportThunk = createAsyncThunk(
   }
 )
 
+function getDownloadActivityQueryParams({
+  areaId,
+  datasetId,
+  spatialAggregation,
+  dateRange,
+  dataviews,
+  format,
+  spatialResolution,
+  temporalResolution,
+  groupBy,
+  bufferUnit,
+  bufferValue,
+  bufferOperation,
+}: DownloadActivityParams) {
+  const fromDate = getUTCDateTime(dateRange.start)
+  const toDate = getUTCDateTime(dateRange.end)
+  return {
+    format,
+    datasets: dataviews.map(({ datasets }) => datasets.join(',')),
+    filters: dataviews.map(({ filter }) => filter),
+    'vessel-groups': dataviews.map((dv) => dv['vessel-groups']),
+    'date-range': [fromDate, toDate].join(','),
+    'spatial-aggregation': spatialAggregation,
+    'spatial-resolution': spatialResolution,
+    'temporal-resolution': temporalResolution,
+    ...(areaId === ENTIRE_WORLD_REPORT_AREA_ID
+      ? { 'region-world': true }
+      : {
+          'region-id': areaId,
+          'region-dataset': datasetId,
+        }),
+    'group-by': groupBy,
+    ...(bufferUnit &&
+      bufferValue &&
+      bufferOperation && {
+        'buffer-unit': bufferUnit.toUpperCase(),
+        'buffer-value': bufferValue,
+        'buffer-operation': bufferOperation.toUpperCase(),
+      }),
+  }
+}
+
+/** The `/4wings/report` query of a download, also what the running-report check compares */
+export function getDownloadActivityQuery(params: DownloadActivityParams) {
+  return stringify(getDownloadActivityQueryParams(params), { arrayFormat: 'indices' })
+}
+
 export const downloadActivityThunk = createAsyncThunk<
   DownloadActivity,
   DownloadActivityParams,
@@ -110,57 +164,17 @@ export const downloadActivityThunk = createAsyncThunk<
 >(
   'downloadActivity/create',
   async (params: DownloadActivityParams, { dispatch, rejectWithValue }) => {
+    const query = getDownloadActivityQuery(params)
     try {
-      const {
-        areaId,
-        datasetId,
-        spatialAggregation,
-        dateRange,
-        dataviews,
-        areaName,
-        format,
-        spatialResolution,
-        temporalResolution,
-        groupBy,
-        bufferUnit,
-        bufferValue,
-        bufferOperation,
-      } = params
-      const fromDate = getUTCDateTime(dateRange.start)
-      const toDate = getUTCDateTime(dateRange.end)
-
-      const downloadActivityParams = {
-        format,
-        datasets: dataviews.map(({ datasets }) => datasets.join(',')),
-        filters: dataviews.map(({ filter }) => filter),
-        'vessel-groups': dataviews.map((dv) => dv['vessel-groups']),
-        'date-range': [fromDate, toDate].join(','),
-        'spatial-aggregation': spatialAggregation,
-        'spatial-resolution': spatialResolution,
-        'temporal-resolution': temporalResolution,
-        ...(areaId === ENTIRE_WORLD_REPORT_AREA_ID
-          ? { 'region-world': true }
-          : {
-              'region-id': areaId,
-              'region-dataset': datasetId,
-            }),
-        'group-by': groupBy,
-        ...(bufferUnit &&
-          bufferValue &&
-          bufferOperation && {
-            'buffer-unit': bufferUnit.toUpperCase(),
-            'buffer-value': bufferValue,
-            'buffer-operation': bufferOperation.toUpperCase(),
-          }),
-      }
+      const { areaName, format } = params
+      const downloadActivityParams = getDownloadActivityQueryParams(params)
       const fileName = `${areaName} - ${downloadActivityParams['date-range']}.${
         format === HeatmapDownloadFormat.Json ? 'json' : 'zip'
       }`
       dispatch(setFileName(fileName))
-      const downloadUrl = `/4wings/report?${stringify(downloadActivityParams, {
-        arrayFormat: 'indices',
-      })}`
+      const downloadUrl = `/4wings/report?${query}`
 
+      setTabRunningReport(query)
       const createdDownload: any = await GFWAPI.fetch<DownloadActivity>(downloadUrl, {
         responseType: 'blob',
       }).then(async (blob) => {
@@ -172,6 +186,8 @@ export const downloadActivityThunk = createAsyncThunk<
     } catch (e: any) {
       console.warn(e)
       return rejectWithValue(parseAPIError(e))
+    } finally {
+      clearTabRunningReport(query)
     }
   },
   {
@@ -181,6 +197,29 @@ export const downloadActivityThunk = createAsyncThunk<
     },
   }
 )
+
+/**
+ * Starts a download, unless the user keeps the report already running for them, or that running
+ * report is this same download: then it polls the user's last report instead of starting it over.
+ * `confirmReplace` asks before a new report cancels the running one (a translated `window.confirm`).
+ */
+export const startDownloadActivityThunk =
+  (
+    params: DownloadActivityParams,
+    { confirmReplace }: { confirmReplace: () => boolean }
+  ): AppThunk<Promise<StartReportDecision>> =>
+  async (dispatch) => {
+    const decision = await checkBeforeStartingReport(
+      getDownloadActivityQuery(params),
+      confirmReplace
+    )
+    if (decision === 'wait') {
+      dispatch(downloadActivityWaitingForRunning())
+    } else if (decision === 'start') {
+      await dispatch(downloadActivityThunk(params))
+    }
+    return decision
+  }
 
 const downloadActivitySlice = createSlice({
   name: 'downloadActivity',
@@ -208,6 +247,15 @@ const downloadActivitySlice = createSlice({
       state.error = undefined
       state.fileName = ''
       state.hadTimeoutError = false
+    },
+    /**
+     * The same download is already running (another tab, or a reload): poll the user's last report
+     * instead of sending it again, which would cancel it and start it over
+     */
+    downloadActivityWaitingForRunning: (state) => {
+      state.status = AsyncReducerStatus.Loading
+      state.error = undefined
+      state.hadTimeoutError = true
     },
     resetDownloadActivityStateKeepPolling: (state) => {
       state.areaKey = undefined
@@ -263,6 +311,7 @@ export const {
   setDownloadActivityAreaKey,
   resetDownloadActivityState,
   resetDownloadActivityStateKeepPolling,
+  downloadActivityWaitingForRunning,
 } = downloadActivitySlice.actions
 
 const selectDownloadActivityStatus = (state: RootState) => state.downloadActivity.status

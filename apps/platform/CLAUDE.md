@@ -16,3 +16,4 @@ workspace-wide facts (lib resolution, build target names, dependency layout, Typ
 @.claude/memory/load-boundaries-two-modes.md
 @.claude/memory/sentry-sdk-must-stay-external.md
 @.claude/memory/platform-browser-floor.md
+@.claude/memory/report-concurrent-lock.md
