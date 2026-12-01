@@ -13,6 +13,7 @@ export default function ReportVesselsPlaceholder({
   showSearch = true,
   animate = true,
   showSlowLoading = false,
+  slowLoadingStartedAt,
   className,
 }: {
   children?: React.ReactNode
@@ -21,6 +22,7 @@ export default function ReportVesselsPlaceholder({
   showSearch?: boolean
   animate?: boolean
   showSlowLoading?: boolean
+  slowLoadingStartedAt?: number | null
   className?: string
 }) {
   const tableRows = Array(11).fill('')
@@ -80,7 +82,7 @@ export default function ReportVesselsPlaceholder({
           </div>
         </div>
         {children}
-        {showSlowLoading && <ReportSlowLoading />}
+        {showSlowLoading && <ReportSlowLoading startedAt={slowLoadingStartedAt} />}
       </div>
     </Fragment>
   )

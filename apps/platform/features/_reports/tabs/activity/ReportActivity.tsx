@@ -48,6 +48,7 @@ import ReportActivityGraph from 'features/_reports/tabs/activity/ReportActivityG
 import {
   getReportRequestHash,
   selectReportRequestHash,
+  selectReportVesselsStartedAt,
   setReportRequestHash,
 } from 'features/_reports/tabs/activity/reports-activity.slice'
 import { selectHasReportVessels } from 'features/_reports/tabs/activity/vessels/report-activity-vessels.selectors'
@@ -89,6 +90,7 @@ function ActivityReport() {
   const reportBufferValue = useSelector(selectReportBufferValue)
   const reportBufferOperation = useSelector(selectReportBufferOperation)
   const reportRequestHash = useSelector(selectReportRequestHash)
+  const reportStartedAt = useSelector(selectReportVesselsStartedAt)
   const reportCategory = useSelector(selectReportCategory)
   const userData = useSelector(selectUserData)
   const isRealTimeMode = useSelector(selectIsRealTimeMode)
@@ -214,6 +216,7 @@ function ActivityReport() {
             delayMs={getReportVesselsRetryDelay(retryAttempt)}
             isOtherReport={isOtherReport}
             otherReportWorkspaceUrl={otherReportWorkspaceUrl}
+            startedAt={reportStartedAt}
             onRetry={retriesExhausted ? restartFetchReport : retryFetchReport}
           />
         )
@@ -267,6 +270,7 @@ function ActivityReport() {
     reportDataviews?.length,
     restartFetchReport,
     retriesExhausted,
+    reportStartedAt,
     retryAttempt,
     retryFetchReport,
     statusError,
@@ -292,12 +296,19 @@ function ActivityReport() {
         <ReportVesselsWaiting
           state="checking"
           isOtherReport={isOtherReport}
+          startedAt={reportStartedAt}
           onRetry={retryFetchReport}
         />
       )
     }
     if (workspaceStatus === AsyncReducerStatus.Loading || reportLoading) {
-      return <ReportVesselsPlaceholder showSlowLoading className="print-hidden" />
+      return (
+        <ReportVesselsPlaceholder
+          showSlowLoading
+          slowLoadingStartedAt={reportLoading ? reportStartedAt : undefined}
+          className="print-hidden"
+        />
+      )
     }
     if (timerangeTooLong) {
       return (
@@ -409,6 +420,7 @@ function ActivityReport() {
     isBQEditorDataset,
     isRetrying,
     isOtherReport,
+    reportStartedAt,
     retryFetchReport,
     workspaceStatus,
     timerangeTooLong,

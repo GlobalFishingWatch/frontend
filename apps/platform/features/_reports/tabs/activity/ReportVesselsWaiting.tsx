@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import cx from 'classnames'
 
 import { Button } from '@globalfishingwatch/ui-components'
 
+import { ReportSlowLoading } from 'features/_reports/shared/placeholders/ReportSlowLoading'
 import ReportVesselsPlaceholder from 'features/_reports/shared/placeholders/ReportVesselsPlaceholder'
 
 import styles from './ReportVesselsWaiting.module.css'
@@ -20,6 +20,8 @@ type ReportVesselsWaitingProps = {
   isOtherReport?: boolean
   otherReportWorkspaceUrl?: string
   delayMs?: number
+  /** When the user started this report, so the tips carry on across attempts */
+  startedAt?: number | null
   onRetry: () => void
 }
 
@@ -53,6 +55,7 @@ function ReportVesselsWaiting({
   isOtherReport = false,
   otherReportWorkspaceUrl,
   delayMs = 0,
+  startedAt,
   onRetry,
 }: ReportVesselsWaitingProps) {
   const { t } = useTranslation()
@@ -69,25 +72,24 @@ function ReportVesselsWaiting({
 
   return (
     <ReportVesselsPlaceholder animate={state === 'checking'} className="print-hidden">
-      <div
-        className={cx(reportStyles.cover, reportStyles.center, reportStyles.top)}
-        data-testid="report-vessels-waiting"
-      >
-        <p>{message}</p>
-        {isOtherReport && otherReportWorkspaceUrl && (
-          <a className={reportStyles.link} href={otherReportWorkspaceUrl}>
-            {t((t) => t.analysis.errorConcurrentReportLink)}
-          </a>
-        )}
-        {state !== 'checking' && (
-          <div className={styles.actions}>
-            <Button testId="report-vessels-retry" type="secondary" onClick={onRetry}>
-              {state === 'exhausted'
-                ? t((t) => t.analysis.reportTryAgain)
-                : t((t) => t.analysis.reportTryNow)}
-            </Button>
-          </div>
-        )}
+      {/* Same overlay as a slow load: the countdown replaces its progress bar, the tips continue */}
+      <div data-testid="report-vessels-waiting">
+        <ReportSlowLoading startedAt={startedAt} message={message}>
+          {isOtherReport && otherReportWorkspaceUrl && (
+            <a className={reportStyles.link} href={otherReportWorkspaceUrl}>
+              {t((t) => t.analysis.errorConcurrentReportLink)}
+            </a>
+          )}
+          {state !== 'checking' && (
+            <div className={styles.actions}>
+              <Button testId="report-vessels-retry" type="secondary" onClick={onRetry}>
+                {state === 'exhausted'
+                  ? t((t) => t.analysis.reportTryAgain)
+                  : t((t) => t.analysis.reportTryNow)}
+              </Button>
+            </div>
+          )}
+        </ReportSlowLoading>
       </div>
     </ReportVesselsPlaceholder>
   )
