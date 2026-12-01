@@ -59,6 +59,7 @@ interface ReportState {
   previewBuffer: PreviewBuffer
   currentRequestId: string | null
   retryAttempt: number
+  startedAt: number | null
 }
 
 export type ReportSliceState = { report: ReportState }
@@ -72,6 +73,7 @@ const initialState: ReportState = {
   previewBuffer: { ...previewBufferInitialState },
   currentRequestId: null,
   retryAttempt: 0,
+  startedAt: null,
 }
 type ReportRegion = {
   dataset: string
@@ -261,6 +263,9 @@ const reportSlice = createSlice({
     reportVesselsRetriesReset: (state) => {
       state.retryAttempt = 0
     },
+    reportVesselsStarted: (state, action: PayloadAction<number>) => {
+      state.startedAt = action.payload
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(fetchReportVesselsThunk.pending, (state, action) => {
@@ -275,6 +280,7 @@ const reportSlice = createSlice({
       state.reportRequestHash = getReportRequestHash(action.meta.arg)
       state.currentRequestId = null
       state.retryAttempt = 0
+      state.startedAt = null
     })
     builder.addCase(fetchReportVesselsThunk.rejected, (state, action) => {
       // A request the user reset or replaced: a reset already cleared the id
@@ -283,7 +289,11 @@ const reportSlice = createSlice({
       const error = action.payload as ReportStateError
       state.status = AsyncReducerStatus.Error
       state.error = error
-      state.retryAttempt = getIsRetryableReportVesselsError(error) ? state.retryAttempt + 1 : 0
+      const isRetryable = getIsRetryableReportVesselsError(error)
+      state.retryAttempt = isRetryable ? state.retryAttempt + 1 : 0
+      if (!isRetryable) {
+        state.startedAt = null
+      }
     })
     builder.addMatcher(isAnyOf(workspaceTabClicked, resetReportData), (state) => {
       state.status = AsyncReducerStatus.Idle
@@ -293,6 +303,7 @@ const reportSlice = createSlice({
       state.previewBuffer = { ...previewBufferInitialState }
       state.currentRequestId = null
       state.retryAttempt = 0
+      state.startedAt = null
     })
   },
 })
@@ -302,6 +313,7 @@ export const {
   setPreviewBuffer,
   setPinningVessels,
   reportVesselsRetriesReset,
+  reportVesselsStarted,
 } = reportSlice.actions
 
 type RequestReportVesselsOptions = {
@@ -329,6 +341,7 @@ export const requestReportVesselsThunk =
     const decision = await checkBeforeStartingReport(query, confirmReplace)
     if (decision === 'skip') return
     dispatch(reportVesselsRetriesReset())
+    dispatch(reportVesselsStarted(Date.now()))
     if (decision === 'wait') {
       await dispatch(fetchReportVesselsThunk({ ...params, resumeFromLastReport: true }))
       return
@@ -362,6 +375,9 @@ export const selectReportRequestHash = injectedReportSlice.selector(
 )
 export const selectReportVesselsRetryAttempt = injectedReportSlice.selector(
   (state) => state.report.retryAttempt
+)
+export const selectReportVesselsStartedAt = injectedReportSlice.selector(
+  (state) => state.report.startedAt
 )
 
 export default reportSlice.reducer

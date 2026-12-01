@@ -249,6 +249,16 @@
   );
 }
 
+.slowLoadingActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-S);
+
+  /* The overlay ignores the pointer so the placeholder stays inert; its actions must not */
+  pointer-events: auto;
+}
+
 .slowLoadingMessage {
   color: var(--color-primary-blue);
   max-width: 44rem;
