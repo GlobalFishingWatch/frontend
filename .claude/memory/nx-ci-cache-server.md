@@ -35,7 +35,9 @@ remotely — verified on Nx 24.0.4 with an always-failing cacheable target.
   an API-side break within a PR; deploy smoke runs stay uncached. `test:local` has `cache: false`,
   which is why the PR workflow runs the split `e2e-ci` tasks.
 - A task's hash includes the hashes of everything in its `dependsOn`, continuous tasks included.
-  Every `e2e-ci--*` waits for `platform:start`, which waits for `platform:i18n:watch`. With no
+  Until 2026-12-01 every `e2e-ci--*` waited for `platform:start`, which waits for
+  `platform:i18n:watch`. They now wait for `platform:serve`, which declares
+  `inputs: ["production", "^production"]` for the same reason. With no
   `inputs`, the watcher fell back to `default` + `^default` and pulled every lib's test files into
   all e2e hashes. On 2026-11-25 a lib test edit reran all 8 specs. It now declares
   `inputs: ["i18nSources"]`, like the `i18n` target that runs the same commands. Check

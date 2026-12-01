@@ -32,7 +32,7 @@ nothing about your change. Replayed responses make it deterministic.
   `apps/platform-e2e`: `pnpm nx e2e platform-e2e` ([[browser-testing-uses-platform-e2e]]).
 - Typecheck and lint still apply: `pnpm nx typecheck platform`, `pnpm nx lint platform`.
 - Real SSR: `pnpm nx run platform:build:app`, then `node apps/platform/scripts/serve-ssr.mjs` and
-  curl `http://localhost:3000/platform/...`.
+  curl `http://localhost:3003/platform/...`.
 - CI runs the split `integration-ci` tasks on every PR that affects them, offline and with no
   login (since 2026-11-23; the `PLATFORM_INTEGRATION_TESTS` gate is gone) ([[split-e2e-directives]]).
 

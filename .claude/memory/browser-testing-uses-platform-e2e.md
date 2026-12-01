@@ -22,11 +22,15 @@ details wrong:
 - Browser matrix is env-driven (`PLAYWRIGHT_BROWSER=all|chromium,firefox|…`), 3-minute test
   timeout, 30s expect timeout, trace/screenshot/video on failure, `maxDiffPixelRatio: 0.01`,
   `snapshotPathTemplate` → `__screenshots__/`.
-- `test:local`, `screenshots` and every `e2e-ci--*` task depend on `platform:start` with
-  `waitFor: "ready"`, inferred from `webServer.command` (`pnpm nx run platform:start`). Nx boots the
-  dev server (port 3003) and holds Playwright until Vite listens (`nxReadySignal()` in `vite.config.ts`).
-  The smoke `e2e` and production `screenshots` targets opt out (`dependsOn: []`); `screenshots:local`
-  depends on `platform:serve` instead (see below). See [[split-e2e-directives]].
+- `test:local`, `screenshots:local` and every `e2e-ci--*` task depend on `platform:serve` with
+  `waitFor: "ready"`, inferred from `webServer.command` (`pnpm nx run platform:serve`). Since
+  2026-12-01 that is the **production build** (`build:app`, cached), served by
+  `scripts/serve-ssr.mjs` on port 3003. Before, it was the Vite dev server (`platform:start`), with
+  `i18n:watch` and `i18n-labels:serve` running alongside it. `serve`'s `readyWhen` matches nitro's
+  `➜ Listening on:` line. A dev server already on 3003 makes `serve` fail with EADDRINUSE, so stop
+  it first. After an app edit, the first run rebuilds (~45s); later runs hit the cache.
+  The smoke `e2e` and production `screenshots` targets opt out (`dependsOn: []`; see below).
+  See [[split-e2e-directives]].
   Pass Playwright flags after `--`: `pnpm nx test:local platform-e2e -- --grep "<name>"` — a bare
   `--project` is read by Nx, not Playwright. Pick the browser with `PLAYWRIGHT_BROWSER=chromium`.
 - Existing helpers to reuse instead of rewriting: `src/helpers/hydration.ts` (SSR hydration wait),
@@ -61,15 +65,14 @@ possible subjects (split on 2026-12-01):
   monitors production and cannot check a code change. Before the split it booted
   `platform:start` and never loaded it, so a deck.gl 10 comparison came back byte-identical.
 - **`screenshots:local`** first runs `platform:serve`, which builds the app (`build:app`) and starts
-  the production SSR server on **:3000**. It waits for that server's `Listening on` line
+  the production SSR server on **:3003**, the same server the e2e specs use. It waits for that server's `Listening on` line
   (`readyWhen`), and the spec then swaps each URL's origin for `SCREENSHOTS_BASE_URL`. The baselines
   are in `__screenshots__/local/`, which is gitignored. They are renders of your build against the
   dev API, so they never match the production PNGs and belong to one machine.
   To compare two builds, run `-c update` on the before state, then run without `-c update` on the
-  after state. Port 3000 was kept because the repo notes already use it for real-SSR checks.
+  after state.
 
-The target is `serve`, not `start`, because the production build does not run Vite dev's
-on-demand transforms, which made the 30-page run slow. `serve-ssr.mjs` kills any running
+`serve-ssr.mjs` kills any running
 `.output/server/index.mjs` on startup, so never run two of these at once, even from different
 checkouts.
 

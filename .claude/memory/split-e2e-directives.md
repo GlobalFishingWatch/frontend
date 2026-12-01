@@ -11,7 +11,7 @@ workflows run the split tasks on the GitHub runner with `NX_SKIP_ATOMIZER_VALIDA
 `integration-tests.yml` runs `integration-ci` with `--parallel=1`. Results are cached per PR by
 [[nx-ci-cache-server]], not Nx Cloud, so there is no Ultracache: every `e2e-ci--*` task hashes all
 of platform-e2e plus platform and its libs (`implicitDependencies: ["platform"]`), and any app or
-e2e edit reruns every spec. Continuous tasks (`platform:start` and its watchers) do not take a
+e2e edit reruns every spec. Continuous tasks (`platform:serve`, the built app, since 2026-12-01) do not take a
 `--parallel` slot. The worker, ci-config and CIPE details below are historical.
 
 `.github/workflows/e2e-tests.yml` runs `nx affected -t e2e-ci` on Nx Cloud workers
@@ -21,9 +21,10 @@ on in the Nx Cloud workspace settings.
 
 Wiring that makes this work, all load-bearing:
 
-- `webServer.command` is the bare `pnpm nx run platform:start`. The plugin only turns a `webServer`
-  into a task dependency (`dependsOn platform:start`, `waitFor: "ready"`) for that exact shape, with
-  `reuseExistingServer: true` and no `env`/`wait`. Readiness comes from `nxReadySignal()`.
+- `webServer.command` is the bare `pnpm nx run platform:serve` (was `platform:start` until
+  2026-12-01). The plugin only turns a `webServer` into a task dependency (`dependsOn
+platform:serve`, `waitFor: "ready"`) for that exact shape, with `reuseExistingServer: true` and no
+  `env`/`wait`. Readiness comes from `serve`'s `readyWhen: { logMatches: "Listening on" }`.
 - The smoke target `test` sets `"dependsOn": []` so the run against the Docker image never boots a
   dev server; `reuseExistingServer` finds the image already listening.
 - `testDir` is `src/tests`, or `src/screenshots` when `PLAYWRIGHT_SCREENSHOTS=true`. Only the
