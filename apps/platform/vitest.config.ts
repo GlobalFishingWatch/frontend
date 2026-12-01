@@ -4,7 +4,7 @@ import type { ViteUserConfig } from 'vitest/config'
 import { configDefaults, defineConfig } from 'vitest/config'
 import type { BrowserProviderOption } from 'vitest/node'
 
-import { listRecordings } from './test/utils/vitest/commands.ts'
+import { listRecordings, logRecordingUse } from './test/utils/vitest/commands.ts'
 import { authTokensPlugin, publicAssetsPlugin } from './test/utils/vitest/plugins.ts'
 import { basePath, plugins } from './vite.config.ts'
 
@@ -119,6 +119,10 @@ export default defineConfig(({ mode }): ViteUserConfig => {
       'process.env.VITEST': JSON.stringify('true'),
       'import.meta.env.VITEST_RECORD': JSON.stringify(String(isRecordMode)),
       'import.meta.env.VITEST_NETWORK_DEBUG': JSON.stringify(env.VITEST_NETWORK_DEBUG ?? 'false'),
+      // Only tells the stub to call logRecordingUse; the command reads the path in Node
+      'import.meta.env.VITEST_RECORDING_LOG': JSON.stringify(
+        String(Boolean(env.VITEST_RECORDING_LOG))
+      ),
     },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
@@ -165,7 +169,7 @@ export default defineConfig(({ mode }): ViteUserConfig => {
         ui: isUiMode,
         headless: !isUiMode,
         viewport: DEFAULT_VIEWPORT,
-        commands: { listRecordings },
+        commands: { listRecordings, logRecordingUse },
         locators: {
           // vitest 5 flipped this to `true`.
           exact: false,

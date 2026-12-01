@@ -70,7 +70,9 @@ function logRecordingUse(mode: RecordingUse['mode'], paths: string[]) {
   if (!IS_USE_LOG || !paths.length) return
   const { currentTestName, testPath } = expect.getState()
   const specPath = (testPath ?? '').replaceAll('\\', '/')
-  const spec = specPath.includes('/test/') ? specPath.slice(specPath.indexOf('/test/') + 1) : specPath
+  const spec = specPath.includes('/test/')
+    ? specPath.slice(specPath.indexOf('/test/') + 1)
+    : specPath
   commands
     .logRecordingUse({ mode, paths: [...new Set(paths)], spec, test: currentTestName ?? '' })
     .catch((error: unknown) => console.warn('[network] could not log recording use', error))
@@ -793,13 +795,14 @@ async function recordResponse(url: URL, requestHeaders: Headers, pending: Promis
     )
   }
   await commands.writeFile(`${path}.meta.json`, JSON.stringify(meta, null, 2))
+  const savedPaths = [path]
   if (isTrackRequest(url)) {
     const aliasKey = trackAliasKey(url, requestHeaders)
     const alias: RecordingAlias = { key: aliasKey, aliasOf: path }
-    await commands.writeFile(
-      `${await getRecordingPath(aliasKey)}.meta.json`,
-      JSON.stringify(alias, null, 2)
-    )
+    const aliasPath = await getRecordingPath(aliasKey)
+    await commands.writeFile(`${aliasPath}.meta.json`, JSON.stringify(alias, null, 2))
+    savedPaths.push(aliasPath)
   }
+  logRecordingUse('record', savedPaths)
   return response
 }

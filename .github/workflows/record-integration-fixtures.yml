@@ -26,6 +26,13 @@ jobs:
       VITE_WORKSPACE_ENV: development
       FIXTURES_BRANCH: chore/integration-fixtures
       RECORDED_DIR: apps/platform/test/fixtures/api/recorded
+      REPORT_TOTALS: |
+        try {
+          const r = require(process.argv[1])
+          console.log(`${r.numFailedTests} failed | ${r.numPassedTests} passed (${r.numTotalTests})`)
+        } catch {
+          console.log('no report (the test run did not finish)')
+        }
 
     steps:
       # develop, not main: the PR targets develop, so the recordings must match its specs
@@ -54,19 +61,45 @@ jobs:
         id: record
         env:
           VITEST_RECORD: 'true'
+          # Which test saved each recording, for the summary in the commit message and PR body
+          VITEST_RECORDING_LOG: ${{ github.workspace }}/record-log.jsonl
           TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
         run: |
           rm -rf "$RECORDED_DIR"
           mkdir -p "$RECORDED_DIR"
-          pnpm exec nx test platform --skip-nx-cache --output-style=static -- test/integration 2>&1 | tee record-output.txt || true
-          # Nx prefixes each line with 'platform: '
-          grep -E '(Test Files|Tests) +[0-9]' record-output.txt | tail -2 | sed -E 's/^platform: +//' | tr -s ' ' > record-summary.txt || true
+          pnpm exec nx test platform --skip-nx-cache --output-style=static -- test/integration \
+            --reporter=default --reporter=json --outputFile.json="$GITHUB_WORKSPACE/record-report.json" || true
+          node -e "$REPORT_TOTALS" "$GITHUB_WORKSPACE/record-report.json" > record-summary.txt
 
       - name: Check recordings for private data
         env:
           TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
         run: apps/platform/scripts/check-recordings.sh "$RECORDED_DIR"
+
+      # The job starts from an empty folder, so a test that fails stops recording and every
+      # recording it would have requested afterwards is deleted. Replaying the failed spec files
+      # against the committed recordings logs which recordings they read, so the summary can tell
+      # those deletions apart from requests the specs no longer make.
+      - name: Trace deleted recordings to the failed tests
+        env:
+          VITEST_RECORDING_LOG: ${{ github.workspace }}/head-log.jsonl
+        run: |
+          specs=$(node -e '
+            const report = require(process.argv[1])
+            const failed = report.testResults.filter((result) => result.status === "failed")
+            console.log(failed.map((result) => result.name.slice(result.name.indexOf("/test/") + 1)).join(" "))
+          ' "$GITHUB_WORKSPACE/record-report.json" 2>/dev/null || true)
+          if [ -z "$specs" ]; then
+            echo "No spec failed while recording"
+            exit 0
+          fi
+          mv "$RECORDED_DIR" "$RUNNER_TEMP/recorded-new"
+          git checkout HEAD -- "$RECORDED_DIR"
+          # shellcheck disable=SC2086 # one argument per spec file
+          pnpm exec nx test platform --skip-nx-cache --output-style=static -- $specs || true
+          rm -rf "$RECORDED_DIR"
+          mv "$RUNNER_TEMP/recorded-new" "$RECORDED_DIR"
 
       # Before the replay, so the replay runs against exactly what the PR will contain
       - name: Restore recordings that changed only in known noise
@@ -78,9 +111,9 @@ jobs:
       # runs on it. Replay here instead and put the result in the PR body.
       - name: Replay offline
         run: |
-          pnpm exec nx test platform --skip-nx-cache --output-style=static -- test/integration 2>&1 | tee replay-output.txt || true
-          # Nx prefixes each line with 'platform: '
-          grep -E '(Test Files|Tests) +[0-9]' replay-output.txt | tail -2 | sed -E 's/^platform: +//' | tr -s ' ' > replay-summary.txt || true
+          pnpm exec nx test platform --skip-nx-cache --output-style=static -- test/integration \
+            --reporter=default --reporter=json --outputFile.json="$GITHUB_WORKSPACE/replay-report.json" || true
+          node -e "$REPORT_TOTALS" "$GITHUB_WORKSPACE/replay-report.json" > replay-summary.txt
 
       - name: Open or update the fixtures PR
         env:
@@ -91,6 +124,14 @@ jobs:
             echo "Recordings unchanged, no PR needed"
             exit 0
           fi
+          node apps/platform/scripts/summarize-recording-changes.mjs \
+            --dir "$RECORDED_DIR" \
+            --record-report "$GITHUB_WORKSPACE/record-report.json" \
+            --record-log "$GITHUB_WORKSPACE/record-log.jsonl" \
+            --head-log "$GITHUB_WORKSPACE/head-log.jsonl" \
+            --replay-report "$GITHUB_WORKSPACE/replay-report.json" \
+            --commit-message commit-message.txt \
+            --markdown recording-changes.md
           {
             echo "Weekly re-recording of the API responses the platform integration specs replay."
             echo
@@ -108,12 +149,14 @@ jobs:
             echo
             echo "$(cat noise-summary.txt) Rules: \`apps/platform/test/fixtures/api/recording-ignore.json\`."
             echo
+            cat recording-changes.md
+            echo
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           } > pr-body.md
           git config user.name 'github-actions[bot]'
           git config user.email '41898308+github-actions[bot]@users.noreply.github.com'
           git switch -c "$FIXTURES_BRANCH"
-          git commit -m 'test(platform): re-record integration API responses'
+          git commit -F commit-message.txt
           git push --force origin "$FIXTURES_BRANCH"
           if [ "$(gh pr view "$FIXTURES_BRANCH" --json state -q .state 2>/dev/null)" = "OPEN" ]; then
             gh pr edit "$FIXTURES_BRANCH" --body-file pr-body.md
