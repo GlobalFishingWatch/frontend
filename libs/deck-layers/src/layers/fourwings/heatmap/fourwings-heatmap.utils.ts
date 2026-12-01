@@ -39,6 +39,7 @@ import type {
   FourwingsHeatmapResolution,
   FourwingsHeatmapTilesCache,
   FourwingsIntervalCacheMode,
+  FourwinsTileLayerScale,
 } from './fourwings-heatmap.types'
 import { FourwingsAggregationOperation } from './fourwings-heatmap.types'
 
@@ -159,9 +160,11 @@ export const aggregateCell = ({
   startFrame,
   endFrame,
   aggregationOperation = FourwingsAggregationOperation.Sum,
+  target,
 }: AggregateCellParams): (number | undefined)[] => {
   const { values, startOffsets } = cell
-  const aggregated: (number | undefined)[] = new Array(values.length)
+  const aggregated: (number | undefined)[] = target ?? new Array(values.length)
+  aggregated.length = values.length
   for (let sublayerIndex = 0; sublayerIndex < values.length; sublayerIndex++) {
     const sublayerValues = values[sublayerIndex]
     const startOffset = startOffsets?.[sublayerIndex]
@@ -368,6 +371,77 @@ export const filterCellsByBounds = (cells: TileCell[], bounds: Bounds) => {
 }
 
 export const EMPTY_CELL_COLOR: Color = [0, 0, 0, 0]
+
+// per stop: r, g, b, a — the same numbers the scale's range objects hold
+type ColorStops = { domain: number[]; colors: Float64Array }
+const colorStopsByScale = new WeakMap<FourwinsTileLayerScale, ColorStops | null>()
+
+function getColorStops(scale: FourwinsTileLayerScale): ColorStops | null {
+  let stops = colorStopsByScale.get(scale)
+  if (stops !== undefined) {
+    return stops
+  }
+  const range = scale.range()
+  const domain = scale.domain().slice(0, range.length)
+  // descending, single-stop or unclamped scales take other d3 code paths: leave them to d3
+  const supported =
+    scale.clamp() && domain.length >= 2 && domain.every((d, i) => i === 0 || d >= domain[i - 1])
+  stops = supported
+    ? {
+        domain,
+        colors: Float64Array.from(
+          domain.flatMap((_, i) => [range[i].r, range[i].g, range[i].b, range[i].a])
+        ),
+      }
+    : null
+  colorStopsByScale.set(scale, stops)
+  return stops
+}
+
+/**
+ * Writes `scale(value)` as `[r, g, b, a * 255]` into `target`, with the same arithmetic as d3's
+ * clamped polylinear scale, but without the color object d3 allocates per call. Runs once per
+ * cell on every timebar step. Returns `false` where d3 returns `undefined` (no value)
+ */
+export function writeScaleColor(
+  scale: FourwinsTileLayerScale,
+  value: number | undefined,
+  color: Color
+): boolean {
+  // deck hands accessors a mutable scratch array, typed as the readonly `Color`
+  const target = color as unknown as number[]
+  if (value == null || Number.isNaN(value)) {
+    return false
+  }
+  const stops = getColorStops(scale)
+  if (!stops) {
+    const color = scale(value)
+    if (!color) {
+      return false
+    }
+    target[0] = color.r
+    target[1] = color.g
+    target[2] = color.b
+    target[3] = color.a * 255
+    return true
+  }
+  const { domain, colors } = stops
+  const last = domain.length - 1
+  const x = Math.max(domain[0], Math.min(domain[last], value))
+  // d3 bisectRight(domain, x, 1, last) - 1
+  let i = 1
+  while (i < last && domain[i] <= x) i++
+  i--
+  const span = domain[i + 1] - domain[i]
+  const t = span ? (x - domain[i]) / span : 0.5
+  const from = i * 4
+  const to = from + 4
+  target[0] = colors[from] * (1 - t) + colors[to] * t
+  target[1] = colors[from + 1] * (1 - t) + colors[to + 1] * t
+  target[2] = colors[from + 2] * (1 - t) + colors[to + 2] * t
+  target[3] = (colors[from + 3] * (1 - t) + colors[to + 3] * t) * 255
+  return true
+}
 
 export function getFourwingsChunk(
   params: Omit<GetChunkByIntervalParams, 'interval'> & {

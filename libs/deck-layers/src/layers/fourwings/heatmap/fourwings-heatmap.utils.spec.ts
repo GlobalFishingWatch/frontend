@@ -1,3 +1,4 @@
+import { scaleLinear } from 'd3-scale'
 import { describe, expect, it } from 'vitest'
 
 import type { TileCell } from '@globalfishingwatch/deck-loaders'
@@ -30,6 +31,7 @@ import {
   getZoomOffsetByResolution,
   isSublayerValueVisible,
   sliceCellValues,
+  writeScaleColor,
 } from './fourwings-heatmap.utils'
 
 describe('aggregateSublayerValues', () => {
@@ -143,6 +145,18 @@ describe('aggregateCell', () => {
         endFrame: 1,
       })
     ).toEqual([undefined])
+  })
+
+  it('overwrites the target in place, stale values and extra entries included', () => {
+    const target = [99, 99, 99]
+    const result = aggregateCell({
+      cell: cellOf([[1, 2, 3], undefined], [0, 0]),
+      startFrame: 0,
+      endFrame: 2,
+      target,
+    })
+    expect(result).toBe(target)
+    expect(result).toEqual([3, undefined])
   })
 
   it('keeps a measured 0 as a value', () => {
@@ -515,5 +529,38 @@ describe('getFourwingsColorDomain', () => {
     expect(Math.min(...(fits?.[0]?.domain as number[]))).toBeGreaterThanOrEqual(10)
     expect(Math.max(...(fits?.[0]?.domain as number[]))).toBeLessThanOrEqual(20)
     expect(fits?.[1]).toBeUndefined()
+  })
+})
+
+describe('writeScaleColor matches the d3 scale it replaces', () => {
+  const ramp = [0, 1, 2, 3, 4].map((i) => ({ r: i * 60, g: 255 - i * 50, b: 30, a: 0.2 * i }))
+  const toColor = (c: { r: number; g: number; b: number; a: number } | undefined) =>
+    c && [c.r, c.g, c.b, c.a * 255]
+  const write = (scale: ReturnType<typeof scaleLinear<any>>, value: number | undefined) => {
+    const target: number[] = []
+    return writeScaleColor(scale as any, value, target as any) ? target : undefined
+  }
+
+  it.each([
+    ['ascending', [1, 5, 10, 40, 300]],
+    ['repeated stops', [1, 5, 5, 5, 300]],
+    ['two stops', [0, 100]],
+    ['longer domain than range', [1, 2, 3, 4, 5, 6, 7]],
+    ['descending (d3 fallback)', [300, 40, 10, 5, 1]],
+  ])('%s', (_, domain) => {
+    const scale = scaleLinear(domain, ramp.slice(0, Math.max(2, Math.min(5, domain.length)))).clamp(
+      true
+    )
+    const values = [-10, 0, 1, 3, 5, 7.5, 10, 39.9, 40, 41, 299, 300, 1e6]
+    for (let i = 0; i < 200; i++) values.push(Math.random() * 400 - 20)
+    for (const value of values) {
+      expect(write(scale as any, value)).toEqual(toColor(scale(value) as any))
+    }
+  })
+
+  it('returns nothing where d3 returns undefined', () => {
+    const scale = scaleLinear([0, 10], ramp.slice(0, 2)).clamp(true)
+    expect(write(scale as any, undefined)).toBeUndefined()
+    expect(write(scale as any, NaN)).toBeUndefined()
   })
 })
