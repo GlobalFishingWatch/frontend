@@ -61,7 +61,9 @@ a service worker to a vitest browser page that already routes module requests th
   `recorded/` (record mode never deletes a file), records, runs `scripts/check-recordings.sh`,
   restores files that changed only in known noise (`scripts/restore-unchanged-recordings.mjs`, rules
   in `test/fixtures/api/recording-ignore.json`, since 2026-12-01: in PR #4645 it cut 90 modified
-  files to 7), replays, and force-pushes one draft
+  files to 14). Only ignore a field the app never uses as an id or to build a request: ignoring
+  `vesselInfoReference` (a registry identity id) or activity datasets' `endDate` (sets the range
+  of `daysFromLatest` workspaces) was tried and reverted the same day. Then it replays, and force-pushes one draft
   PR from `chore/integration-fixtures`. Local recording stays allowed: a new spec's PR needs its
   recordings before that job sees it on `develop`. Integration Tests runs the same script on every
   PR, so a local recording gets the same check.

@@ -29,6 +29,18 @@ if (!dir || (flag && (flag !== '--compare' || !compareRev))) {
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 30 })
 const rules = JSON.parse(readFileSync(RULES_FILE, 'utf8'))
 
+// The fake clock and time range of every spec (test/setup/config.ts). Read from the source so the
+// two never disagree.
+const TEST_CONFIG = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../test/setup/config.ts'
+)
+const TEST_END_DATE = /TEST_END_DATE\s*=\s*'([^']+)'/.exec(readFileSync(TEST_CONFIG, 'utf8'))?.[1]
+if (!TEST_END_DATE || Number.isNaN(Date.parse(TEST_END_DATE))) {
+  throw new Error(`Could not read TEST_END_DATE from ${TEST_CONFIG}`)
+}
+const AFTER_TEST_END_DATE = '<after TEST_END_DATE>'
+
 // --- Rules ---------------------------------------------------------------------------------------
 
 const significantDigits = rules.numberPrecision?.significantDigits ?? 12
@@ -59,7 +71,21 @@ const bodyRulesFor = (pathname) => {
   return {
     ignore: matching.flatMap((r) => r.ignore ?? []),
     unordered: matching.flatMap((r) => r.unordered ?? []),
+    afterTestEndDate: matching.flatMap((r) =>
+      r.ignoreAfterTestEndDate ? [r.ignoreAfterTestEndDate] : []
+    ),
   }
+}
+
+// ignoreAfterTestEndDate: a date later than TEST_END_DATE becomes a placeholder, so two such dates
+// compare equal, while a date that moves to or before it still shows. `exceptWhere` matches fields
+// of the object that holds the date ({ "category": ["activity"] }) and keeps the real value there.
+function isDateAfterTestEnd(rule, holder, child) {
+  if (!rule.paths.some((p) => pathMatches(p, child))) return false
+  const value = holder[child.slice(child.lastIndexOf('.') + 1)]
+  if (typeof value !== 'string' || !(Date.parse(value) > Date.parse(TEST_END_DATE))) return false
+  const except = Object.entries(rule.exceptWhere ?? {})
+  return !except.some(([field, values]) => values.includes(holder[field]))
 }
 
 // 'GET [user] /v3/vessels/abc?x=1 [x-workspace-password #12ab]' -> '/v3/vessels/abc'
@@ -86,7 +112,9 @@ function normalize(value, bodyRules, at = '') {
     for (const key of Object.keys(value).sort()) {
       const child = at ? `${at}.${key}` : key
       if (bodyRules.ignore.some((rule) => pathMatches(rule, child))) continue
-      out[key] = normalize(value[key], bodyRules, child)
+      out[key] = bodyRules.afterTestEndDate.some((rule) => isDateAfterTestEnd(rule, value, child))
+        ? AFTER_TEST_END_DATE
+        : normalize(value[key], bodyRules, child)
     }
     return out
   }
@@ -115,7 +143,7 @@ function normalizeMeta(meta) {
 
 // --- Comparison ----------------------------------------------------------------------------------
 
-const NO_RULES = { ignore: [], unordered: [] }
+const NO_RULES = { ignore: [], unordered: [], afterTestEndDate: [] }
 
 const before = (file) => git('show', `${compareRev ? `${compareRev}~1` : 'HEAD'}:${file}`)
 const after = (file) =>

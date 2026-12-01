@@ -37,11 +37,10 @@
       "endpoints": ["/v3/vessels", "/v3/vessels/*", "/v3/vessels/search"],
       "ignore": [
         "**.registryInfo[].transmissionDateTo",
-        "**.registryInfo[].vesselInfoReference",
         "**.registryOwners[].dateTo",
         "**.registryPublicAuthorizations[].dateTo"
       ],
-      "reason": "The monthly registry refresh moves the open end of current records forward (2026-09-30 -> 2026-10-31) and issues a new vesselInfoReference hash. A real ownership or authorization change still shows: it adds or removes a registryOwners / registryPublicAuthorizations item."
+      "reason": "The monthly registry refresh moves the open end of current records forward (2026-09-30 -> 2026-10-31). A real ownership or authorization change still shows: it adds or removes a registryOwners / registryPublicAuthorizations item. Never ignore registryInfo[].vesselInfoReference, although it changes in the same refresh: it is the registry identity's id. It goes in the vesselRegistryId URL param, getBestMatchCriteriaIdentity matches search matchCriteria[].reference against it, and navigateToVesselViewer.ts pins one (DEFAULT_REGISTRY_ID). A restored stale value would hide that the pinned id is gone, or pair a search recording with a profile recording whose ids no longer match."
     },
     {
       "endpoints": ["/v3/vessels", "/v3/vessels/*", "/v3/vessels/search"],
@@ -60,9 +59,12 @@
     },
     {
       "endpoints": ["/v3/datasets"],
-      "ignore": ["entries[].endDate"],
+      "ignoreAfterTestEndDate": {
+        "paths": ["entries[].endDate"],
+        "exceptWhere": { "category": ["activity"] }
+      },
       "unordered": ["entries"],
-      "reason": "endDate moves forward with each daily pipeline run (2026-11-16 -> 2026-11-28), which is past TEST_END_DATE. Datasets requested by ids come back in no fixed order. i18n, filters and configuration changes are not ignored: those are real API changes."
+      "reason": "endDate moves forward with each daily pipeline run (2026-11-16 -> 2026-11-28). The timebar extent, OutOfBoundsDisclaimer and the latest-data label compare it with the spec's range, which ends at TEST_END_DATE, so two dates both later than that behave the same; a date that moves to or before it still shows. Activity datasets are excluded: a workspace with daysFromLatest (fiji-public, workspace_02) ends its time range at the latest activity endDate (workspace.slice.ts), not at the clock, so the date reaches request keys. Datasets requested by ids come back in no fixed order. i18n, filters and configuration changes are not ignored: those are real API changes."
     },
     {
       "endpoints": ["/v3/events"],
