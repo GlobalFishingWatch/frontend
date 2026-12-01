@@ -79,6 +79,12 @@ guyana from one run to the next, so cells moved between color bins. A heatmap-on
 same cells and a different legend is not a regression. Re-run the page on both builds before you
 attribute it.
 
+Until 2026-12-01 `skipColorDomainSampling=true` did the opposite of its name: it _forced_ the 5%
+sample (`features.length > MAX_RAMP_VALUES || skipColorDomainSampling`). It now builds the domain
+from every cell. That removes sampling, not the noise: the debounced domain still runs over
+whichever tiles have loaded at that moment, and on the `default` map the same build still passed
+and failed on legend steps alone, with identical map pixels.
+
 New browser check → add a spec under `apps/platform-e2e/src/tests/`, reuse the fixtures and
 helpers, tag it. Ad-hoc interactive poking (Playwright MCP) is fine, but point it at the dev server
 on 3003 and reuse `src/paths.ts` URL shapes; anything worth keeping becomes a spec here.

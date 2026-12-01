@@ -4,6 +4,7 @@ import { DateTime } from 'luxon'
 import { stringify } from 'qs'
 
 import type {
+  FourwingsCellTotals,
   FourwingsFeature,
   FourwingsInterval,
   TileCell,
@@ -41,26 +42,28 @@ import type {
 } from './fourwings-heatmap.types'
 import { FourwingsAggregationOperation } from './fourwings-heatmap.types'
 
-/** `undefined` when the slice holds no data. A 0 total is a real total: absent frames travel
- * as the no-data sentinel, which the parser drops, so every number here was measured. */
+/** `undefined` when the slice holds no data (`NaN` or `undefined` entries). A 0 total is a real
+ * total, a measured value. Only for raw slices: windows over parsed cells go through
+ * `aggregateCellWindow`, which reads the running totals instead */
 export function aggregateSublayerValues(
-  values: number[],
+  values: ArrayLike<number | undefined>,
   aggregationOperation = FourwingsAggregationOperation.Sum
 ): number | undefined {
-  if (!values.some(Number.isFinite)) {
+  const finiteValues = Array.from(values).filter((value): value is number => Number.isFinite(value))
+  if (!finiteValues.length) {
     return undefined
   }
   if (aggregationOperation === FourwingsAggregationOperation.Avg) {
     let nonEmptyValuesLength = 0
     return (
-      values.reduce((acc: number, value = 0) => {
+      finiteValues.reduce((acc: number, value) => {
         if (value) nonEmptyValuesLength++
         return acc + value
       }, 0) / (nonEmptyValuesLength || 1)
     )
   }
   if (aggregationOperation === FourwingsAggregationOperation.AvgDegrees) {
-    const radians = values.map((degree) => degree * (Math.PI / 180))
+    const radians = finiteValues.map((degree) => degree * (Math.PI / 180))
     const sinSum = radians.reduce((acc, rad) => acc + Math.sin(rad), 0)
     const cosSum = radians.reduce((acc, rad) => acc + Math.cos(rad), 0)
 
@@ -68,9 +71,7 @@ export function aggregateSublayerValues(
     const avgDeg = avgRad * (180 / Math.PI)
     return ((avgDeg % 360) + 360) % 360
   }
-  return values.reduce((acc: number, value = 0) => {
-    return acc + value
-  }, 0)
+  return finiteValues.reduce((acc, value) => acc + value, 0)
 }
 
 export const getCellValuesFrameRange = ({
@@ -92,17 +93,19 @@ export const getCellValuesFrameRange = ({
   return [from, to < valuesLength ? to : valuesLength]
 }
 
-export const sliceCellValues = ({
+type SliceableValues = ArrayLike<number> & { slice(from: number, to: number): ArrayLike<number> }
+
+export const sliceCellValues = <T extends SliceableValues>({
   values,
   startFrame,
   endFrame,
   startOffset,
 }: {
-  values: number[]
+  values: T
   startFrame: number
   endFrame: number
   startOffset: number
-}): number[] => {
+}): ReturnType<T['slice']> | number[] => {
   if (!values || !values.length) {
     return []
   }
@@ -112,54 +115,97 @@ export const sliceCellValues = ({
     endFrame,
     startOffset,
   })
-  return values.slice(from, to)
+  return values.slice(from, to) as ReturnType<T['slice']>
+}
+
+/**
+ * Aggregates frames `[from, to)` of one sublayer from the cell's running totals: two reads per
+ * total instead of a pass over the frames. `undefined` when no frame in the window holds data.
+ * Avg divides by the non-zero frames, like `aggregateSublayerValues`
+ */
+export function aggregateCellWindow(
+  cell: FourwingsCellTotals,
+  sublayerIndex: number,
+  from: number,
+  to: number,
+  aggregationOperation = FourwingsAggregationOperation.Sum
+): number | undefined {
+  const counts = cell.counts[sublayerIndex]
+  if (!counts || to <= from || counts[to] - counts[from] === 0) {
+    return undefined
+  }
+  if (aggregationOperation === FourwingsAggregationOperation.AvgDegrees) {
+    // a circular mean can't be built from running totals
+    return aggregateSublayerValues(
+      cell.values[sublayerIndex].subarray(from, to),
+      aggregationOperation
+    )
+  }
+  const sums = cell.sums[sublayerIndex]
+  const sum = sums[to] - sums[from]
+  if (aggregationOperation === FourwingsAggregationOperation.Avg) {
+    // nonZeroCounts is only parsed for avg datasets; the frames with data is the closest fallback
+    const denominators = cell.nonZeroCounts?.[sublayerIndex] ?? counts
+    return sum / (denominators[to] - denominators[from] || 1)
+  }
+  return sum
 }
 
 /**
  * Returns `undefined` — not 0 — for a sublayer the cell holds no data
  */
 export const aggregateCell = ({
-  cellValues,
+  cell,
   startFrame,
   endFrame,
-  cellStartOffsets,
   aggregationOperation = FourwingsAggregationOperation.Sum,
 }: AggregateCellParams): (number | undefined)[] => {
-  return cellValues.map((sublayerValues, sublayerIndex) => {
-    if (!sublayerValues || !cellStartOffsets) {
-      return undefined
-    }
-    const startOffset = cellStartOffsets[sublayerIndex]
+  const { values, startOffsets } = cell
+  const aggregated: (number | undefined)[] = new Array(values.length)
+  for (let sublayerIndex = 0; sublayerIndex < values.length; sublayerIndex++) {
+    const sublayerValues = values[sublayerIndex]
+    const startOffset = startOffsets?.[sublayerIndex]
     if (
+      !sublayerValues ||
+      startOffset === undefined ||
       // all values are before time range
       endFrame - startOffset < 0 ||
       // all values are after time range
       startFrame - startOffset >= sublayerValues.length
     ) {
-      return undefined
+      aggregated[sublayerIndex] = undefined
+      continue
     }
-    return aggregateSublayerValues(
-      sliceCellValues({
-        values: sublayerValues,
-        startFrame,
-        endFrame,
-        startOffset,
-      }),
+    const [from, to] = getCellValuesFrameRange({
+      valuesLength: sublayerValues.length,
+      startFrame,
+      endFrame,
+      startOffset,
+    })
+    aggregated[sublayerIndex] = aggregateCellWindow(
+      cell,
+      sublayerIndex,
+      from,
+      to,
       aggregationOperation
     )
-  })
+  }
+  return aggregated
 }
 
 export const compareCell = ({
-  cellValues,
+  cell,
   aggregationOperation = FourwingsAggregationOperation.Sum,
 }: CompareCellParams): number[] => {
-  const [initialValue, comparedValue] = cellValues.map((sublayerValues) => {
-    if (!sublayerValues || !sublayerValues?.length) {
-      return undefined
-    }
-    return aggregateSublayerValues(sublayerValues, aggregationOperation)
-  })
+  const [initialValue, comparedValue] = [0, 1].map((sublayerIndex) =>
+    aggregateCellWindow(
+      cell,
+      sublayerIndex,
+      0,
+      cell.values[sublayerIndex]?.length ?? 0,
+      aggregationOperation
+    )
+  )
   if (initialValue === undefined && comparedValue === undefined) {
     return []
   }
@@ -462,38 +508,27 @@ type ColorDomainParams = {
   skipColorDomainSampling?: boolean
 }
 
-// One pass feeds the shared domain and every fit. Only the sample pays for an aggregation, which
-// keeps it capped; the extent also reads every cell whose value is already cached (the parser's
-// initialValues, or the render's aggregatedValues for this same time range), so it catches the
-// max outliers a 5% sample misses without aggregating the rest
+// One pass feeds the shared domain and every fit. Aggregating a cell costs two reads of its running
+// totals, so the extent reads every cell and catches the max outliers a 5% sample misses; only the
+// sample feeds the steps
 function getSublayersValues({
   features,
   aggregationOperation,
   startFrame,
   endFrame,
   timeRangeKey,
-  // note this forces the 5% sample instead of skipping it, matching the previous behaviour
   skipColorDomainSampling,
 }: ColorDomainParams) {
   const samples: number[][] = []
   const extents: SublayerExtent[] = []
-  const isSampled = features.length > MAX_RAMP_VALUES || skipColorDomainSampling
+  // above MAX_RAMP_VALUES only a 5% sample feeds the steps, unless the caller asks for every cell
+  const isSampled = features.length > MAX_RAMP_VALUES && !skipColorDomainSampling
   features.forEach((feature, i) => {
     const inSample = !isSampled || filterCells(feature, i)
-    // Values are passed through directly: filtering out empty entries would compact sparse
-    // sublayers out of alignment with startOffsets
     const cellValues =
-      feature.properties.initialValues[timeRangeKey] ||
-      (feature.aggregatedValuesKey === timeRangeKey ? feature.aggregatedValues : undefined) ||
-      (inSample
-        ? aggregateCell({
-            cellValues: feature.properties.values,
-            aggregationOperation,
-            startFrame,
-            endFrame,
-            cellStartOffsets: feature.properties.startOffsets,
-          })
-        : undefined)
+      feature.aggregatedValuesKey === timeRangeKey
+        ? feature.aggregatedValues
+        : aggregateCell({ cell: feature.properties, aggregationOperation, startFrame, endFrame })
     cellValues?.forEach((value, sublayerIndex) => {
       if (value === undefined) return
       const extent = extents[sublayerIndex]
@@ -515,7 +550,11 @@ function getSublayersValues({
 const mergeExtents = (extents: SublayerExtent[]): SublayerExtent =>
   extents.reduce<SublayerExtent>(
     (acc, extent) =>
-      !extent ? acc : !acc ? [...extent] : [Math.min(acc[0], extent[0]), Math.max(acc[1], extent[1])],
+      !extent
+        ? acc
+        : !acc
+          ? [...extent]
+          : [Math.min(acc[0], extent[0]), Math.max(acc[1], extent[1])],
     undefined
   )
 
@@ -527,8 +566,12 @@ const getStepsInRange = (
   const visible =
     minVisibleValue === undefined && maxVisibleValue === undefined
       ? values
-      : values.filter((value) => isSublayerValueVisible(value, { minVisibleValue, maxVisibleValue }))
-  return visible.length ? getSteps(removeOutliers({ allValues: visible, aggregationOperation })) : []
+      : values.filter((value) =>
+          isSublayerValueVisible(value, { minVisibleValue, maxVisibleValue })
+        )
+  return visible.length
+    ? getSteps(removeOutliers({ allValues: visible, aggregationOperation }))
+    : []
 }
 
 /**

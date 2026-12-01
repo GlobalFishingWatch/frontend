@@ -1,4 +1,5 @@
 export * from './byte-length'
 export * from './cells'
+export * from './running-totals'
 export * from './time'
 export * from './timestamps'

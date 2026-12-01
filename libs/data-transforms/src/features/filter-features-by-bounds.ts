@@ -84,7 +84,7 @@ export const filterFeaturesByBounds = ({
     if (onlyValuesAndStartFrame) {
       return isInBounds
         ? [
-            f.properties.values?.map((sublayerValues: number[], sublayerIndex: number) => {
+            f.properties.values?.map((sublayerValues: Float32Array, sublayerIndex: number) => {
               return [
                 sublayerValues,
                 // values[i] happened at getIntervalTimestamp(startFrame + i)
