@@ -74,6 +74,8 @@ export type AggregateCellParams = {
   startFrame: number
   endFrame: number
   aggregationOperation?: FourwingsAggregationOperation
+  // array to overwrite instead of allocating one; the accessors pass the cell's previous result
+  target?: (number | undefined)[]
 }
 
 export type CompareCellParams = {
