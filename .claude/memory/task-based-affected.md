@@ -39,6 +39,33 @@ redeployed every dependent app and republished libs with no runtime change.
   use a local remote-cache server instead ([[nx-ci-cache-server]], since 2026-11-20). The Docker
   layer cache that used to fill the 10 GB quota is gone, because apps now build on the runner.
 
+## Test-only files in `apps/platform` do not deploy it (since 2026-12-01)
+
+`apps/platform/project.json` overrides `production`. The override excludes `test/**`,
+`.vitest/**`, `vitest.config.ts`, `.claude/**`, `CLAUDE.md` and `scripts/*record*`.
+`check-load-boundaries` and `prepare-loaders` read `production` now, not `default`.
+`typecheck` reads `typecheckSources`. That is `default` minus `.claude`, `*.md`, the recording
+scripts and the fixtures `tsc` never imports (`recorded/`, `heatmap-grid/`, `recording-ignore.json`).
+
+**Why:** before this, `nx show projects --affected -t build` returned `platform` for a recorded
+fixture, a `.claude` note or a recording script. Each of those deployed platform with no
+runtime change, and that included every merge of the weekly fixtures PR. Each build-chain task
+hashed 408–425 such files. Now it hashes 0. The e2e `test-ci--*` tasks stopped rerunning on
+fixture changes too.
+
+**How to apply:**
+
+- A root-level `production` change does not reach platform. Platform's copy repeats the root
+  entries and adds its own, so edit both.
+- Keep the exclusions narrow:
+  - `scripts/load-boundaries/**` is a real build input (`vite.config.ts` imports
+    `chunk-graph.plugin.ts`).
+  - `test/fixtures/api/i18n-labels/*.json` is a typecheck input (imported by
+    `test/utils/network/handlers`).
+- `vitest.config.ts` still selects `build`. Nx reports it as `project-configuration`, because the
+  vitest plugin infers targets from it, and `inputs` cannot change that.
+- Check with `nx show projects --affected -t build --files=<path>`.
+
 ## Dependency bumps select only the projects that use the package (since 2026-10-25)
 
 `nx.json` sets `pluginsConfig["@nx/js"].projectsAffectedByDependencyUpdates: "auto"`, and

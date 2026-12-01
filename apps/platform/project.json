@@ -5,6 +5,27 @@
   "projectType": "application",
   "tags": ["app"],
   "namedInputs": {
+    "production": [
+      "default",
+      "!{projectRoot}/eslint.config.js",
+      "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
+      "!{projectRoot}/tsconfig.spec.json",
+      "!{projectRoot}/test/**/*",
+      "!{projectRoot}/.vitest/**/*",
+      "!{projectRoot}/vitest.config.ts",
+      "!{projectRoot}/.claude/**/*",
+      "!{projectRoot}/CLAUDE.md",
+      "!{projectRoot}/scripts/*record*"
+    ],
+    "typecheckSources": [
+      "default",
+      "!{projectRoot}/.claude/**/*",
+      "!{projectRoot}/**/*.md",
+      "!{projectRoot}/scripts/*record*",
+      "!{projectRoot}/test/fixtures/api/recorded/**/*",
+      "!{projectRoot}/test/fixtures/api/heatmap-grid/**/*",
+      "!{projectRoot}/test/fixtures/api/recording-ignore.json"
+    ],
     "i18nSources": [
       "{projectRoot}/{data,features,hooks,pages,routes,router,server,types,utils}/**/*.{js,jsx,ts,tsx}",
       "{projectRoot}/i18next.config.ts",
@@ -20,7 +41,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["deck-loaders:dist:workers"],
       "inputs": [
-        "default",
+        "production",
         "{workspaceRoot}/libs/deck-loaders/dist/workers/*.js",
         { "externalDependencies": ["shx"] }
       ],
@@ -39,7 +60,7 @@
       "executor": "nx:run-commands",
       "cache": true,
       "inputs": [
-        "default",
+        "production",
         "{workspaceRoot}/libs/*/src/**/*",
         "{workspaceRoot}/libs/*/package.json",
         "{projectRoot}/config/**/*",
@@ -317,6 +338,7 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "dependsOn": ["i18n:types", "^proto:generate"],
+      "inputs": ["typecheckSources", "^default", { "externalDependencies": ["typescript"] }],
       "options": {
         "command": "tsc --noEmit --project  apps/platform/tsconfig.typecheck.json"
       }
