@@ -103,10 +103,7 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       return target
     }
 
-    const aggregatedCellValues = compareCell({
-      cellValues: feature.properties.values,
-      aggregationOperation,
-    })
+    const aggregatedCellValues = compareCell({ cell: feature.properties, aggregationOperation })
     feature.aggregatedValues = aggregatedCellValues
     feature.aggregatedValuesKey = undefined
     if (!aggregatedCellValues.length) {
@@ -143,15 +140,12 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       target = EMPTY_CELL_COLOR
       return target
     }
-    const aggregatedCellValues =
-      feature.properties.initialValues[this.timeRangeKey] ||
-      aggregateCell({
-        cellValues: feature.properties.values,
-        startFrame: this.startFrame,
-        endFrame: this.endFrame,
-        aggregationOperation,
-        cellStartOffsets: feature.properties.startOffsets,
-      })
+    const aggregatedCellValues = aggregateCell({
+      cell: feature.properties,
+      startFrame: this.startFrame,
+      endFrame: this.endFrame,
+      aggregationOperation,
+    })
     let chosenValueIndex = 0
     let chosenValue: number | undefined
 
@@ -196,15 +190,12 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       target = EMPTY_CELL_COLOR
       return target
     }
-    const aggregatedCellValues =
-      feature.properties.initialValues[this.timeRangeKey] ||
-      aggregateCell({
-        cellValues: feature.properties.values,
-        startFrame: this.startFrame,
-        endFrame: this.endFrame,
-        aggregationOperation,
-        cellStartOffsets: feature.properties.startOffsets,
-      })
+    const aggregatedCellValues = aggregateCell({
+      cell: feature.properties,
+      startFrame: this.startFrame,
+      endFrame: this.endFrame,
+      aggregationOperation,
+    })
     feature.aggregatedValues = aggregatedCellValues
     feature.aggregatedValuesKey = this.timeRangeKey
 

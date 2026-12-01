@@ -28,9 +28,6 @@ export type FetchFourwingsTileDataParams<S extends FourwingsDeckSublayer = Fourw
     sublayers: S[]
     /** Overrides the default `getDataUrl` shape — the static layer sends no interval */
     getUrl?: (sublayer: S, sublayerIndex: number) => string
-    /** Time range the parser precomputes `initialValues` for */
-    startTime: number
-    endTime: number
     aggregationOperation?: FourwingsAggregationOperation
     tilesUrl?: string
     extentStart?: number
@@ -169,8 +166,6 @@ export async function fetchFourwingsTileData<
   chunk,
   interval,
   sublayers,
-  startTime,
-  endTime,
   aggregationOperation,
   tilesUrl,
   extentStart,
@@ -210,10 +205,6 @@ export async function fetchFourwingsTileData<
       sublayers: 1,
       ...headers,
       bufferedStartDate: chunk.bufferedStart,
-      initialTimeRange: {
-        start: startTime,
-        end: endTime,
-      },
       interval,
       // decides the cell layout the parser reads: frames, or one value per cell
       temporalAggregation,

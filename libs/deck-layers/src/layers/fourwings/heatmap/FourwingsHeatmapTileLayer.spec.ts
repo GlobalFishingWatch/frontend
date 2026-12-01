@@ -2,7 +2,7 @@ import { TileLayer } from '@deck.gl/geo-layers'
 import { testLayer } from '@deck.gl/test-utils/vitest'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
+import { getFourwingsCellTotals, getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
 
 import { FourwingsComparisonMode } from './fourwings-heatmap.types'
 import { getFourwingsChunk, getIntervalFrames, getTileDataCache } from './fourwings-heatmap.utils'
@@ -59,8 +59,7 @@ const { startFrame } = getIntervalFrames({
 const feature = (values: number[][]) =>
   ({
     properties: {
-      values,
-      initialValues: {},
+      ...getFourwingsCellTotals(values),
       startOffsets: values.map(() => startFrame),
     },
   }) as any

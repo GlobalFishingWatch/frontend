@@ -20,7 +20,6 @@ export const baseFourwingsLoaderOptions: ParseFourwingsOptions = {
   temporalAggregation: false,
   aggregationOperation: 'sum',
   buffersLength: [],
-  initialTimeRange: undefined,
   tile: undefined,
 }
 

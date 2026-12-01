@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { TileCell } from '@globalfishingwatch/deck-loaders'
+import { getFourwingsCellTotals } from '@globalfishingwatch/deck-loaders'
 
 import {
   FOOTPRINT_HIGH_RES_ID,
@@ -99,17 +100,26 @@ describe('sliceCellValues', () => {
   })
 })
 
+type RawCell = ((number | undefined)[] | undefined)[]
+
+const cellOf = (values: RawCell, startOffsets: number[] = values.map(() => 0)) => ({
+  ...getFourwingsCellTotals(values, { withNonZeroCounts: true }),
+  startOffsets,
+})
+
 describe('aggregateCell', () => {
   it('aggregates each sublayer with its own start offset', () => {
     expect(
       aggregateCell({
-        cellValues: [
-          [1, 2, 3],
-          [10, 20, 30],
-        ],
+        cell: cellOf(
+          [
+            [1, 2, 3],
+            [10, 20, 30],
+          ],
+          [0, 1]
+        ),
         startFrame: 1,
         endFrame: 3,
-        cellStartOffsets: [0, 1],
       })
     ).toEqual([5, 30])
   })
@@ -117,66 +127,139 @@ describe('aggregateCell', () => {
   // These returned 0 until 2026-09-03. "No data here" has to be distinguishable from a
   // measured 0, or every no-data cell paints at the bottom of the ramp.
   it('returns undefined for sublayers fully outside the time range', () => {
-    expect(
-      aggregateCell({
-        cellValues: [[1, 2, 3]],
-        startFrame: 10,
-        endFrame: 12,
-        cellStartOffsets: [0],
-      })
-    ).toEqual([undefined])
+    expect(aggregateCell({ cell: cellOf([[1, 2, 3]]), startFrame: 10, endFrame: 12 })).toEqual([
+      undefined,
+    ])
   })
 
   it('returns undefined when offsets are missing or sublayer has no values', () => {
+    expect(aggregateCell({ cell: cellOf([undefined]), startFrame: 0, endFrame: 1 })).toEqual([
+      undefined,
+    ])
     expect(
       aggregateCell({
-        cellValues: [undefined as any],
+        cell: { ...cellOf([[1]]), startOffsets: undefined as any },
         startFrame: 0,
         endFrame: 1,
-        cellStartOffsets: [0],
-      })
-    ).toEqual([undefined])
-    expect(
-      aggregateCell({
-        cellValues: [[1]],
-        startFrame: 0,
-        endFrame: 1,
-        cellStartOffsets: undefined,
       })
     ).toEqual([undefined])
   })
 
   it('keeps a measured 0 as a value', () => {
+    expect(aggregateCell({ cell: cellOf([[0]]), startFrame: 0, endFrame: 1 })).toEqual([0])
+  })
+
+  it('returns undefined when the window only covers no-data frames', () => {
+    expect(
+      aggregateCell({ cell: cellOf([[1, undefined, undefined, 4]]), startFrame: 1, endFrame: 3 })
+    ).toEqual([undefined])
+  })
+
+  it('averages over the non-zero frames', () => {
     expect(
       aggregateCell({
-        cellValues: [[0]],
+        cell: cellOf([[2, 0, undefined, 4]]),
         startFrame: 0,
-        endFrame: 1,
-        cellStartOffsets: [0],
+        endFrame: 4,
+        aggregationOperation: FourwingsAggregationOperation.Avg,
       })
-    ).toEqual([0])
+    ).toEqual([3])
   })
+})
+
+// The slicing implementation the running totals replaced, kept as the reference they must match
+function legacyAggregateCell(
+  cellValues: RawCell,
+  startOffsets: number[],
+  startFrame: number,
+  endFrame: number,
+  aggregationOperation: FourwingsAggregationOperation
+) {
+  return cellValues.map((sublayerValues, sublayerIndex) => {
+    if (!sublayerValues) return undefined
+    const startOffset = startOffsets[sublayerIndex]
+    if (endFrame - startOffset < 0 || startFrame - startOffset >= sublayerValues.length) {
+      return undefined
+    }
+    const [from, to] = getCellValuesFrameRange({
+      valuesLength: sublayerValues.length,
+      startFrame,
+      endFrame,
+      startOffset,
+    })
+    return aggregateSublayerValues(sublayerValues.slice(from, to), aggregationOperation)
+  })
+}
+
+describe('aggregateCell matches the slicing implementation', () => {
+  // deterministic so a failure reproduces
+  let seed = 42
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) % 2 ** 32
+    return seed / 2 ** 32
+  }
+  const randomSublayer = () =>
+    Array.from({ length: 1 + Math.floor(random() * 40) }, () => {
+      const r = random()
+      // no data, measured zeros and values that are exact in Float32
+      return r < 0.25 ? undefined : r < 0.4 ? 0 : Math.round(random() * 1000) / 8
+    })
+
+  it.each([FourwingsAggregationOperation.Sum, FourwingsAggregationOperation.Avg])(
+    '%s over random windows with holes and zeros',
+    (aggregationOperation) => {
+      for (let i = 0; i < 500; i++) {
+        const cellValues: RawCell = [
+          randomSublayer(),
+          random() < 0.2 ? undefined : randomSublayer(),
+        ]
+        const startOffsets = [Math.floor(random() * 10), Math.floor(random() * 10)]
+        const startFrame = Math.floor(random() * 50)
+        const endFrame = startFrame + Math.floor(random() * 20)
+        const expected = legacyAggregateCell(
+          cellValues,
+          startOffsets,
+          startFrame,
+          endFrame,
+          aggregationOperation
+        )
+        const actual = aggregateCell({
+          cell: cellOf(cellValues, startOffsets),
+          startFrame,
+          endFrame,
+          aggregationOperation,
+        })
+        actual.forEach((value, index) => {
+          if (expected[index] === undefined) {
+            expect(value).toBeUndefined()
+          } else {
+            expect(value).toBeCloseTo(expected[index] as number, 9)
+          }
+        })
+      }
+    }
+  )
 })
 
 describe('compareCell', () => {
   it('returns empty array when both sublayers are empty', () => {
-    expect(compareCell({ cellValues: [[], []] })).toEqual([])
+    expect(compareCell({ cell: cellOf([[], []]) })).toEqual([])
   })
 
   it('returns negative initial value when compared sublayer is empty', () => {
-    expect(compareCell({ cellValues: [[2, 3], []] })).toEqual([-5])
+    expect(compareCell({ cell: cellOf([[2, 3], []]) })).toEqual([-5])
   })
 
   it('returns compared value when initial sublayer is empty', () => {
-    expect(compareCell({ cellValues: [[], [2, 3]] })).toEqual([5])
+    expect(compareCell({ cell: cellOf([[], [2, 3]]) })).toEqual([5])
   })
 
   it('returns the difference when both have values', () => {
-    expect(compareCell({ cellValues: [[2], [7]] })).toEqual([5])
+    expect(compareCell({ cell: cellOf([[2], [7]]) })).toEqual([5])
   })
 
   it('keeps a measured 0 instead of treating it as empty', () => {
-    expect(compareCell({ cellValues: [[0], [0]] })).toEqual([0])
+    expect(compareCell({ cell: cellOf([[0], [0]]) })).toEqual([0])
   })
 })
 
@@ -373,14 +456,10 @@ describe('isSublayerValueVisible', () => {
 
 describe('getFourwingsColorDomain', () => {
   const KEY = '0-1'
-  const cell = (values: number[], initialValues?: number[]) =>
+  const cell = (values: number[]) =>
     ({
       coordinates: [],
-      properties: {
-        values: values.map((value) => [value]),
-        startOffsets: values.map(() => 0),
-        initialValues: initialValues ? { [KEY]: initialValues } : {},
-      },
+      properties: cellOf(values.map((value) => [value])),
     }) as any
   // above MAX_RAMP_VALUES, so only every 20th cell (index % 20 === 1) is in the sample
   const sampledCells = () =>
@@ -388,19 +467,26 @@ describe('getFourwingsColorDomain', () => {
   const params = { startFrame: 0, endFrame: 1, timeRangeKey: KEY }
 
   // index 0 is never in the sample, which is where the max outlier used to go missing
-  it('takes the extent from a cached cell outside the sample', () => {
+  it('takes the extent from every cell, the ones outside the sample too', () => {
     const cells = sampledCells()
     const { domain } = getFourwingsColorDomain({ features: cells, ...params })
-    cells[0] = cell([1e6], [1e6])
+    cells[0] = cell([1e6])
     const result = getFourwingsColorDomain({ features: cells, ...params })
     expect(result.extent?.[1]).toBe(1e6)
+    // only the sample feeds the steps
     expect(result.domain).toEqual(domain)
   })
 
-  it('ignores an uncached cell outside the sample instead of aggregating it', () => {
+  // the sample only holds the values 2, 12, 22, 32 and 42; every cell holds 1..50
+  it('feeds every cell to the steps when skipColorDomainSampling is set', () => {
     const cells = sampledCells()
-    cells[0] = cell([1e6])
-    expect(getFourwingsColorDomain({ features: cells, ...params }).extent?.[1]).toBeLessThan(1e6)
+    const sampled = getFourwingsColorDomain({ features: cells, ...params })
+    const all = getFourwingsColorDomain({
+      features: cells,
+      ...params,
+      skipColorDomainSampling: true,
+    })
+    expect(all.domain).not.toEqual(sampled.domain)
   })
 
   it('reads the render cache only for the same time range', () => {

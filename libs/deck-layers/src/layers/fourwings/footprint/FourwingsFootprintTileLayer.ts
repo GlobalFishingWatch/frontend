@@ -109,8 +109,6 @@ export class FourwingsFootprintTileLayer extends CompositeLayer<FourwingsFootpri
       chunk,
       interval,
       sublayers,
-      startTime,
-      endTime,
       aggregationOperation: FourwingsAggregationOperation.Sum,
       tilesUrl,
       extentStart,

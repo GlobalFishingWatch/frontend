@@ -294,10 +294,6 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
       fourwingsVectors: {
         ...headers,
         bufferedStartDate: chunk.bufferedStart,
-        initialTimeRange: {
-          start: startTime,
-          end: endTime,
-        },
         interval,
         temporalAggregation,
         tile,

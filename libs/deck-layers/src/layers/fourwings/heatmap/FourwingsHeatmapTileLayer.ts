@@ -220,27 +220,22 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
     const timeRangeKey = getTimeRangeKey(startFrame, endFrame)
 
     const dataSample =
-      currentZoomData.length > MAX_RAMP_VALUES || skipColorDomainSampling
+      currentZoomData.length > MAX_RAMP_VALUES && !skipColorDomainSampling
         ? currentZoomData.filter((d, i) => filterCells(d, i))
         : currentZoomData
 
     if (comparisonMode === FourwingsComparisonMode.Bivariate) {
       const allValues: [number[], number[]] = [[], []]
       dataSample.forEach((feature) => {
-        feature.properties?.values.forEach((sublayerValues, sublayerIndex) => {
-          // pass the raw values: filtering out empty entries would compact the
-          // array and break the start offset alignment in sliceCellValues,
-          // besides allocating a copy per cell
-          const sublayerAggregation = aggregateCell({
-            cellValues: [sublayerValues],
-            aggregationOperation,
-            startFrame,
-            endFrame,
-            cellStartOffsets: [feature.properties.startOffsets?.[sublayerIndex]],
-          })
-          allValues[sublayerIndex].push(
-            ...sublayerAggregation.filter((value): value is number => value !== undefined)
-          )
+        aggregateCell({
+          cell: feature.properties,
+          aggregationOperation,
+          startFrame,
+          endFrame,
+        }).forEach((value, sublayerIndex) => {
+          if (value !== undefined) {
+            allValues[sublayerIndex].push(value)
+          }
         })
       })
       if (!allValues.length) {
@@ -263,7 +258,7 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       const allNegativeValues = []
       for (const feature of dataSample) {
         const aggregatedCellValues = compareCell({
-          cellValues: feature.properties.values,
+          cell: feature.properties,
           aggregationOperation,
         })
         if (aggregatedCellValues[0] !== undefined) {
@@ -481,8 +476,6 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       chunk: sublayers[0].chunk,
       interval,
       sublayers,
-      startTime,
-      endTime,
       aggregationOperation,
       getUrl: (sublayer) =>
         getDataUrl({
@@ -527,8 +520,6 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       chunk,
       interval,
       sublayers: visibleSublayers,
-      startTime,
-      endTime,
       aggregationOperation,
       tilesUrl,
       extentStart,
