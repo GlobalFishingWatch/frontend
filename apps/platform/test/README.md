@@ -107,8 +107,21 @@ recordings changed. Review that PR's diff for
 private data before merging; Integration Tests does not run on it, so its body carries the job's
 recording and replay results.
 
+Before the replay, the job runs `scripts/restore-unchanged-recordings.mjs`. It restores every
+recording that changed only in known noise (rate-limit headers, list order, AIS counters, dates that
+move forward each day), so the PR shows only real response changes. The rules, each with its reason,
+are in `test/fixtures/api/recording-ignore.json`. When a field keeps showing up in the PR without
+mattering, add it there, then check the rule against a past fixtures commit before merging:
+
+```bash
+node apps/platform/scripts/restore-unchanged-recordings.mjs apps/platform/test/fixtures/api/recorded --compare <commit>
+```
+
+Added and deleted recordings are never restored. Many deletions usually mean specs failed during
+recording and stopped before their later requests, so check the recording result in the PR body.
+
 Record locally when you write a new spec or change which requests one makes, so its PR can pass
-before the daily job runs:
+before the weekly job runs:
 
 ```bash
 VITEST_RECORD=true pnpm nx test platform --skip-nx-cache -- test/integration/<Spec>.spec.tsx

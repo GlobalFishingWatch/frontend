@@ -58,7 +58,10 @@ a service worker to a vitest browser page that already routes module requests th
   runs independently of `e2e-extended-daily.yml`: both log in as `TEST_USER_EMAIL`, but the e2e
   run uses the production API and the recording the dev API, which keep separate tokens
   (2026-11-23). Two logins on the **same** API do clash. It checks out `develop`, clears
-  `recorded/` (record mode never deletes a file), records, runs `scripts/check-recordings.sh`, replays, and force-pushes one draft
+  `recorded/` (record mode never deletes a file), records, runs `scripts/check-recordings.sh`,
+  restores files that changed only in known noise (`scripts/restore-unchanged-recordings.mjs`, rules
+  in `test/fixtures/api/recording-ignore.json`, since 2026-12-01: in PR #4645 it cut 90 modified
+  files to 7), replays, and force-pushes one draft
   PR from `chore/integration-fixtures`. Local recording stays allowed: a new spec's PR needs its
   recordings before that job sees it on `develop`. Integration Tests runs the same script on every
   PR, so a local recording gets the same check.

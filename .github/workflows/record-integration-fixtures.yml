@@ -68,6 +68,12 @@ jobs:
           TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
         run: apps/platform/scripts/check-recordings.sh "$RECORDED_DIR"
 
+      # Before the replay, so the replay runs against exactly what the PR will contain
+      - name: Restore recordings that changed only in known noise
+        run: |
+          node apps/platform/scripts/restore-unchanged-recordings.mjs "$RECORDED_DIR" | tee noise-output.txt
+          head -1 noise-output.txt > noise-summary.txt
+
       # A PR opened with GITHUB_TOKEN does not trigger other workflows, so Integration Tests never
       # runs on it. Replay here instead and put the result in the PR body.
       - name: Replay offline
@@ -99,6 +105,8 @@ jobs:
             echo '| --- | --- |'
             echo "| Recording, live dev API | $(tr '\n' ' ' < record-summary.txt) |"
             echo "| Replay, offline | $(tr '\n' ' ' < replay-summary.txt) |"
+            echo
+            echo "$(cat noise-summary.txt) Rules: \`apps/platform/test/fixtures/api/recording-ignore.json\`."
             echo
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           } > pr-body.md

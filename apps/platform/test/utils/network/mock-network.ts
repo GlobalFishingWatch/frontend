@@ -1,14 +1,15 @@
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import { commands } from 'vitest/browser'
 
 import { GFWAPI } from '@globalfishingwatch/api-client'
 
-import type { RecordingIndexEntry } from '../vitest/commands'
+import type { RecordingIndexEntry, RecordingUse } from '../vitest/commands'
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
     /** test/utils/vitest/commands.ts, registered in vitest.config.ts */
     listRecordings: (dir: string) => Promise<RecordingIndexEntry[]>
+    logRecordingUse: (use: RecordingUse) => Promise<void>
   }
 }
 
@@ -61,6 +62,19 @@ export const IS_RECORD_MODE = import.meta.env.VITEST_RECORD === 'true'
 export const INTEGRATION_TEST_TOKEN = 'integration-test-token'
 // VITEST_NETWORK_DEBUG=true logs every external request, how it was routed and how it settled.
 const IS_DEBUG = import.meta.env.VITEST_NETWORK_DEBUG === 'true'
+// VITEST_RECORDING_LOG=<file> logs which test saved or was answered with each recording.
+const IS_USE_LOG = import.meta.env.VITEST_RECORDING_LOG === 'true'
+
+/** Logs that the running test used these recordings (see logRecordingUse in commands.ts) */
+function logRecordingUse(mode: RecordingUse['mode'], paths: string[]) {
+  if (!IS_USE_LOG || !paths.length) return
+  const { currentTestName, testPath } = expect.getState()
+  const specPath = (testPath ?? '').replaceAll('\\', '/')
+  const spec = specPath.includes('/test/') ? specPath.slice(specPath.indexOf('/test/') + 1) : specPath
+  commands
+    .logRecordingUse({ mode, paths: [...new Set(paths)], spec, test: currentTestName ?? '' })
+    .catch((error: unknown) => console.warn('[network] could not log recording use', error))
+}
 
 /** Relative to apps/platform, where vitest's file commands resolve paths. */
 const RECORDINGS_DIR = 'test/fixtures/api/recorded'
@@ -514,13 +528,16 @@ function isPrivateRequest(url: URL) {
   return decodeURIComponent(url.href).includes('private-')
 }
 
-const replayCache = new Map<string, Promise<{ meta: RecordingMeta; body: string } | null>>()
+/** `paths`: the recording itself and, for an alias, the recording it points at */
+type LoadedRecording = { meta: RecordingMeta; body: string; paths: string[] }
+
+const replayCache = new Map<string, Promise<LoadedRecording | null>>()
 
 async function loadRecording(key: string) {
   return loadRecordingAt(await getRecordingPath(key))
 }
 
-async function loadRecordingAt(path: string) {
+async function loadRecordingAt(path: string): Promise<LoadedRecording | null> {
   try {
     let meta = JSON.parse(await commands.readFile(`${path}.meta.json`)) as
       RecordingMeta | RecordingAlias
@@ -533,7 +550,7 @@ async function loadRecordingAt(path: string) {
       `${bodyPath}.${meta.body}`,
       meta.body === 'bin' ? 'base64' : 'utf-8'
     )
-    return { meta, body }
+    return { meta, body, paths: [path, bodyPath] }
   } catch {
     return null
   }
@@ -630,19 +647,30 @@ async function nearBatchResponse(request: ParsedKey, idField: 'slug' | 'id') {
     await Promise.all(candidates.map((candidate) => loadRecordingAt(candidate.path)))
   ).flatMap((recording) =>
     recording?.meta.status === 200 && recording.meta.body === 'json'
-      ? [JSON.parse(recording.body) as { entries?: Record<string, unknown>[] }]
+      ? [
+          {
+            ...(JSON.parse(recording.body) as { entries?: Record<string, unknown>[] }),
+            paths: recording.paths,
+          },
+        ]
       : []
   )
   if (!responses.length) return undefined
   const byId = new Map(
-    responses
-      .flatMap((response) => response.entries ?? [])
-      .map((entry) => [String(entry[idField]), entry])
+    responses.flatMap(({ entries = [], paths }) =>
+      entries.map((entry) => [String(entry[idField]), { entry, paths }] as const)
+    )
   )
-  const entries = ids.flatMap((id) => {
-    const entry = byId.get(id)
-    return entry ? [entry] : []
+  const used = ids.flatMap((id) => {
+    const match = byId.get(id)
+    return match ? [match] : []
   })
+  const entries = used.map(({ entry }) => entry)
+  // Only the recordings an entry came from, not every candidate that was read
+  logRecordingUse(
+    'replay',
+    used.flatMap(({ paths }) => paths)
+  )
   // None of the ids was ever recorded: this is a batch the live run never made, not a different
   // split of one it did. An empty 200 here let the app carry on with no dataviews or datasets and
   // fail later on an unrelated request (the all-datasets fetch an empty `relatedIds` triggers), so
@@ -652,7 +680,8 @@ async function nearBatchResponse(request: ParsedKey, idField: 'slug' | 'id') {
   if (missing.length) {
     console.warn(`[network] ${request.pathname}: never recorded, left out: ${missing.join(', ')}`)
   }
-  return new Response(JSON.stringify({ ...responses[0], total: entries.length, entries }), {
+  const { paths: _paths, ...first } = responses[0]
+  return new Response(JSON.stringify({ ...first, total: entries.length, entries }), {
     headers: { 'content-type': 'application/json' },
   })
 }
@@ -670,6 +699,7 @@ async function nearMatchResponse(url: URL, requestHeaders: Headers) {
   const recording = entry && (await loadRecordingAt(entry.path))
   if (!recording) return undefined
   console.warn(`[network] near match for ${url.pathname}: answered with ${entry.key}`)
+  logRecordingUse('replay', recording.paths)
   return recordingToResponse(recording)
 }
 
@@ -699,7 +729,10 @@ async function replayResponse(url: URL, requestHeaders: Headers) {
     const guest = await loadCachedRecording(getRecordingKey(url, requestHeaders, { asGuest: true }))
     if (guest?.meta.status === 200) recording = guest
   }
-  if (recording) return recordingToResponse(recording)
+  if (recording) {
+    logRecordingUse('replay', recording.paths)
+    return recordingToResponse(recording)
+  }
   return nearMatchResponse(url, requestHeaders)
 }
 
