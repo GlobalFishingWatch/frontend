@@ -79,7 +79,10 @@ describe('Datasets', () => {
 
     await addLayerButton.click()
 
-    await waitForLayersLoaded(jotaiStore)
+    // The EEZ layer reads public-eez-areas/tiles.pmtile straight from GCS (passthrough, not
+    // replayed), and this is the first spec in the file, so it also pays the cold app boot.
+    // Together that took ~20s on CI.
+    await waitForLayersLoaded(jotaiStore, { timeout: 40000 })
 
     await openOceanPopup(jotaiStore, router)
 
@@ -94,7 +97,7 @@ describe('Datasets', () => {
     await expect
       .element(getByTestId('map-popup-wrapper').getByRole('heading', { name: 'EEZs' }))
       .toBeVisible()
-  })
+  }, 60000)
 
   it('should add environment data layer', async () => {
     const testingMiddleware = createTestingMiddleware()
