@@ -61,7 +61,8 @@ const VesselGroupReportInsightMOU = ({ skip }: { skip?: boolean }) => {
     ? Object.values(MOUVesselsGrouped?.tokyo).some((vessels) => vessels.length > 0)
     : false
 
-  const VesselsInMOUByCategory = ({
+  // A render function, not a component: a component defined here would remount on every render
+  const renderVesselsInMOUByCategory = ({
     insights,
     onToggle,
     expanded,
@@ -141,15 +142,15 @@ const VesselGroupReportInsightMOU = ({ skip }: { skip?: boolean }) => {
           : t((t) => t.vesselGroupReport.insights.greyList, { defaultValue: 'grey' })
       return (
         <div className={styles.nested} key={list}>
-          <VesselsInMOUByCategory
-            insights={vesselInsights}
-            expanded={insightsExpanded.includes(`${country}-${list}`)}
-            onToggle={(isOpen) => onToggle(isOpen, list)}
-            label={t((t) => t.vesselGroupReport.insights.MOUListsCount, {
+          {renderVesselsInMOUByCategory({
+            insights: vesselInsights,
+            expanded: insightsExpanded.includes(`${country}-${list}`),
+            onToggle: (isOpen) => onToggle(isOpen, list),
+            label: t((t) => t.vesselGroupReport.insights.MOUListsCount, {
               vessels: String(uniqVessels.length),
               list: listLabel,
-            })}
-          />
+            }),
+          })}
         </div>
       )
     })

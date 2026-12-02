@@ -37,7 +37,7 @@ export function useComputeReportHotspot() {
     return () => {
       setGeometry(null)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [])
 
   useEffect(() => {

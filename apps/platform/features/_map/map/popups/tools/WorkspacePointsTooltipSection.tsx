@@ -20,6 +20,16 @@ type WorkspacePointsTooltipSectionProps = {
   showFeaturesDetails?: boolean
 }
 
+function WorkspaceLabel({ label, viewAccess }: Partial<WorkspacesPickingObject['properties']>) {
+  return (
+    <span className={styles.workspaceLabel}>
+      {viewAccess === 'private' && `${PRIVATE_ICON} `}
+      {viewAccess === 'password' && `${PRIVATE_PASSWORD_ICON} `}
+      {label}
+    </span>
+  )
+}
+
 function WorkspacePointsTooltipSection({
   features,
   showFeaturesDetails,
@@ -36,19 +46,6 @@ function WorkspacePointsTooltipSection({
     },
     [dispatchClickedEvent, setMapCoordinates]
   )
-
-  const WorkspaceLabel = ({
-    label,
-    viewAccess,
-  }: Partial<WorkspacesPickingObject['properties']>) => {
-    return (
-      <span className={styles.workspaceLabel}>
-        {viewAccess === 'private' && `${PRIVATE_ICON} `}
-        {viewAccess === 'password' && `${PRIVATE_PASSWORD_ICON} `}
-        {label}
-      </span>
-    )
-  }
 
   return (
     <Fragment>

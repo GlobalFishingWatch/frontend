@@ -211,7 +211,7 @@ export function usePointerInteraction({
       window.removeEventListener('touchcancel', onInteractionCancel)
     }
     // Mounted once: reads happen through stable refs/callbacks.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [])
 
   return { onMouseDown, hasDraggedRef }

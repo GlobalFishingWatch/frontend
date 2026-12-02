@@ -94,7 +94,7 @@ export const useClusterEventsGraph = () => {
     }
     // Chunk bounds only move when the playhead crosses a chunk, so playback frames
     // don't recompute identical graph data 60 times per second.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [
     loaded,
     instances,

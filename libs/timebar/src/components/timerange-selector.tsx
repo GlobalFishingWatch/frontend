@@ -96,7 +96,7 @@ function DateInputGroup({
         <div className={classNames(styles.selectorGroup, styles.long)}>
           <label className={styles.selectorLabel}>{labels.year}</label>
           <input
-            // eslint-disable-next-line jsx-a11y/no-autofocus
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus
             autoFocus={autoFocusYear}
             name={`${namePrefix} year`}
             type="number"
@@ -462,7 +462,7 @@ function TimeRangeSelector({
               <span>{labels.last ?? DEFAULT_LABELS.timerange.last}</span>
               <div className={classNames(styles.lastXNumInput, { [styles.error]: !lastXNumValid })}>
                 <input
-                  // eslint-disable-next-line jsx-a11y/no-autofocus
+                  // eslint-disable-next-line jsx-a11y-x/no-autofocus
                   autoFocus
                   name="lastXNum"
                   type="number"
