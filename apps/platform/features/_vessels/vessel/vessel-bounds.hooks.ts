@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux'
 
 import { DEFAULT_TIME_RANGE } from 'data/map/config'
 import { useMapFitBounds } from 'features/_map/map/map-bounds.hooks'
-import { useSetTimerange, useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import {
   selectVesselFitBoundsOnLoad,
   selectVesselInfoData,
@@ -111,7 +111,7 @@ const useVesselFitTranmissionsBounds = () => {
   const { replaceQueryParams } = useReplaceQueryParams()
   const urlTimerange = useSelector(selectUrlTimeRange)
   const vessel = useSelector(selectVesselInfoData)
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
   const [timerangeBoundsUpdated, seTimerangeBoundsUpdated] = useState(false)
   const [trackBoundsUpdated, setTrackBoundsUpdated] = useState(false)
   const { transmissionDateFrom, transmissionDateTo } = getVesselTransmissionDates(vessel)

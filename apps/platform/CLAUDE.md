@@ -17,3 +17,4 @@ workspace-wide facts (lib resolution, build target names, dependency layout, Typ
 @.claude/memory/sentry-sdk-must-stay-external.md
 @.claude/memory/platform-browser-floor.md
 @.claude/memory/timebar-graph-step-cost.md
+@.claude/memory/deck-layer-subscription-rerenders.md

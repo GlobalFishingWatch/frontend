@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 
 import { DataviewCategory } from '@globalfishingwatch/api-types'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
+import type { DeckLayerAtom } from '@globalfishingwatch/deck-layer-composer'
+import { useDeckLayerValue } from '@globalfishingwatch/deck-layer-composer'
 import type { FourwingsLayer, FourwingsVisualizationMode } from '@globalfishingwatch/deck-layers'
 import {
   HEATMAP_HIGH_RES_ID,
@@ -59,6 +60,9 @@ export const useSetFourwingsVisualizationMode = () => {
   )
 }
 
+const selectIsPositionsAvailable = (layer?: DeckLayerAtom<FourwingsLayer>) =>
+  !!layer?.ready && !!layer.instance?.getIsPositionsAvailable()
+
 export const useVisualizationsOptions = (
   category: DataviewCategory.Activity | DataviewCategory.Detections | DataviewCategory.Environment
 ) => {
@@ -88,9 +92,8 @@ export const useVisualizationsOptions = (
         : false
 
   const guestUser = useSelector(selectIsGuestUser)
-  const fourwingsActivityLayer = useGetDeckLayer<FourwingsLayer>(layerId)
-  const isPositionsLayerAvailable =
-    !guestUser && fourwingsActivityLayer?.instance?.getIsPositionsAvailable()
+  const isPositionsAvailable = useDeckLayerValue(layerId, selectIsPositionsAvailable)
+  const isPositionsLayerAvailable = !guestUser && isPositionsAvailable
   const activeVisualizationOption = useSelector(
     category === DataviewCategory.Detections
       ? selectDetectionsVisualizationMode

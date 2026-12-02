@@ -5,7 +5,8 @@ import cx from 'classnames'
 
 import { DatasetTypes, DataviewCategory } from '@globalfishingwatch/api-types'
 import { type UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
+import type { DeckLayerAtom } from '@globalfishingwatch/deck-layer-composer'
+import { useDeckLayerValue } from '@globalfishingwatch/deck-layer-composer'
 import { type FourwingsLayer, POSITIONS_ID } from '@globalfishingwatch/deck-layers'
 import type { ColorBarOption } from '@globalfishingwatch/ui-components'
 import { IconButton } from '@globalfishingwatch/ui-components'
@@ -68,6 +69,9 @@ type LayerPanelProps = {
   onToggle?: () => void
 }
 
+const selectLayerLoaded = (layer?: DeckLayerAtom<FourwingsLayer>) => layer?.loaded
+const selectLayerError = (layer?: DeckLayerAtom<FourwingsLayer>) => layer?.instance?.getError?.()
+
 function ActivityLayerPanel({
   dataview,
   showBorder,
@@ -91,9 +95,8 @@ function ActivityLayerPanel({
   const readOnly = useSelector(selectReadOnly)
   const layerActive = dataview?.config?.visible ?? true
   const dataviewId = useActivityDataviewId(dataview)
-  const activityLayer = useGetDeckLayer<FourwingsLayer>(dataviewId)
-  const layerLoaded = activityLayer?.loaded
-  const layerError = activityLayer?.instance?.getError?.()
+  const layerLoaded = useDeckLayerValue(dataviewId, selectLayerLoaded)
+  const layerError = useDeckLayerValue(dataviewId, selectLayerError)
   const {
     onMigrateDataviewClick,
     getIsDataviewMigrated,

@@ -35,6 +35,20 @@ export const useGetDeckLayer = <L = AnyDeckLayer>(id: string) => {
   return (layer?.ready ? layer : undefined) as DeckLayerAtom<L>
 }
 
+export const useDeckLayerValue = <T, L = AnyDeckLayer>(
+  id: string,
+  select: (layer: DeckLayerAtom<L> | undefined) => T
+): T => {
+  const valueAtom = useMemo(
+    () =>
+      atom((get) =>
+        select(get(deckLayersAtom).find((layer) => layer.id === id) as DeckLayerAtom<L> | undefined)
+      ),
+    [id, select]
+  )
+  return useAtomValue(valueAtom)
+}
+
 export const useGetDeckLayers = <L = AnyDeckLayer>(ids: string[]) => {
   const deckLayers = useDeckLayers()
   const uniqIds = Array.from(new Set(ids))
