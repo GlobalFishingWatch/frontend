@@ -50,7 +50,7 @@ scripts and the fixtures `tsc` never imports (`recorded/`, `heatmap-grid/`, `rec
 **Why:** before this, `nx show projects --affected -t build` returned `platform` for a recorded
 fixture, a `.claude` note or a recording script. Each of those deployed platform with no
 runtime change, and that included every merge of the weekly fixtures PR. Each build-chain task
-hashed 408–425 such files. Now it hashes 0. The e2e `test-ci--*` tasks stopped rerunning on
+hashed 408–425 such files. Now it hashes 0. The e2e `e2e-ci--*` tasks stopped rerunning on
 fixture changes too.
 
 **How to apply:**
