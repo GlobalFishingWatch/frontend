@@ -13,7 +13,8 @@ import { stripVTControlCharacters } from 'node:util'
 /** 'apps/platform/test/integration/X.spec.tsx' or an absolute path -> 'test/integration/X.spec.tsx' */
 export const toSpec = (file) => {
   const normalized = file.replaceAll('\\', '/')
-  const at = normalized.indexOf('/test/')
+  // The last one: the checkout path itself may contain a /test/ folder
+  const at = normalized.lastIndexOf('/test/')
   return at === -1 ? normalized : normalized.slice(at + 1)
 }
 
@@ -65,10 +66,13 @@ export function readRecordingFailures(recordReport, retryReport) {
   const retry = readFailures(retryReport)
   if (!first || !retry) return { final: first, flaky: [] }
   const retried = new Set(first.map((f) => f.spec))
-  const stillFailing = new Set(retry.map((f) => `${f.spec}\u0000${f.test}`))
+  // A spec that failed as a whole in the retry still fails every test it had failed
+  const stillFailing = failureMatcher(retry)
+  const retryFailedSpecs = new Set(retry.map((f) => f.spec))
   return {
     final: [...first.filter((f) => !retried.has(f.spec)), ...retry],
-    flaky: first.filter((f) => !stillFailing.has(`${f.spec}\u0000${f.test}`)),
+    // ...and a spec that failed as a whole in the first run passed only if nothing in it failed
+    flaky: first.filter((f) => (f.test ? !stillFailing(f) : !retryFailedSpecs.has(f.spec))),
   }
 }
 
