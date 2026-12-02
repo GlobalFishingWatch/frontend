@@ -81,6 +81,11 @@ const playwrightProvider: BrowserProviderOption = playwright({
 
 export default defineConfig(({ mode }): ViteUserConfig => {
   const env = loadEnv(mode, process.cwd(), '')
+  // The logRecordingUse command (commands.ts) runs in this process and reads the file path from
+  // process.env, which loadEnv does not fill: copy it so a value set only in .env is written too.
+  if (env.VITEST_RECORDING_LOG) {
+    process.env.VITEST_RECORDING_LOG = env.VITEST_RECORDING_LOG
+  }
 
   // Chromium only unless asked. CI runs only Chromium, so Firefox and WebKit are not kept green:
   // a run without an opt-in used to pick them up and fail for anyone who had not set a local flag.
