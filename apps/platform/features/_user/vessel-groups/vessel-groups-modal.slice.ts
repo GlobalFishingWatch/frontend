@@ -69,8 +69,6 @@ type SearchVesselsBody = {
   datasets: string[]
   where?: string
   ids?: string[]
-  activeAfter?: string
-  activeBefore?: string
 }
 type FetchSearchVessels = { url: string; body?: SearchVesselsBody; signal?: AbortSignal }
 
@@ -136,8 +134,8 @@ type SearchVesselsInVGParams = {
   idField?: IdField
   csvData?: VesselGroupCsvData[]
   csvColumns?: string[]
-  transmissionDateFrom?: string
-  transmissionDateTo?: string
+  activeAfter?: string
+  activeBefore?: string
 }
 
 type ParsedSearchInput =
@@ -151,8 +149,8 @@ const searchVesselsInVesselGroup = async ({
   idField = 'vesselId',
   csvData,
   csvColumns,
-  transmissionDateFrom,
-  transmissionDateTo,
+  activeAfter,
+  activeBefore,
 }: SearchVesselsInVGParams): Promise<{
   vessels: VesselGroupVesselIdentity[]
   input?: ParsedSearchInput
@@ -217,12 +215,11 @@ const searchVesselsInVesselGroup = async ({
         .join(' OR ')})`,
     ]
   }
-  if (transmissionDateFrom) {
-    whereClauses.push(
-      `${resolveSearchProperty('transmissionDateFrom')} < "${transmissionDateFrom}"`
-    )
-  } else if (transmissionDateTo) {
-    whereClauses.push(`${resolveSearchProperty('transmissionDateTo')} > "${transmissionDateTo}"`)
+  if (activeAfter) {
+    whereClauses.push(`${resolveSearchProperty('transmissionDateTo')} > "${activeAfter}"`)
+  }
+  if (activeBefore) {
+    whereClauses.push(`${resolveSearchProperty('transmissionDateFrom')} < "${activeBefore}"`)
   }
   if (whereClauses.length) {
     const searchResults = await fetchAllSearchVessels({
@@ -339,16 +336,16 @@ export const searchVesselGroupsVesselsThunk = createAsyncThunk(
       csvData,
       csvColumns,
       datasets = [],
-      transmissionDateFrom,
-      transmissionDateTo,
+      activeAfter,
+      activeBefore,
     }: {
       ids?: string[]
       idField?: IdField
       csvData?: VesselGroupCsvData[]
       csvColumns?: string[]
       datasets?: string[]
-      transmissionDateFrom?: string
-      transmissionDateTo?: string
+      activeAfter?: string
+      activeBefore?: string
     },
     { signal, rejectWithValue, getState, dispatch }
   ) => {
@@ -367,8 +364,8 @@ export const searchVesselGroupsVesselsThunk = createAsyncThunk(
           idField,
           csvData,
           csvColumns,
-          transmissionDateFrom,
-          transmissionDateTo,
+          activeAfter,
+          activeBefore,
         })
         vesselGroupVessels = vessels
         if (input) {
