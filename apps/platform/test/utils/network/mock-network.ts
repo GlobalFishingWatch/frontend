@@ -65,15 +65,18 @@ const IS_DEBUG = import.meta.env.VITEST_NETWORK_DEBUG === 'true'
 // VITEST_RECORDING_LOG=<file> logs which test saved or was answered with each recording.
 const IS_USE_LOG = import.meta.env.VITEST_RECORDING_LOG === 'true'
 
-/** Logs that the running test used these recordings (see logRecordingUse in commands.ts) */
-function logRecordingUse(mode: RecordingUse['mode'], paths: string[]) {
+/**
+ * Logs that the running test used these recordings (see logRecordingUse in commands.ts). Awaited
+ * before the response is returned, so a line is never lost to a spec ending right after it.
+ */
+async function logRecordingUse(mode: RecordingUse['mode'], paths: string[]) {
   if (!IS_USE_LOG || !paths.length) return
   const { currentTestName, testPath } = expect.getState()
   const specPath = (testPath ?? '').replaceAll('\\', '/')
-  const spec = specPath.includes('/test/')
-    ? specPath.slice(specPath.indexOf('/test/') + 1)
-    : specPath
-  commands
+  // The last one: the checkout path itself may contain a /test/ folder
+  const at = specPath.lastIndexOf('/test/')
+  const spec = at === -1 ? specPath : specPath.slice(at + 1)
+  await commands
     .logRecordingUse({ mode, paths: [...new Set(paths)], spec, test: currentTestName ?? '' })
     .catch((error: unknown) => console.warn('[network] could not log recording use', error))
 }
@@ -672,7 +675,7 @@ async function nearBatchResponse(request: ParsedKey, idField: 'slug' | 'id') {
   })
   const entries = used.map(({ entry }) => entry)
   // Only the recordings an entry came from, not every candidate that was read
-  logRecordingUse(
+  await logRecordingUse(
     'replay',
     used.flatMap(({ paths }) => paths)
   )
@@ -704,7 +707,7 @@ async function nearMatchResponse(url: URL, requestHeaders: Headers) {
   const recording = entry && (await loadRecordingAt(entry.path))
   if (!recording) return undefined
   console.warn(`[network] near match for ${url.pathname}: answered with ${entry.key}`)
-  logRecordingUse('replay', recording.paths)
+  await logRecordingUse('replay', recording.paths)
   return recordingToResponse(recording)
 }
 
@@ -735,7 +738,7 @@ async function replayResponse(url: URL, requestHeaders: Headers) {
     if (guest?.meta.status === 200) recording = guest
   }
   if (recording) {
-    logRecordingUse('replay', recording.paths)
+    await logRecordingUse('replay', recording.paths)
     return recordingToResponse(recording)
   }
   return nearMatchResponse(url, requestHeaders)
@@ -808,6 +811,6 @@ async function recordResponse(url: URL, requestHeaders: Headers, pending: Promis
     await commands.writeFile(`${aliasPath}.meta.json`, JSON.stringify(alias, null, 2))
     savedPaths.push(aliasPath)
   }
-  logRecordingUse('record', savedPaths)
+  await logRecordingUse('record', savedPaths)
   return response
 }
