@@ -17,7 +17,7 @@ const baseURL = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:300
 // Everywhere else a bad cert must still fail the run.
 const ignoreHTTPSErrors = process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === 'true'
 // Only the `screenshots` target sets this (project.json). Nx builds the graph without it, so the
-// per-file `test-ci--*` tasks never include the pixel comparisons, whose baselines are local.
+// per-file `e2e-ci--*` tasks never include the pixel comparisons, whose baselines are local.
 const screenshots = process.env.PLAYWRIGHT_SCREENSHOTS === 'true'
 // Only `screenshots:local` sets this. Without it the screenshot suite photographs production and
 // needs no local server; with it, it photographs `platform:serve` and keeps its own baselines,
@@ -30,8 +30,6 @@ const screenshotsLocal = screenshots && !!process.env.SCREENSHOTS_BASE_URL
 export default defineConfig({
   testDir: screenshots ? './src/screenshots' : './src/tests',
   testMatch: /.*\.e2e\.spec\.(ts|tsx)$/,
-  /* Warms the cold Vite dev server before the first test (no-op on CI). */
-  globalSetup: './src/global-setup.ts',
 
   /* Run tests in files in parallel */
   fullyParallel: false,
@@ -110,11 +108,12 @@ export default defineConfig({
 
   /*
    * `command` is an `nx run` call, so the Nx Playwright plugin turns it into a real task
-   * dependency: every inferred target waits for `platform:start` to be ready (`nxReadySignal()`
-   * in its Vite config). Keep it a bare `nx run`, with no `env` or `wait` here, or the plugin
-   * stops inferring that. The smoke run (`test`, against the built image and its TLS proxy) opts
-   * out in project.json; there reuseExistingServer finds the image already listening on `url`, so
-   * the command never runs.
+   * dependency: every inferred target waits for `platform:serve` to be ready (its `readyWhen`
+   * matches nitro's "Listening on" log). `serve` runs the production build (`build:app`, cached)
+   * instead of the Vite dev server, so there are no watchers and no on-demand transforms. Keep it
+   * a bare `nx run`, with no `env` or `wait` here, or the plugin stops inferring that. The smoke
+   * run (`e2e`, against the built image and its TLS proxy) opts out in project.json; there
+   * reuseExistingServer finds the image already listening on `url`, so the command never runs.
    * Production screenshots load absolute production URLs, so they get no server at all; the
    * graph is built without PLAYWRIGHT_SCREENSHOTS, so the inference above is unaffected.
    */
@@ -122,7 +121,7 @@ export default defineConfig({
     screenshots && !screenshotsLocal
       ? undefined
       : {
-          command: 'pnpm nx run platform:start',
+          command: 'pnpm nx run platform:serve',
           url: baseURL,
           ignoreHTTPSErrors,
           reuseExistingServer: true,

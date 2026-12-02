@@ -19,14 +19,14 @@ are only needed to [re-record](#re-recording-the-api-responses).
 
 Run everything from the workspace root, through Nx. `--` passes the rest to `vitest`.
 
-| Task                        | Command                                                  |
-| --------------------------- | -------------------------------------------------------- |
-| Whole suite (Chromium)      | `pnpm nx test platform`                                  |
-| Whole suite, all 3 browsers | `TEST_ALL_BROWSERS=true pnpm nx test platform`           |
-| One spec file               | `pnpm nx test platform -- test/integration/App.spec.tsx` |
-| One test by name            | `pnpm nx test platform -- -t "layer toggle"`             |
-| Interactive UI (Chromium)   | `pnpm nx test:ui platform`                               |
-| Watch mode                  | `pnpm nx test:watch platform`                            |
+| Task                        | Command                                                         |
+| --------------------------- | --------------------------------------------------------------- |
+| Whole suite (Chromium)      | `pnpm nx integration platform`                                  |
+| Whole suite, all 3 browsers | `TEST_ALL_BROWSERS=true pnpm nx integration platform`           |
+| One spec file               | `pnpm nx integration platform -- test/integration/App.spec.tsx` |
+| One test by name            | `pnpm nx integration platform -- -t "layer toggle"`             |
+| Interactive UI (Chromium)   | `pnpm nx test:ui platform`                                      |
+| Watch mode                  | `pnpm nx test:watch platform`                                   |
 
 - Runs use Chromium only, like CI. `TEST_ALL_BROWSERS=true` adds Firefox and WebKit (serially,
   three times as long). They are not run in CI, so expect failures there; install them first with
@@ -111,7 +111,7 @@ Record locally when you write a new spec or change which requests one makes, so 
 before the daily job runs:
 
 ```bash
-VITEST_RECORD=true pnpm nx test platform --skip-nx-cache -- test/integration/<Spec>.spec.tsx
+VITEST_RECORD=true pnpm nx integration platform --skip-nx-cache -- test/integration/<Spec>.spec.tsx
 ```
 
 Then check the recordings before committing. Integration Tests runs the same script on every PR and

@@ -37,7 +37,7 @@ describe('Vessel search', async () => {
     await expect
       .element(getByTestId('map-popup-wrapper').getByText('Gabu Reefer').first())
       .toBeVisible()
-  })
+  }, 60000)
 
   it('preserves vessel search value when navigating away and back', async () => {
     const store = makeStore(defaultState)

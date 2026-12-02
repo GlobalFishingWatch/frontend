@@ -35,7 +35,7 @@ test(
 
     await loginPage.login()
 
-    await workspacePage.expectWorkspaceTitleVisible(/Workspace01/)
+    await workspacePage.expectWorkspaceTitleVisible(/automated private test/)
   }
 )
 

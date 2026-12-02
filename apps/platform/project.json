@@ -147,6 +147,7 @@
       "dependsOn": ["build:app"],
       "executor": "nx:run-commands",
       "continuous": true,
+      "inputs": ["production", "^production"],
       "readyWhen": { "logMatches": "Listening on" },
       "options": {
         "command": "node scripts/serve-ssr.mjs",
@@ -243,7 +244,7 @@
         "command": "node apps/platform/scripts/load-boundaries/load-boundaries.ts check --mode build --markdown apps/platform/dist/load-boundaries.md || echo 'load-boundaries build report failed; deploy continues'"
       }
     },
-    "test": {
+    "integration": {
       "inputs": [
         "default",
         "^production",
