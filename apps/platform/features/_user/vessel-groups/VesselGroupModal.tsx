@@ -640,7 +640,6 @@ function VesselGroupModal(): React.ReactElement<any> {
               <label className={styles.textAlign}>
                 <Icon icon="warning" type="warning" />
                 {t((t) => t.vesselGroup.unmatchedIDs, {
-                  field: searchIdField,
                   ids: unmatchedIDs.join(', '),
                 })}
                 <IconButton
