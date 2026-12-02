@@ -4,7 +4,7 @@ import type { ViteUserConfig } from 'vitest/config'
 import { configDefaults, defineConfig } from 'vitest/config'
 import type { BrowserProviderOption } from 'vitest/node'
 
-import { listRecordings } from './test/utils/vitest/commands.ts'
+import { listRecordings, logRecordingUse } from './test/utils/vitest/commands.ts'
 import { authTokensPlugin, publicAssetsPlugin } from './test/utils/vitest/plugins.ts'
 import { basePath, plugins } from './vite.config.ts'
 
@@ -81,6 +81,11 @@ const playwrightProvider: BrowserProviderOption = playwright({
 
 export default defineConfig(({ mode }): ViteUserConfig => {
   const env = loadEnv(mode, process.cwd(), '')
+  // The logRecordingUse command (commands.ts) runs in this process and reads the file path from
+  // process.env, which loadEnv does not fill: copy it so a value set only in .env is written too.
+  if (env.VITEST_RECORDING_LOG) {
+    process.env.VITEST_RECORDING_LOG = env.VITEST_RECORDING_LOG
+  }
 
   // Chromium only unless asked. CI runs only Chromium, so Firefox and WebKit are not kept green:
   // a run without an opt-in used to pick them up and fail for anyone who had not set a local flag.
@@ -119,6 +124,10 @@ export default defineConfig(({ mode }): ViteUserConfig => {
       'process.env.VITEST': JSON.stringify('true'),
       'import.meta.env.VITEST_RECORD': JSON.stringify(String(isRecordMode)),
       'import.meta.env.VITEST_NETWORK_DEBUG': JSON.stringify(env.VITEST_NETWORK_DEBUG ?? 'false'),
+      // Only tells the stub to call logRecordingUse; the command reads the path in Node
+      'import.meta.env.VITEST_RECORDING_LOG': JSON.stringify(
+        String(Boolean(env.VITEST_RECORDING_LOG))
+      ),
     },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
@@ -167,7 +176,7 @@ export default defineConfig(({ mode }): ViteUserConfig => {
         ui: isUiMode,
         headless: !isUiMode,
         viewport: DEFAULT_VIEWPORT,
-        commands: { listRecordings },
+        commands: { listRecordings, logRecordingUse },
         locators: {
           // vitest 5 flipped this to `true`.
           exact: false,

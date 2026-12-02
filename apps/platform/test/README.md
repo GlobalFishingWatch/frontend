@@ -102,13 +102,39 @@ Details that explain most surprises:
 
 ## Re-recording the API responses
 
-A daily workflow (`.github/workflows/record-integration-fixtures.yml`, or a manual dispatch) re-records every spec from `develop`. It replays them offline, then opens or updates one draft PR from `chore/integration-fixtures` when the
+A weekly workflow (Sundays 05:00 UTC, `.github/workflows/record-integration-fixtures.yml`, or a manual dispatch) re-records every spec from `develop`. It replays them offline, then opens or updates one draft PR from `chore/integration-fixtures` when the
 recordings changed. Review that PR's diff for
 private data before merging; Integration Tests does not run on it, so its body carries the job's
 recording and replay results.
 
+Before the replay, the job runs `scripts/restore-unchanged-recordings.mjs`. It restores every
+recording that changed only in known noise (list order, AIS counters, dates that move forward each
+day; headers that are pure noise, such as rate-limit counters, are never recorded at all), so the PR shows only real response changes. The rules, each with its reason,
+are in `test/fixtures/api/recording-ignore.json`. When a field keeps showing up in the PR without
+mattering, add it there, then check the rule against a past fixtures commit before merging:
+
+```bash
+node apps/platform/scripts/restore-unchanged-recordings.mjs apps/platform/test/fixtures/api/recorded --compare <commit>
+```
+
+The job starts from an empty folder, so a test that fails while recording (often a layer wait
+timing out on the slow live API) would delete every recording it requests after the failure. Three
+steps prevent that:
+
+1. The failed spec files are recorded once more. A test that passes then is listed as flaky.
+2. The specs that still fail are replayed against the committed recordings with
+   `VITEST_RECORDING_LOG` set, which logs every recording each test reads.
+   `scripts/keep-failed-test-recordings.mjs` then puts back the deleted recordings those tests read.
+   When a failed test also fails in that replay, what it reads after the failure is unknown, so every
+   deleted recording is kept.
+3. `scripts/summarize-recording-changes.mjs` writes the commit message and a section of the PR body:
+   the failed tests with their error, the flaky ones, the recordings kept from the last recording,
+   and what was added or deleted. Kept recordings are not fresh: fix the test and re-run.
+
+Any other deleted recording was requested by no test in this run, so the specs no longer need it.
+
 Record locally when you write a new spec or change which requests one makes, so its PR can pass
-before the daily job runs:
+before the weekly job runs:
 
 ```bash
 VITEST_RECORD=true pnpm nx integration platform --skip-nx-cache -- test/integration/<Spec>.spec.tsx
