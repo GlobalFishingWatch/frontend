@@ -54,8 +54,12 @@ const write = (result) => {
   return result
 }
 
-const { final: failures = [] } = readRecordingFailures(args['record-report'], args['retry-report'])
-if (!failures.length) {
+const { final } = readRecordingFailures(args['record-report'], args['retry-report'])
+// No report: the recording run crashed, so which tests failed is unknown and every deleted
+// recording is kept (traced stays false below)
+const crashed = final === undefined
+const failures = final ?? []
+if (!crashed && !failures.length) {
   write({ traced: true, untracedTests: [], kept: [] })
   console.log('No test failed: nothing to keep.')
   process.exit(0)
@@ -69,7 +73,7 @@ const headFailures = readFailures(args['head-report'])
 // its failure point, so the head log cannot say what it needs.
 const failedAtHead = failureMatcher(headFailures ?? failures)
 const untracedTests = failures.filter(failedAtHead).map(label)
-const traced = headFailures !== undefined && untracedTests.length === 0
+const traced = !crashed && headFailures !== undefined && untracedTests.length === 0
 const headUses = readUses(args['head-log'])
 
 // Recordings deleted in the working tree, by their .meta.json; root is the prefix to apps/platform
@@ -108,5 +112,5 @@ write({ traced, untracedTests, kept })
 console.log(
   traced
     ? `Kept ${kept.length} of ${deleted.length} deleted recordings: the failed tests read them from the committed recordings.`
-    : `Kept all ${kept.length} deleted recordings: ${untracedTests.length ? 'some failed tests also failed against the committed recordings' : 'the failed specs could not be replayed against the committed recordings'}, so what they need is unknown.`
+    : `Kept all ${kept.length} deleted recordings: ${crashed ? 'the recording run wrote no report' : untracedTests.length ? 'some failed tests also failed against the committed recordings' : 'the failed specs could not be replayed against the committed recordings'}, so what they need is unknown.`
 )
