@@ -3,9 +3,9 @@ import { CompositeLayer } from '@deck.gl/core'
 import type {
   _Tile2DHeader as Tile2DHeader,
   _TileLoadProps as TileLoadProps,
+  TileLayer,
   TileLayerProps,
 } from '@deck.gl/geo-layers'
-import { TileLayer } from '@deck.gl/geo-layers'
 import { parse } from '@loaders.gl/core'
 import { debounce } from 'es-toolkit'
 
@@ -34,6 +34,7 @@ import type {
   GetViewportDataParams,
 } from '#layers/fourwings/fourwings.types'
 import { EMPTY_FOURWINGS_TILE_DATA } from '#layers/fourwings/fourwings-tile.utils'
+import { FourwingsTileLayer } from '#layers/fourwings/FourwingsTileLayer'
 import { fetchFourwingsTileBuffers } from '#layers/fourwings/heatmap/fourwings-heatmap.fetch'
 import type { FourwingsHeatmapTilesCache } from '#layers/fourwings/heatmap/fourwings-heatmap.types'
 import { FourwingsAggregationOperation } from '#layers/fourwings/heatmap/fourwings-heatmap.types'
@@ -294,10 +295,6 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
       fourwingsVectors: {
         ...headers,
         bufferedStartDate: chunk.bufferedStart,
-        initialTimeRange: {
-          start: startTime,
-          end: endTime,
-        },
         interval,
         temporalAggregation,
         tile,
@@ -379,7 +376,7 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
     const cacheKey = this._getTileDataCacheKey()
     const zoomOffset = this.getZoomOffset()
 
-    return new TileLayer(
+    return new FourwingsTileLayer(
       this.props,
       this.getSubLayerProps({
         id: `tiles-vectors-${zoomOffset}`,

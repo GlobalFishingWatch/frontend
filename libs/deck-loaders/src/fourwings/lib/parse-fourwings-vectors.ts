@@ -140,7 +140,8 @@ function createFeature({
       row,
       // not needed for vectors, but required by types
       values: [],
-      initialValues: {},
+      sums: [],
+      counts: [],
       tileStartFrame,
       cellId: generateUniqueId(tile!.index.x, tile!.index.y, cellNum),
       cellNum,

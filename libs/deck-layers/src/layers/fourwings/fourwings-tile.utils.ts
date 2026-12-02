@@ -8,7 +8,7 @@ import { assignFourwingsFeaturesByteLength } from '@globalfishingwatch/deck-load
 
 import { FourwingsAggregationOperation } from '#layers/fourwings/heatmap/fourwings-heatmap.types'
 import {
-  aggregateSublayerValues,
+  aggregateCellWindow,
   getCellValuesFrameRange,
   isSublayerValueVisible,
 } from '#layers/fourwings/heatmap/fourwings-heatmap.utils'
@@ -104,18 +104,16 @@ export function isTilePositionsOverLimit({
       if (!sublayerValues) {
         continue
       }
-      const [from, to] = getCellValuesFrameRange({
+      const [from, frameRangeTo] = getCellValuesFrameRange({
         valuesLength: sublayerValues.length,
         startFrame,
         endFrame,
         startOffset: feature.properties.startOffsets?.[sublayerIndex] ?? 0,
       })
-      let cellSum = 0
-      for (let i = from; i < to; i++) {
-        if (sublayerValues[i]) {
-          cellSum += sublayerValues[i]
-        }
-      }
+      // a single-frame window past the last value would read beyond the running totals
+      const to = Math.min(frameRangeTo, sublayerValues.length)
+      const cellSum =
+        aggregateCellWindow({ cell: feature.properties, sublayerIndex, from, to }) ?? 0
       tileSum += cellSum
       if (!isInBounds) {
         continue
@@ -127,7 +125,13 @@ export function isTilePositionsOverLimit({
         const cellValue =
           aggregationOperation === FourwingsAggregationOperation.Sum
             ? cellSum
-            : aggregateSublayerValues(sublayerValues.slice(from, to), aggregationOperation)
+            : aggregateCellWindow({
+                cell: feature.properties,
+                sublayerIndex,
+                from,
+                to,
+                aggregationOperation,
+              })
         if (!isSublayerValueVisible(cellValue, sublayer)) {
           continue
         }

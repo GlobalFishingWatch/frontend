@@ -44,3 +44,6 @@ step for 12–40 cached tiles of about 6k cells each.
 **How to apply:** when you profile a slow per-frame TileLayer update, count cached tiles, not
 visible ones. Limit the cost to visible tiles, or move the per-frame value into a uniform, before
 you reach for GPU compute.
+
+In the app (profiled 2026-12-01) this rebuild cost about 45 ms per step, and the timebar graph
+cost about 160 ms ([[timebar-graph-step-cost]]). Profile the whole step before optimising here.

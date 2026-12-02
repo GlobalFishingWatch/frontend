@@ -25,6 +25,7 @@ import {
   getSublayersVisibleValuesHash,
   getVisualizationModeByResolution,
   isSublayerValueVisible,
+  writeScaleColor,
 } from './fourwings-heatmap.utils'
 
 export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerProps> {
@@ -78,6 +79,8 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
         ...sublayer,
         value: info.object?.aggregatedValues?.[i],
       }))
+      // the accessors overwrite aggregatedValues in place on the next timebar step
+      object.aggregatedValues = info.object.aggregatedValues?.slice()
       if (
         !object.sublayers?.filter((sublayer) => isSublayerValueVisible(sublayer.value, sublayer))
           .length
@@ -103,10 +106,7 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       return target
     }
 
-    const aggregatedCellValues = compareCell({
-      cellValues: feature.properties.values,
-      aggregationOperation,
-    })
+    const aggregatedCellValues = compareCell({ cell: feature.properties, aggregationOperation })
     feature.aggregatedValues = aggregatedCellValues
     feature.aggregatedValuesKey = undefined
     if (!aggregatedCellValues.length) {
@@ -115,12 +115,8 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
     }
     const chosenValue = aggregatedCellValues[0]
 
-    if (scales[0]) {
-      const color = scales[0](chosenValue)
-      if (color) {
-        target = [color.r, color.g, color.b, color.a * 255]
-        return target
-      }
+    if (scales[0] && writeScaleColor(scales[0], chosenValue, target)) {
+      return target
     }
     return EMPTY_CELL_COLOR
   }
@@ -143,37 +139,34 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       target = EMPTY_CELL_COLOR
       return target
     }
-    const aggregatedCellValues =
-      feature.properties.initialValues[this.timeRangeKey] ||
-      aggregateCell({
-        cellValues: feature.properties.values,
-        startFrame: this.startFrame,
-        endFrame: this.endFrame,
-        aggregationOperation,
-        cellStartOffsets: feature.properties.startOffsets,
-      })
+    const aggregatedCellValues = aggregateCell({
+      cell: feature.properties,
+      startFrame: this.startFrame,
+      endFrame: this.endFrame,
+      aggregationOperation,
+      target: feature.aggregatedValues,
+    })
     let chosenValueIndex = 0
     let chosenValue: number | undefined
 
     feature.aggregatedValues = aggregatedCellValues
     feature.aggregatedValuesKey = this.timeRangeKey
-    aggregatedCellValues.forEach((value, index) => {
+    for (let index = 0; index < aggregatedCellValues.length; index++) {
+      const value = aggregatedCellValues[index]
       if (!isSublayerValueVisible(value, sublayers?.[index])) {
-        return
+        continue
       }
       if (chosenValue === undefined || value > chosenValue) {
         chosenValue = value
         chosenValueIndex = index
       }
-    })
+    }
     if (chosenValue === undefined) {
       target = EMPTY_CELL_COLOR
       return target
     }
     if (scales[chosenValueIndex]) {
-      const colorChosen = scales[chosenValueIndex](chosenValue)
-      if (colorChosen) {
-        target = [colorChosen.r, colorChosen.g, colorChosen.b, colorChosen.a * 255]
+      if (writeScaleColor(scales[chosenValueIndex], chosenValue, target)) {
         return target
       }
     } else {
@@ -196,15 +189,13 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       target = EMPTY_CELL_COLOR
       return target
     }
-    const aggregatedCellValues =
-      feature.properties.initialValues[this.timeRangeKey] ||
-      aggregateCell({
-        cellValues: feature.properties.values,
-        startFrame: this.startFrame,
-        endFrame: this.endFrame,
-        aggregationOperation,
-        cellStartOffsets: feature.properties.startOffsets,
-      })
+    const aggregatedCellValues = aggregateCell({
+      cell: feature.properties,
+      startFrame: this.startFrame,
+      endFrame: this.endFrame,
+      aggregationOperation,
+      target: feature.aggregatedValues,
+    })
     feature.aggregatedValues = aggregatedCellValues
     feature.aggregatedValuesKey = this.timeRangeKey
 
