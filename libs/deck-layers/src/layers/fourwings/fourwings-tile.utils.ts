@@ -112,7 +112,8 @@ export function isTilePositionsOverLimit({
       })
       // a single-frame window past the last value would read beyond the running totals
       const to = Math.min(frameRangeTo, sublayerValues.length)
-      const cellSum = aggregateCellWindow(feature.properties, sublayerIndex, from, to) ?? 0
+      const cellSum =
+        aggregateCellWindow({ cell: feature.properties, sublayerIndex, from, to }) ?? 0
       tileSum += cellSum
       if (!isInBounds) {
         continue
@@ -124,7 +125,13 @@ export function isTilePositionsOverLimit({
         const cellValue =
           aggregationOperation === FourwingsAggregationOperation.Sum
             ? cellSum
-            : aggregateCellWindow(feature.properties, sublayerIndex, from, to, aggregationOperation)
+            : aggregateCellWindow({
+                cell: feature.properties,
+                sublayerIndex,
+                from,
+                to,
+                aggregationOperation,
+              })
         if (!isSublayerValueVisible(cellValue, sublayer)) {
           continue
         }

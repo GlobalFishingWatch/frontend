@@ -119,37 +119,51 @@ export const sliceCellValues = <T extends SliceableValues>({
   return values.slice(from, to) as ReturnType<T['slice']>
 }
 
+const hasFrames = (cell: FourwingsCellTotals, sublayerIndex: number, from: number, to: number) =>
+  cell.counts[sublayerIndex][to] - cell.counts[sublayerIndex][from] !== 0
+
 /**
  * Aggregates frames `[from, to)` of one sublayer from the cell's running totals: two reads per
  * total instead of a pass over the frames. `undefined` when no frame in the window holds data.
  * Avg divides by the non-zero frames, like `aggregateSublayerValues`
  */
-export function aggregateCellWindow(
-  cell: FourwingsCellTotals,
-  sublayerIndex: number,
-  from: number,
-  to: number,
-  aggregationOperation = FourwingsAggregationOperation.Sum
-): number | undefined {
-  const counts = cell.counts[sublayerIndex]
-  if (!counts || to <= from || counts[to] - counts[from] === 0) {
+export function aggregateCellWindow({
+  cell,
+  sublayerIndex,
+  from,
+  to,
+  aggregationOperation = FourwingsAggregationOperation.Sum,
+}: {
+  cell: FourwingsCellTotals
+  sublayerIndex: number
+  from: number
+  to: number
+  aggregationOperation?: FourwingsAggregationOperation
+}): number | undefined {
+  const sums = cell.sums[sublayerIndex]
+  if (!sums || to <= from) {
     return undefined
   }
+  // Nearly every read here is a cache miss: each typed array is its own object (header) and the
+  // two ends of the window are far apart. A non-zero sum or non-zero count already proves the
+  // window holds data, so `counts` is only touched when that can't tell a measured 0 from no data
   if (aggregationOperation === FourwingsAggregationOperation.AvgDegrees) {
     // a circular mean can't be built from running totals
-    return aggregateSublayerValues(
-      cell.values[sublayerIndex].subarray(from, to),
-      aggregationOperation
-    )
+    return hasFrames(cell, sublayerIndex, from, to)
+      ? aggregateSublayerValues(cell.values[sublayerIndex].subarray(from, to), aggregationOperation)
+      : undefined
   }
-  const sums = cell.sums[sublayerIndex]
   const sum = sums[to] - sums[from]
+  let value = sum
+  let hasData = sum !== 0
   if (aggregationOperation === FourwingsAggregationOperation.Avg) {
     // nonZeroCounts is only parsed for avg datasets; the frames with data is the closest fallback
-    const denominators = cell.nonZeroCounts?.[sublayerIndex] ?? counts
-    return sum / (denominators[to] - denominators[from] || 1)
+    const denominators = cell.nonZeroCounts?.[sublayerIndex] ?? cell.counts[sublayerIndex]
+    const denominator = denominators[to] - denominators[from]
+    hasData ||= denominator !== 0
+    value = sum / (denominator || 1)
   }
-  return sum
+  return hasData || hasFrames(cell, sublayerIndex, from, to) ? value : undefined
 }
 
 /**
@@ -185,13 +199,13 @@ export const aggregateCell = ({
       endFrame,
       startOffset,
     })
-    aggregated[sublayerIndex] = aggregateCellWindow(
+    aggregated[sublayerIndex] = aggregateCellWindow({
       cell,
       sublayerIndex,
       from,
       to,
-      aggregationOperation
-    )
+      aggregationOperation,
+    })
   }
   return aggregated
 }
@@ -201,13 +215,13 @@ export const compareCell = ({
   aggregationOperation = FourwingsAggregationOperation.Sum,
 }: CompareCellParams): number[] => {
   const [initialValue, comparedValue] = [0, 1].map((sublayerIndex) =>
-    aggregateCellWindow(
+    aggregateCellWindow({
       cell,
       sublayerIndex,
-      0,
-      cell.values[sublayerIndex]?.length ?? 0,
-      aggregationOperation
-    )
+      from: 0,
+      to: cell.values[sublayerIndex]?.length ?? 0,
+      aggregationOperation,
+    })
   )
   if (initialValue === undefined && comparedValue === undefined) {
     return []

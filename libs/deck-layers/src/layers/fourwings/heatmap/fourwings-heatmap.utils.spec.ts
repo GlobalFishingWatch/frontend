@@ -215,8 +215,13 @@ describe('aggregateCell matches the slicing implementation', () => {
   const randomSublayer = () =>
     Array.from({ length: 1 + Math.floor(random() * 40) }, () => {
       const r = random()
-      // no data, measured zeros and values that are exact in Float32
-      return r < 0.25 ? undefined : r < 0.4 ? 0 : Math.round(random() * 1000) / 8
+      // no data, measured zeros, and values exact in Float32, negatives included so a window can
+      // sum to exactly 0 while holding data
+      return r < 0.25
+        ? undefined
+        : r < 0.4
+          ? 0
+          : (r < 0.55 ? -1 : 1) * (Math.round(random() * 8) / 8)
     })
 
   it.each([FourwingsAggregationOperation.Sum, FourwingsAggregationOperation.Avg])(
