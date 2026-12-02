@@ -387,6 +387,7 @@ export class BathymetryContourLayer<PropsT = Record<string, unknown>> extends Co
             },
             collisionTestProps: { sizeScale: 5 },
             getSize: 11,
+            characterSet: '0123456789',
             getText: (d: BathymetryLabelFeature) => {
               return Math.abs(d.properties.elevation).toString()
             },
