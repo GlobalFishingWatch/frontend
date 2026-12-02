@@ -91,8 +91,8 @@ export default defineConfig(({ mode }): ViteUserConfig => {
   // a run without an opt-in used to pick them up and fail for anyone who had not set a local flag.
   const isAllBrowsers = env.TEST_ALL_BROWSERS === 'true'
   const isUiTarget = env.NX_TASK_TARGET_TARGET === 'test:ui'
-  const isUiMode = mode === 'ui' || env.VITEST_UI === 'true' || isUiTarget
-  const isCoverageMode = mode === 'coverage' || env.VITEST_COVERAGE === 'true'
+  const isUiMode = env.VITEST_UI === 'true' || isUiTarget
+  const isCoverageMode = env.VITEST_COVERAGE === 'true'
   // Record mode forwards stubbed requests to the real API and saves the responses as fixtures
   // (test/utils/network/mock-network.ts). Only it needs a real login.
   const isRecordMode = env.VITEST_RECORD === 'true'

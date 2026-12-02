@@ -311,7 +311,7 @@
       "options": {
         "cwd": "apps/platform",
         "command": "vitest run",
-        "mode": "coverage",
+        "env": { "VITEST_COVERAGE": "true" },
         "config": "./vitest.config.ts"
       }
     },
@@ -330,7 +330,6 @@
       "continuous": true,
       "dependsOn": ["clean-test-artifacts", "prepare-loaders"],
       "options": {
-        "mode": "ui",
         "watch": true,
         "config": "./vitest.config.ts"
       }
