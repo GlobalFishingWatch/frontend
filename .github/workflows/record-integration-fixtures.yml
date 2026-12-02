@@ -26,12 +26,15 @@ jobs:
       VITE_WORKSPACE_ENV: development
       FIXTURES_BRANCH: chore/integration-fixtures
       RECORDED_DIR: apps/platform/test/fixtures/api/recorded
+      # One line of plain text for a cell of the PR body table, so no '|' and no colours
       REPORT_TOTALS: |
         try {
           const r = require(process.argv[1])
-          console.log(`${r.numFailedTests} failed | ${r.numPassedTests} passed (${r.numTotalTests})`)
+          const files = r.numFailedTestSuites ? `, ${r.numFailedTestSuites} of ${r.numTotalTestSuites} spec files failed` : ''
+          const icon = r.numFailedTests || r.numFailedTestSuites ? '❌' : '✅'
+          console.log(`${icon} ${r.numFailedTests} failed, ${r.numPassedTests} passed of ${r.numTotalTests} tests${files}`)
         } catch {
-          console.log('no report (the test run did not finish)')
+          console.log('⚠️ no report (the test run did not finish)')
         }
 
     steps:

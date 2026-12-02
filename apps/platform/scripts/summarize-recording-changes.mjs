@@ -123,9 +123,11 @@ const savedOnlyByFailed = addedGroups
 
 const keptNote = keep?.traced
   ? 'The failed tests read them from the committed recordings, and the job starts from an empty folder, so they would have been deleted.'
-  : keep?.untracedTests?.length
-    ? `These tests also failed against the committed recordings, so what they read after the failure is unknown: ${keep.untracedTests.join(', ')}.`
-    : 'The failed specs could not be replayed against the committed recordings, so what they need is unknown.'
+  : recordFailures === undefined
+    ? 'The recording run wrote no report (it crashed), so which tests failed and what they need is unknown.'
+    : keep?.untracedTests?.length
+      ? `These tests also failed against the committed recordings, so what they read after the failure is unknown: ${keep.untracedTests.join(', ')}.`
+      : 'The failed specs could not be replayed against the committed recordings, so what they need is unknown.'
 
 function failureLines(failures, heading) {
   if (failures === undefined) return [`${heading}: no report.`]
