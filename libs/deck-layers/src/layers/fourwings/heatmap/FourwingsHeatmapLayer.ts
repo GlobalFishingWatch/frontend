@@ -25,7 +25,6 @@ import {
   getSublayersVisibleValuesHash,
   getVisualizationModeByResolution,
   isSublayerValueVisible,
-  writeScaleColor,
 } from './fourwings-heatmap.utils'
 
 export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerProps> {
@@ -115,8 +114,12 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
     }
     const chosenValue = aggregatedCellValues[0]
 
-    if (scales[0] && writeScaleColor(scales[0], chosenValue, target)) {
-      return target
+    if (scales[0]) {
+      const color = scales[0](chosenValue)
+      if (color) {
+        target = [color.r, color.g, color.b, color.a * 255]
+        return target
+      }
     }
     return EMPTY_CELL_COLOR
   }
@@ -166,7 +169,9 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       return target
     }
     if (scales[chosenValueIndex]) {
-      if (writeScaleColor(scales[chosenValueIndex], chosenValue, target)) {
+      const colorChosen = scales[chosenValueIndex](chosenValue)
+      if (colorChosen) {
+        target = [colorChosen.r, colorChosen.g, colorChosen.b, colorChosen.a * 255]
         return target
       }
     } else {
