@@ -234,6 +234,32 @@ export function getTimeResolved(
     : (getUTCDateTime(date).startOf('hour').toISO() as string)
 }
 
+/**
+ * The `date-range` a tile request sends for a chunk, `undefined` for YEAR tiles, which send none.
+ * Clamped to the dataset extent and to tomorrow, so neighbouring chunks often request the same
+ * range: the tile data cache keys on this, not on the chunk bounds.
+ */
+export const getDataDateRange = ({
+  chunk,
+  extentStart,
+  intervalCacheMode = 'DATE',
+}: {
+  chunk: FourwingsChunk
+  extentStart?: number
+  intervalCacheMode?: FourwingsIntervalCacheMode
+}): string | undefined => {
+  if (chunk.interval === 'YEAR') {
+    return undefined
+  }
+  const start = extentStart && extentStart > chunk.start ? extentStart : chunk.bufferedStart
+  const tomorrow = DateTime.now().toUTC().endOf('day').plus({ millisecond: 1 }).toMillis()
+  const end = tomorrow && tomorrow < chunk.end ? tomorrow : chunk.bufferedEnd
+  return [
+    getTimeResolved(start < end ? start : end, intervalCacheMode),
+    getTimeResolved(end, intervalCacheMode),
+  ].join(',')
+}
+
 export const getDataUrl = ({
   tile,
   chunk,
@@ -261,10 +287,7 @@ export const getDataUrl = ({
 
   const filter = firstSublayer.filter
 
-  const start = extentStart && extentStart > chunk.start ? extentStart : chunk.bufferedStart
-  const tomorrow = DateTime.now().toUTC().endOf('day').plus({ millisecond: 1 }).toMillis()
-  const end = tomorrow && tomorrow < chunk.end ? tomorrow : chunk.bufferedEnd
-
+  const dateRange = getDataDateRange({ chunk, extentStart, intervalCacheMode })
   const params = {
     format: '4WINGS',
     interval: chunk.interval,
@@ -276,12 +299,7 @@ export const getDataUrl = ({
       filters: [filter],
     }),
     ...(vesselGroup && { 'vessel-groups': [vesselGroup] }),
-    ...(chunk.interval !== 'YEAR' && {
-      'date-range': [
-        getTimeResolved(start < end ? start : end, intervalCacheMode),
-        getTimeResolved(end, intervalCacheMode),
-      ].join(','),
-    }),
+    ...(dateRange && { 'date-range': dateRange }),
   }
   const url = `${tilesUrl}?${stringify(params, {
     arrayFormat: 'indices',
@@ -515,7 +533,11 @@ function getSublayersValues({
 const mergeExtents = (extents: SublayerExtent[]): SublayerExtent =>
   extents.reduce<SublayerExtent>(
     (acc, extent) =>
-      !extent ? acc : !acc ? [...extent] : [Math.min(acc[0], extent[0]), Math.max(acc[1], extent[1])],
+      !extent
+        ? acc
+        : !acc
+          ? [...extent]
+          : [Math.min(acc[0], extent[0]), Math.max(acc[1], extent[1])],
     undefined
   )
 
@@ -527,8 +549,12 @@ const getStepsInRange = (
   const visible =
     minVisibleValue === undefined && maxVisibleValue === undefined
       ? values
-      : values.filter((value) => isSublayerValueVisible(value, { minVisibleValue, maxVisibleValue }))
-  return visible.length ? getSteps(removeOutliers({ allValues: visible, aggregationOperation })) : []
+      : values.filter((value) =>
+          isSublayerValueVisible(value, { minVisibleValue, maxVisibleValue })
+        )
+  return visible.length
+    ? getSteps(removeOutliers({ allValues: visible, aggregationOperation }))
+    : []
 }
 
 /**
@@ -613,6 +639,7 @@ export const getTileDataCache = ({
   chunksBuffer,
   temporalAggregation,
   intervalCacheMode,
+  extentStart,
 }: {
   zoom: number
   startTime: number
@@ -625,9 +652,10 @@ export const getTileDataCache = ({
   chunksBuffer?: number
   temporalAggregation?: boolean
   intervalCacheMode?: FourwingsIntervalCacheMode
+  extentStart?: number
 }): FourwingsHeatmapTilesCache => {
   const interval = getFourwingsInterval(startTime, endTime, availableIntervals)
-  const { start, end, bufferedStart, bufferedEnd } = getFourwingsChunk({
+  const chunk = getFourwingsChunk({
     start: startTime,
     end: endTime,
     availableIntervals,
@@ -636,6 +664,7 @@ export const getTileDataCache = ({
     bufferedStartTime,
     bufferedEndTime,
   })
+  const { start, end, bufferedStart, bufferedEnd } = chunk
   const cacheStart = intervalCacheMode === 'NONE' ? bufferedStart : start
   const cacheEnd = intervalCacheMode === 'NONE' ? bufferedEnd : end
   return {
@@ -647,5 +676,6 @@ export const getTileDataCache = ({
     compareStart,
     compareEnd,
     temporalAggregation,
+    dataDateRange: getDataDateRange({ chunk, extentStart, intervalCacheMode }),
   }
 }
