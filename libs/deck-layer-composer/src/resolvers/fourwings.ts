@@ -47,6 +47,7 @@ export const resolveDeckFourwingsLayerProps: DeckResolverFunction<
     compareEnd,
     onPositionsMaxPointsError,
     skipColorDomainSampling,
+    gpuColors,
     timeMode,
   }
 ): FourwingsLayerProps => {
@@ -190,6 +191,7 @@ export const resolveDeckFourwingsLayerProps: DeckResolverFunction<
     availableIntervals,
     intervalCacheMode: timeMode === 'realTime' ? 'NONE' : 'DATE',
     skipColorDomainSampling,
+    gpuColors,
     visible: dataview.config?.visible ?? true,
     color: dataview.config?.color,
     colorRampWhiteEnd: dataview.config?.colorRampWhiteEnd ?? false,

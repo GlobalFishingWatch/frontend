@@ -6,6 +6,7 @@ import { getFourwingsCellTotals } from '@globalfishingwatch/deck-loaders'
 
 import { FourwingsAggregationOperation, FourwingsComparisonMode } from './fourwings-heatmap.types'
 import { EMPTY_CELL_COLOR } from './fourwings-heatmap.utils'
+import { FourwingsHeatmapCellsLayer } from './FourwingsHeatmapCellsLayer'
 import { FourwingsHeatmapLayer } from './FourwingsHeatmapLayer'
 
 const startTime = Date.UTC(2023, 0, 1)
@@ -180,7 +181,7 @@ describe('FourwingsHeatmapLayer', () => {
   describe('getPickingInfo', () => {
     it('enriches the picked object with sublayer values and interval', () => {
       const info = makeLayer().getPickingInfo({
-        info: { object: { aggregatedValues: [42, 7] } } as any,
+        info: { object: { aggregatedValues: [42, 7], aggregatedValuesKey: '0-2' } } as any,
       })
       expect(info.object?.sublayers?.map((s: any) => s.value)).toEqual([42, 7])
       expect(info.object?.interval).toBeDefined()
@@ -193,15 +194,29 @@ describe('FourwingsHeatmapLayer', () => {
           { id: 'ais', minVisibleValue: 50 },
           { id: 'vms', minVisibleValue: 50 },
         ],
-      }).getPickingInfo({ info: { object: { aggregatedValues: [42, 7] } } as any })
+      }).getPickingInfo({
+        info: { object: { aggregatedValues: [42, 7], aggregatedValuesKey: '0-2' } } as any,
+      })
       expect(info.object).toBeUndefined()
     })
 
     it('keeps the object when a sublayer passes its own visible range', () => {
       const info = makeLayer({
         sublayers: [{ id: 'ais', minVisibleValue: 50 }, { id: 'vms' }],
-      }).getPickingInfo({ info: { object: { aggregatedValues: [42, 7] } } as any })
+      }).getPickingInfo({
+        info: { object: { aggregatedValues: [42, 7], aggregatedValuesKey: '0-2' } } as any,
+      })
       expect(info.object).toBeDefined()
+    })
+
+    it('aggregates the picked cell when no accessor did (GPU colors)', () => {
+      const f = feature([
+        [10, 10],
+        [30, 30],
+      ])
+      const info = makeLayer().getPickingInfo({ info: { object: f } as any })
+      expect(info.object?.sublayers?.map((s: any) => s.value)).toEqual([20, 60])
+      expect(f.aggregatedValuesKey).toBe('0-2')
     })
 
     it('drops the object when every sublayer fails its own visible range', () => {
@@ -210,7 +225,9 @@ describe('FourwingsHeatmapLayer', () => {
           { id: 'ais', minVisibleValue: 50 },
           { id: 'vms', minVisibleValue: 10 },
         ],
-      }).getPickingInfo({ info: { object: { aggregatedValues: [42, 7] } } as any })
+      }).getPickingInfo({
+        info: { object: { aggregatedValues: [42, 7], aggregatedValuesKey: '0-2' } } as any,
+      })
       expect(info.object).toBeUndefined()
     })
   })
@@ -223,10 +240,46 @@ describe('FourwingsHeatmapLayer', () => {
       expect(layers[1]).toBeInstanceOf(PathLayer)
     })
 
+    it('colors Compare cells on the GPU when gpuColors is set', () => {
+      const data = [feature([[10], [20]])]
+      const [cells] = makeLayer({ data, gpuColors: true }).renderLayers() as any[]
+      expect(cells).toBeInstanceOf(FourwingsHeatmapCellsLayer)
+    })
+
+    it('keeps Bivariate and TimeCompare on the CPU accessor even with gpuColors', () => {
+      const data = [feature([[10], [20]])]
+      for (const comparisonMode of [
+        FourwingsComparisonMode.Bivariate,
+        FourwingsComparisonMode.TimeCompare,
+      ]) {
+        const [cells] = makeLayer({ data, gpuColors: true, comparisonMode }).renderLayers() as any[]
+        expect(cells).not.toBeInstanceOf(FourwingsHeatmapCellsLayer)
+      }
+    })
+
+    it('falls back to the CPU accessor when a sublayer has no scale', () => {
+      const data = [feature([[10], [20]])]
+      const [cells] = makeLayer({ data, gpuColors: true, scales: [scale] }).renderLayers() as any[]
+      expect(cells).not.toBeInstanceOf(FourwingsHeatmapCellsLayer)
+    })
+
     it('renders nothing without color config', () => {
       expect(makeLayer({ data: [feature([[1]])], colorDomain: undefined }).renderLayers()).toEqual(
         []
       )
+    })
+  })
+
+  describe('getData', () => {
+    it('fills aggregatedValues for the current window, which the GPU path never writes', () => {
+      const f = feature([
+        [1, 2, 4],
+        [8, 16, 32],
+      ])
+      const layer = makeLayer({ data: [f] })
+      expect(layer.getData()).toEqual([f])
+      expect(f.aggregatedValues).toEqual([3, 24])
+      expect(f.aggregatedValuesKey).toBe('0-2')
     })
   })
 })

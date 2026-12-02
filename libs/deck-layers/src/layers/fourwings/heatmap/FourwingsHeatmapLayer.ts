@@ -16,17 +16,19 @@ import type {
   FourwingsHeatmapPickingInfo,
   FourwingsHeatmapPickingObject,
 } from './fourwings-heatmap.types'
-import { FourwingsComparisonMode } from './fourwings-heatmap.types'
+import { FourwingsAggregationOperation, FourwingsComparisonMode } from './fourwings-heatmap.types'
 import {
   aggregateCell,
   compareCell,
   EMPTY_CELL_COLOR,
+  getColorStops,
   getIntervalFrames,
   getSublayersVisibleValuesHash,
   getVisualizationModeByResolution,
   isSublayerValueVisible,
   writeScaleColor,
 } from './fourwings-heatmap.utils'
+import { FourwingsHeatmapCellsLayer } from './FourwingsHeatmapCellsLayer'
 
 export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerProps> {
   static layerName = 'FourwingsHeatmapLayer'
@@ -75,6 +77,7 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       visualizationMode: getVisualizationModeByResolution(resolution),
     }
     if (info.object) {
+      this._ensureAggregatedValues(info.object)
       object.sublayers = object.sublayers?.map((sublayer, i) => ({
         ...sublayer,
         value: info.object?.aggregatedValues?.[i],
@@ -89,6 +92,43 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       }
     }
     return { ...info, object }
+  }
+
+  /**
+   * The CPU accessors leave each cell's window aggregation on `aggregatedValues` as a side effect;
+   * the GPU path computes colors without it. Fills it on read for the consumers (picking, color
+   * domain, reports, histograms), from the running totals: two reads per sublayer
+   */
+  _ensureAggregatedValues(feature: FourwingsFeature) {
+    if (
+      this.props.comparisonMode === FourwingsComparisonMode.TimeCompare ||
+      feature.aggregatedValuesKey === this.timeRangeKey
+    ) {
+      return
+    }
+    feature.aggregatedValues = aggregateCell({
+      cell: feature.properties,
+      startFrame: this.startFrame,
+      endFrame: this.endFrame,
+      aggregationOperation: this.props.aggregationOperation,
+      target: feature.aggregatedValues,
+    })
+    feature.aggregatedValuesKey = this.timeRangeKey
+  }
+
+  _getUseGpuColors() {
+    const { gpuColors, comparisonMode, aggregationOperation, colorDomain, scales, data } =
+      this.props
+    const sublayerCount = data[0]?.properties.sums.length ?? 0
+    return (
+      !!gpuColors &&
+      comparisonMode === FourwingsComparisonMode.Compare &&
+      aggregationOperation !== FourwingsAggregationOperation.AvgDegrees &&
+      !!colorDomain?.length &&
+      scales.length >= sublayerCount &&
+      // the shader only implements the clamped ascending polylinear scale
+      scales.every((scale) => getColorStops(scale))
+    )
   }
 
   getTimeCompareFillColor = (feature: FourwingsFeature, { target }: { target: Color }) => {
@@ -227,6 +267,7 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       comparisonMode,
       tilesCache,
       sublayers,
+      aggregationOperation,
       compareStart,
       compareEnd,
       group = LayerGroup.Heatmap,
@@ -248,40 +289,57 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
     this.endFrame = endFrame
 
     const layerHighlightedFeatures = highlightedFeatures?.filter((f) => f.layerId === this.root.id)
+    const cellsLayerProps = {
+      id: `fourwings-tile`,
+      pickable: true,
+      material: false,
+      _normalize: false,
+      positionFormat: 'XY' as const,
+      getPickingInfo: this.getPickingInfo,
+      getPolygon: (d: FourwingsFeature) => d.coordinates,
+      getPolygonOffset: (params: any) => getLayerGroupOffset(group, params),
+    }
     return [
-      new SolidPolygonLayer(
-        this.props,
-        this.getSubLayerProps({
-          id: `fourwings-tile`,
-          pickable: true,
-          material: false,
-          _normalize: false,
-          positionFormat: 'XY',
-          getPickingInfo: this.getPickingInfo,
-          getFillColor:
-            comparisonMode === FourwingsComparisonMode.TimeCompare
-              ? this.getTimeCompareFillColor
-              : comparisonMode === FourwingsComparisonMode.Bivariate
-                ? this.getBivariateFillColor
-                : this.getCompareFillColor,
-          getPolygon: (d: FourwingsFeature) => d.coordinates,
-          getPolygonOffset: (params: any) => getLayerGroupOffset(group, params),
-          updateTriggers: {
-            // This tells deck.gl to recalculate fillColor on changes
-            getFillColor: [
-              startTime,
-              endTime,
-              colorDomain,
-              colorRanges,
+      this._getUseGpuColors()
+        ? new FourwingsHeatmapCellsLayer(
+            this.props,
+            this.getSubLayerProps({
+              ...cellsLayerProps,
+              // its own id: deck must not hand the CPU layer's state to another class
+              id: `fourwings-tile-gpu`,
+              startFrame,
+              endFrame,
+              aggregationOperation,
               scales,
-              comparisonMode,
-              compareStart,
-              compareEnd,
-              sublayersVisibleValues,
-            ],
-          },
-        })
-      ),
+              sublayers,
+            })
+          )
+        : new SolidPolygonLayer(
+            this.props,
+            this.getSubLayerProps({
+              ...cellsLayerProps,
+              getFillColor:
+                comparisonMode === FourwingsComparisonMode.TimeCompare
+                  ? this.getTimeCompareFillColor
+                  : comparisonMode === FourwingsComparisonMode.Bivariate
+                    ? this.getBivariateFillColor
+                    : this.getCompareFillColor,
+              updateTriggers: {
+                // This tells deck.gl to recalculate fillColor on changes
+                getFillColor: [
+                  startTime,
+                  endTime,
+                  colorDomain,
+                  colorRanges,
+                  scales,
+                  comparisonMode,
+                  compareStart,
+                  compareEnd,
+                  sublayersVisibleValues,
+                ],
+              },
+            })
+          ),
       new PathLayer(
         this.props,
         this.getSubLayerProps({
@@ -305,6 +363,10 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
   }
 
   getData(): FourwingsFeature[] {
-    return this.props.data as FourwingsFeature[]
+    const data = this.props.data as FourwingsFeature[]
+    for (const feature of data) {
+      this._ensureAggregatedValues(feature)
+    }
+    return data
   }
 }

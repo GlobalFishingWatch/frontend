@@ -123,6 +123,10 @@ export interface WorkspaceState extends BaseUrlWorkspace {
    * @default false
    */
   skipColorDomainSampling?: boolean
+  /** Compare-mode heatmap colors computed in the vertex shader, for rollout and A/B screenshots
+   * @default false
+   */
+  gpuColors?: boolean
   // Feature flags (internal only, don't even expose to users externally)
   migramarLayer?: boolean
 }

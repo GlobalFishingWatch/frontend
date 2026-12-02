@@ -40,6 +40,7 @@ export type ResolverGlobalConfig = {
   vesselsColorBy: VesselsColorByProperty
   vectorsTemporalAggregation?: boolean
   skipColorDomainSampling?: boolean
+  gpuColors?: boolean
   timeMode: TimeMode
   labelSizeScale?: number
 }

@@ -99,6 +99,11 @@ export type _FourwingsHeatmapTileLayerProps<DataT = FourwingsFeature> = BaseFour
   aggregationOperation?: FourwingsAggregationOperation
   /** Builds the color domain from every cell instead of a 5% sample (screenshot tests set it) */
   skipColorDomainSampling?: boolean
+  /**
+   * Compare mode only: aggregates the time window and picks the color in the vertex shader
+   * (`FourwingsHeatmapCellsLayer`), so a timebar step is a uniform update. Off by default
+   */
+  gpuColors?: boolean
   highlightedFeatures?: FourwingsPickingObject[]
   intervalCacheMode?: FourwingsIntervalCacheMode
   bufferedStartTime?: number

@@ -32,6 +32,7 @@ import {
   selectBivariateDataviews,
   selectDetectionsVisualizationMode,
   selectEnvironmentVisualizationMode,
+  selectGpuColors,
   selectSkipColorDomainSampling,
   selectVesselGroupsVisualizationMode,
 } from 'features/_map/workspace/selectors/app.selectors'
@@ -101,6 +102,7 @@ export const useGlobalConfigConnect = () => {
   const debugOptions = useSelector(selectDebugOptions)
   const isAnyReportLocation = useSelector(selectIsAnyReportLocation)
   const skipColorDomainSampling = useSelector(selectSkipColorDomainSampling)
+  const gpuColors = useSelector(selectGpuColors)
   const timeMode = useSelector(selectTimeMode)
   const labelSizeScale = useSelector(selectLabelSizeScale)
 
@@ -140,6 +142,7 @@ export const useGlobalConfigConnect = () => {
       environmentVisualizationMode,
       onPositionsMaxPointsError,
       skipColorDomainSampling,
+      gpuColors,
       token: GFWAPI.token,
       trackGraphExtent,
       vectorsTemporalAggregation: isAnyReportLocation ? false : true,
@@ -176,6 +179,7 @@ export const useGlobalConfigConnect = () => {
     trackGraphExtent,
     onPositionsMaxPointsError,
     skipColorDomainSampling,
+    gpuColors,
     showTimeComparison,
     timeComparisonValues,
     timeMode,

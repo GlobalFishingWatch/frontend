@@ -78,6 +78,7 @@ import {
   getTileDataCache,
   getZoomOffsetByResolution,
 } from './fourwings-heatmap.utils'
+import { getCellsTexturesByteLength } from './FourwingsHeatmapCellsLayer'
 import { FourwingsHeatmapLayer } from './FourwingsHeatmapLayer'
 
 const defaultProps: DefaultProps<FourwingsHeatmapTileLayerProps> = {
@@ -555,6 +556,19 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       // features are never committed as tile content
       if (tile.signal?.aborted || this._getTileDataCacheKey() !== cacheKey) {
         return null
+      }
+      const { gpuColors, comparisonMode, aggregationOperation } = this.props
+      const features = data as FourwingsFeature[] & { byteLength?: number }
+      if (
+        gpuColors &&
+        comparisonMode === FourwingsComparisonMode.Compare &&
+        // never the shared empty tile
+        features?.length
+      ) {
+        // the cells textures live as long as the tile, so the 256 MB cache cap counts them too.
+        // Tileset2D reads byteLength once, on load, and subtracts the same value on eviction
+        features.byteLength =
+          (features.byteLength ?? 0) + getCellsTexturesByteLength(features, aggregationOperation)
       }
       return data
     })

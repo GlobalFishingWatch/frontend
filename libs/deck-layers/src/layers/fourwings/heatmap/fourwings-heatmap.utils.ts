@@ -372,11 +372,11 @@ export const filterCellsByBounds = (cells: TileCell[], bounds: Bounds) => {
 
 export const EMPTY_CELL_COLOR: Color = [0, 0, 0, 0]
 
-// per stop: r, g, b, a — the same numbers the scale's range objects hold
+// per stop: r, g, b (0-255), a (0-1) — the same numbers the scale's range objects hold
 type ColorStops = { domain: number[]; colors: Float64Array }
 const colorStopsByScale = new WeakMap<FourwinsTileLayerScale, ColorStops | null>()
 
-function getColorStops(scale: FourwinsTileLayerScale): ColorStops | null {
+export function getColorStops(scale: FourwinsTileLayerScale): ColorStops | null {
   let stops = colorStopsByScale.get(scale)
   if (stops !== undefined) {
     return stops

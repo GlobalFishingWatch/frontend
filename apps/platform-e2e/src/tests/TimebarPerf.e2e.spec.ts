@@ -11,9 +11,10 @@ const STEPS = 20
 const PLAYBACK_MS = 10_000
 // 3 months at a global zoom: the longest DAY-interval range, so every step aggregates ~90 frames
 // per cell (AIS + VMS sublayers, Compare mode). Far from today so playback never hits the end
-const URL = appPath(
-  '/map/fishing-activity/default-public?start=2025-03-01T00%3A00%3A00.000Z&end=2025-06-01T00%3A00%3A00.000Z&latitude=5&longitude=0&zoom=2.5'
-)
+const URL =
+  appPath(
+    '/map/fishing-activity/default-public?start=2025-03-01T00%3A00%3A00.000Z&end=2025-06-01T00%3A00%3A00.000Z&latitude=5&longitude=0&zoom=2.5'
+  ) + (process.env.PERF_GPU ? '&gpuColors=true' : '')
 
 test.use({
   viewport: { width: 1920, height: 1080 },
@@ -80,7 +81,8 @@ test('timebar step and playback cost', async ({ page }) => {
     idle: Sample[]
     steps: Sample[]
     playback: (Sample & { fps: number })[]
-  } = { idle: [], steps: [], playback: [] }
+    hover: Sample[]
+  } = { idle: [], steps: [], playback: [], hover: [] }
 
   for (let run = 0; run < RUNS; run++) {
     await page.goto(URL, { waitUntil: 'load', timeout: 120_000 })
@@ -132,6 +134,17 @@ test('timebar step and playback cost', async ({ page }) => {
       await page.getByTitle('Pause animation').click()
     })
     results.playback.push({ ...playback, fps: playback.frames / (PLAYBACK_MS / 1000) })
+    await waitForMapIdle(page, { timeout: 60_000 })
+    await page.waitForTimeout(3_000)
+    // sweep the pointer over the heatmap: each hovered cell becomes a highlighted feature
+    results.hover.push(
+      await measure(async () => {
+        for (let i = 0; i < 40; i++) {
+          await page.mouse.move(300 + i * 25, 420 + (i % 5) * 20)
+          await page.waitForTimeout(100)
+        }
+      })
+    )
   }
 
   const out = process.env.PERF_OUT

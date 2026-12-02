@@ -61,6 +61,7 @@ export const selectVesselGroupsVisualizationMode = selectWorkspaceStateProperty(
 )
 
 export const selectSkipColorDomainSampling = selectWorkspaceStateProperty('skipColorDomainSampling')
+export const selectGpuColors = selectWorkspaceStateProperty('gpuColors')
 
 export const selectMapRulersVisible = createSelector(
   [selectMapRulers, selectAreMapRulersVisible],
