@@ -24,6 +24,12 @@ export const getSliceInteractionEvent = (deckEvent: InteractionEvent): SliceInte
     features: deckEvent.features?.map((feature: any) => {
       if (feature.tile) {
         const { x, y, z } = feature.tile
+        if (feature.sublayers && feature.properties) {
+          // Fourwings cells hold per-frame typed-array views into the tile's buffers. They are not
+          // serializable, nothing reads them off a clicked feature, and they would pin the buffers.
+          const { values, sums, counts, nonZeroCounts, ...properties } = feature.properties
+          return { ...feature, properties, tile: { x, y, z } }
+        }
         return { ...feature, tile: { x, y, z } }
       }
       return feature
