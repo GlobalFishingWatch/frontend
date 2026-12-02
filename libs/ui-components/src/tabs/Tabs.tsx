@@ -95,7 +95,7 @@ export function Tabs<TabID = string>({
         const tabSelected = activeTabId === tab.id
         if ((mountAllTabsOnLoad || tabSelected || loadedTabs.includes(tab.id)) && tab.content) {
           return (
-            // eslint-disable-next-line jsx-a11y/role-supports-aria-props
+            // eslint-disable-next-line jsx-a11y-x/role-supports-aria-props
             <div
               key={tab.id as unknown as string}
               id={tab.id as unknown as string}

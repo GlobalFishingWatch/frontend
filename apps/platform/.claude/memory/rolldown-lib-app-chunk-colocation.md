@@ -35,7 +35,7 @@ downloaded even when the caller needs only one module inside that chunk.
 - Source-mode `load-boundaries` cannot see this; its `--mode build` can ([[load-boundaries-two-modes]]).
   After `pnpm nx run platform:build:app`, `load-boundaries.ts why <module> --mode build --from <route>`
   prints the chunk chain. To watch the real requests, run `node apps/platform/scripts/serve-ssr.mjs`
-  and inspect port 3000. Restart the server after every rebuild. A server left running while
+  and inspect port 3003. Restart the server after every rebuild. A server left running while
   `.output` is rebuilt returns 500s with `ERR_MODULE_NOT_FOUND`.
 - Which modules a chunk holds is in `apps/platform/dist/chunk-graph.json`, written by every build.
 - `libs/data-transforms` declares `"sideEffects": false`, like the `deck-*` libs. Without it,

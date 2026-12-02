@@ -327,7 +327,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
 
   const layersStateHashAtom = useMemo(
     () => getLayersStateHashAtom(layerIds),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
     [layerIdsHash]
   )
 
@@ -525,7 +525,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
       })
       return { ...prev, stats }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [reportState.featuresFiltered, start, end, setReportState])
 
   return reportState

@@ -6,7 +6,7 @@
   "tags": ["e2e"],
   "implicitDependencies": ["platform"],
   "targets": {
-    "test": {
+    "e2e": {
       "cache": false,
       "dependsOn": [],
       "configurations": {
@@ -85,8 +85,7 @@
         "workers": 2,
         "env": {
           "PLAYWRIGHT_SCREENSHOTS": "true",
-          "PLAYWRIGHT_BASE_URL": "http://localhost:3000",
-          "SCREENSHOTS_BASE_URL": "http://localhost:3000"
+          "SCREENSHOTS_BASE_URL": "http://localhost:3003"
         }
       },
       "configurations": {

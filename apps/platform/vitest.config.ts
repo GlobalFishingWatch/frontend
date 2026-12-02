@@ -157,7 +157,9 @@ export default defineConfig(({ mode }): ViteUserConfig => {
         reportsDirectory: 'test/coverage/apps/platform',
         provider: 'istanbul',
       },
-      testTimeout: 30000,
+      // CI (ubuntu-latest, 4 vCPU, no GPU: WebGL is software-rendered) runs every spec ~3x slower
+      // than a dev machine. At 30s, tests that take ~10s locally sat at 28-38s on CI and timed out.
+      testTimeout: 60000,
       // Opening a map popup blocks the test browser for up to ~1.5s; the 1s default is too short.
       expect: { poll: { timeout: 5000 } },
       setupFiles: './test/setup/vitest.setup.ts',

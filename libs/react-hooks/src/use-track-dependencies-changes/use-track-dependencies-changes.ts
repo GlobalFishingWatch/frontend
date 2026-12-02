@@ -24,6 +24,6 @@ export const useTrackDependencyChanges = (label: string, dependencies: Record<st
     }
 
     previousValues.current = values
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, values)
 }

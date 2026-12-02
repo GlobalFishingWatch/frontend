@@ -127,7 +127,7 @@ export default function Report() {
       fitAreaInViewport()
     }
     // Reacting only to the area status and fitting bounds after load
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [status, reportArea])
 
   const setTimebarVisualizationByCategory = useCallback(

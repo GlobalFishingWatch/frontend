@@ -119,7 +119,7 @@ export function Slider(props: SliderProps) {
               return (
                 <SliderThumb
                   index={0}
-                  // eslint-disable-next-line jsx-a11y/no-autofocus
+                  // eslint-disable-next-line jsx-a11y-x/no-autofocus
                   autoFocus={autoFocus}
                   className={cx(styles.sliderThumb, styles[`${thumbsSize}Size`])}
                 >

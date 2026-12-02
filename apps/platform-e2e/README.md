@@ -16,7 +16,7 @@ This project contains end-to-end tests for the Platform application using [Playw
 Runs all tests with caching enabled. Best for CI/CD and regular test runs.
 
 ```bash
-nx test platform-e2e
+nx e2e platform-e2e
 ```
 
 #### `test:local` - Local Development
@@ -52,7 +52,7 @@ Use `-c smoke|extended|regression` on `test` (CI / already-running server) or `t
 Runs `@smoke`-tagged tests on Chromium only. Fastest signal, meant for quick sanity checks.
 
 ```bash
-pnpm nx test platform-e2e -c smoke
+pnpm nx e2e platform-e2e -c smoke
 pnpm nx run platform-e2e:test:smoke
 pnpm nx test:local platform-e2e -c smoke
 pnpm nx run platform-e2e:test:local:smoke
@@ -63,7 +63,7 @@ pnpm nx run platform-e2e:test:local:smoke
 Runs `@smoke` and `@extended`-tagged tests across Chromium, Firefox, and WebKit (`PLAYWRIGHT_BROWSER=all`, ignoring `.env`).
 
 ```bash
-pnpm nx test platform-e2e -c extended
+pnpm nx e2e platform-e2e -c extended
 pnpm nx run platform-e2e:test:extended
 pnpm nx test:local platform-e2e -c extended
 pnpm nx run platform-e2e:test:local:extended
@@ -74,7 +74,7 @@ pnpm nx run platform-e2e:test:local:extended
 Runs all tests (regardless of tag) across Chromium, Firefox, and WebKit.
 
 ```bash
-pnpm nx test platform-e2e -c regression
+pnpm nx e2e platform-e2e -c regression
 pnpm nx run platform-e2e:test:regression
 pnpm nx test:local platform-e2e -c regression
 pnpm nx run platform-e2e:test:local:regression
@@ -87,7 +87,7 @@ By default (and in CI), tests run in Chromium, Firefox, and WebKit.
 For local runs, set `PLAYWRIGHT_BROWSER=chromium` in `apps/platform-e2e/.env` (see `.env.sample`) to only use Chromium:
 
 ```bash
-PLAYWRIGHT_BROWSER=chromium nx test platform-e2e
+PLAYWRIGHT_BROWSER=chromium nx e2e platform-e2e
 ```
 
 Other values: `firefox`, `webkit`, `all`, or a comma-separated list (`chromium,firefox`).
@@ -95,7 +95,7 @@ Other values: `firefox`, `webkit`, `all`, or a comma-separated list (`chromium,f
 You can also pass Playwright’s project flag:
 
 ```bash
-nx test platform-e2e -- --project=chromium
+nx e2e platform-e2e -- --project=chromium
 ```
 
 ### Debugging Options
@@ -103,19 +103,19 @@ nx test platform-e2e -- --project=chromium
 **Debug mode (opens Playwright Inspector):**
 
 ```bash
-nx test platform-e2e --debug
+nx e2e platform-e2e --debug
 ```
 
 **Run only failed tests from last run:**
 
 ```bash
-nx test platform-e2e --lastFailed
+nx e2e platform-e2e --lastFailed
 ```
 
 **Stop after N failures:**
 
 ```bash
-nx test platform-e2e --maxFailures=3
+nx e2e platform-e2e --maxFailures=3
 ```
 
 ### Performance & Parallelization
@@ -123,22 +123,22 @@ nx test platform-e2e --maxFailures=3
 **Control number of workers:**
 
 ```bash
-nx test platform-e2e --workers=2
-nx test platform-e2e --workers="50%"  # Use 50% of CPU cores
+nx e2e platform-e2e --workers=2
+nx e2e platform-e2e --workers="50%"  # Use 50% of CPU cores
 ```
 
 **Run tests sequentially:**
 
 ```bash
-nx test platform-e2e --workers=1
+nx e2e platform-e2e --workers=1
 ```
 
 **Shard tests (for CI parallelization):**
 
 ```bash
-nx test platform-e2e --shard="1/3"  # Run shard 1 of 3
-nx test platform-e2e --shard="2/3"  # Run shard 2 of 3
-nx test platform-e2e --shard="3/3"  # Run shard 3 of 3
+nx e2e platform-e2e --shard="1/3"  # Run shard 1 of 3
+nx e2e platform-e2e --shard="2/3"  # Run shard 2 of 3
+nx e2e platform-e2e --shard="3/3"  # Run shard 3 of 3
 ```
 
 ### Timeouts & Retries
@@ -146,19 +146,19 @@ nx test platform-e2e --shard="3/3"  # Run shard 3 of 3
 **Set test timeout:**
 
 ```bash
-nx test platform-e2e --timeout=60000  # 60 seconds
+nx e2e platform-e2e --timeout=60000  # 60 seconds
 ```
 
 **Set global timeout (max time for entire test suite):**
 
 ```bash
-nx test platform-e2e --globalTimeout=3600000  # 1 hour
+nx e2e platform-e2e --globalTimeout=3600000  # 1 hour
 ```
 
 **Set retry count:**
 
 ```bash
-nx test platform-e2e --retries=2
+nx e2e platform-e2e --retries=2
 ```
 
 ### Other Useful Options
@@ -166,31 +166,31 @@ nx test platform-e2e --retries=2
 **List tests without running:**
 
 ```bash
-nx test platform-e2e --list
+nx e2e platform-e2e --list
 ```
 
 **Quiet mode (suppress output):**
 
 ```bash
-nx test platform-e2e --quiet
+nx e2e platform-e2e --quiet
 ```
 
 **Update snapshots:**
 
 ```bash
-nx test platform-e2e --updateSnapshots
+nx e2e platform-e2e --updateSnapshots
 ```
 
 **Ignore snapshot failures:**
 
 ```bash
-nx test platform-e2e --ignoreSnapshots
+nx e2e platform-e2e --ignoreSnapshots
 ```
 
 **Run each test N times:**
 
 ```bash
-nx test platform-e2e --repeatEach=3
+nx e2e platform-e2e --repeatEach=3
 ```
 
 ## Configuration

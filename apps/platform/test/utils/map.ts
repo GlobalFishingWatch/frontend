@@ -57,7 +57,10 @@ export async function waitForLayersLoaded(
       )
     }
     const layerCount = Object.keys(layers).length
-    if (!pending.length && !missing.length && layerCount > 0) {
+    // a basemap alone is not "loaded": the data layers register a few renders later, and on a slow
+    // worker this check used to pass before the vessel track even existed
+    const hasDataLayers = Object.keys(layers).some((id) => !id.startsWith('basemap'))
+    if (!pending.length && !missing.length && hasDataLayers) {
       if (loadedSince === undefined) {
         loadedSince = now
         timesLoaded++
@@ -68,8 +71,8 @@ export async function waitForLayersLoaded(
       loadedSince = undefined
     }
     if (now - start > timeout) {
-      const state = !layerCount
-        ? 'No layers were created'
+      const state = !hasDataLayers
+        ? 'No data layers were created'
         : timesLoaded
           ? `All layers were loaded ${timesLoaded} times but never for ${settleMs}ms (longest ${Math.round(longestLoadedMs)}ms)`
           : 'The layers never all finished loading'
@@ -231,15 +234,30 @@ export async function openMapPopupAt({
   router,
   longitude,
   latitude,
+  timeout = 20000,
 }: {
   jotaiStore: JotaiStore
   router: MapRouter
   longitude: number
   latitude: number
+  timeout?: number
 }) {
   await waitForMapViewport(jotaiStore)
   await waitForLayersLoaded(jotaiStore)
   await waitForViewportSettled(jotaiStore)
+  // the app picks the URL point once and gives up if nothing is drawn there yet, so wait until it is
+  await vi.waitFor(
+    () => {
+      const deck = jotaiStore.get(mapInstanceAtom)
+      const viewport = deck?.getViewports?.().find((v: { id?: string }) => v.id === MAP_VIEW_ID)
+      const [x, y] = viewport?.project([longitude, latitude]) || []
+      const picked = deck?.pickMultipleObjects({ x, y, radius: 0 }) || []
+      if (!picked.some((info) => info.layer && !info.layer.id.startsWith('basemap'))) {
+        throw new Error(`Nothing pickable at ${longitude}, ${latitude} yet`)
+      }
+    },
+    { timeout, interval: 500 }
+  )
   const clickedCoordinates: [number, number] = [longitude, latitude]
   const options: NavigateOptions & {
     search?: QueryParams | ((prev: QueryParams) => QueryParams)
@@ -248,7 +266,9 @@ export async function openMapPopupAt({
     search: (prev: QueryParams) => ({ ...prev, clickedCoordinates }),
   }
   await router.navigate(options)
-  await expect.element(page.getByTestId(MAP_POPUP_TESTID).first()).toBeVisible()
+  // the app re-picks the clicked point once its layers settle (useClickedEventUrlSync allows 30s);
+  // the 5s poll default is too short on a CI worker
+  await expect.element(page.getByTestId(MAP_POPUP_TESTID).first(), { timeout }).toBeVisible()
 }
 
 type MapRouter = Awaited<ReturnType<typeof render>>['router']

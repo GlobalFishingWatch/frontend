@@ -320,8 +320,8 @@ function DownloadActivityGridded({ onDownloadCallback }: { onDownloadCallback?: 
                 defaultValue: "You don't have permissions to download the following datasets:",
               })}{' '}
               {datasetsDownloadNotSupported.map((dataset, index) => (
-                <Fragment>
-                  <DatasetLabel key={dataset} dataset={{ id: dataset }} />
+                <Fragment key={dataset}>
+                  <DatasetLabel dataset={{ id: dataset }} />
                   {index < datasetsDownloadNotSupported.length - 1 && ', '}
                 </Fragment>
               ))}

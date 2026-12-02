@@ -1,12 +1,12 @@
 // import { includeIgnoreFile } from '@eslint/compat'
 import eslint from '@eslint/js'
+import eslintReact from '@eslint-react/eslint-plugin'
 import { defineConfig } from 'eslint/config'
 import prettierConfig from 'eslint-config-prettier'
 import { defaultConditionNames } from 'eslint-import-resolver-typescript'
 import packageJson from 'eslint-package-json'
-import importPlugin from 'eslint-plugin-import'
-import jsxA11yPlugin from 'eslint-plugin-jsx-a11y'
-import reactPlugin from 'eslint-plugin-react'
+import importPlugin from 'eslint-plugin-import-x'
+import jsxA11yPlugin from 'eslint-plugin-jsx-a11y-x'
 import reactHooksPlugin from 'eslint-plugin-react-hooks'
 import reactRefreshPlugin from 'eslint-plugin-react-refresh'
 import simpleImportSort from 'eslint-plugin-simple-import-sort'
@@ -23,32 +23,29 @@ import tseslint from 'typescript-eslint'
 export const config = {
   files: ['**/*.{js,cjs,mjs,ts,cts,mts,jsx,tsx}'],
   plugins: {
-    import: importPlugin,
+    'import-x': importPlugin,
     'simple-import-sort': simpleImportSort,
-    react: reactPlugin,
     'react-hooks': reactHooksPlugin,
     'react-refresh': reactRefreshPlugin,
   },
   settings: {
-    react: {
-      version: 'detect',
-    },
-    'import/resolver': {
+    'import-x/resolver': {
       typescript: {
         // jotai 3 (and other packages) declare TS-version types conditions like `"types@>=5.5"`,
         // which the resolver does not evaluate. It fell through to the plain `"types"` stub shared by every subpath
-        // so `jotai` and `jotai/utils` resolved to one file and `import/no-duplicates --fix` merged them into an invalid import.
+        // so `jotai` and `jotai/utils` resolved to one file and `import-x/no-duplicates --fix` merged them into an invalid import.
         conditionNames: ['types@>=5.5', ...defaultConditionNames],
       },
     },
-    'import/parsers': {
+    'import-x/parsers': {
       '@typescript-eslint/parser': ['.ts', '.tsx'],
     },
   },
   extends: [
     eslint.configs.recommended,
     tseslint.configs.recommended,
-    jsxA11yPlugin.flatConfigs.recommended,
+    jsxA11yPlugin.configs.recommended,
+    eslintReact.configs['recommended-typescript'],
     prettierConfig,
     // includeIgnoreFile(gitignorePath),
   ],
@@ -71,19 +68,22 @@ export const config = {
     },
   },
   rules: {
-    ...reactPlugin.configs['jsx-runtime'].rules,
     ...reactHooksPlugin.configs.recommended.rules,
+    ...eslintReact.configs['disable-conflict-eslint-plugin-react-hooks'].rules,
+    // Stable in react-hooks, experimental in @eslint-react, so react-hooks keeps them
+    'react-hooks/globals': 'error',
+    'react-hooks/immutability': 'error',
+    'react-hooks/refs': 'error',
     'react-hooks/preserve-manual-memoization': 'warn',
-    'react-hooks/set-state-in-effect': 'warn',
-    'import/default': 0,
-    'import/no-unresolved': 0,
-    'import/no-named-as-default': 0,
-    'import/named': 0,
-    'import/namespace': 0,
-    'import/order': 0,
-    'import/first': 1,
-    'import/newline-after-import': 1,
-    'import/no-duplicates': 1,
+    'import-x/default': 0,
+    'import-x/no-unresolved': 0,
+    'import-x/no-named-as-default': 0,
+    'import-x/named': 0,
+    'import-x/namespace': 0,
+    'import-x/order': 0,
+    'import-x/first': 1,
+    'import-x/newline-after-import': 1,
+    'import-x/no-duplicates': 1,
     'simple-import-sort/imports': [
       1,
       {
@@ -153,12 +153,12 @@ export const config = {
     '@typescript-eslint/no-empty-function': 0,
     '@typescript-eslint/no-empty-object-type': 1,
     '@typescript-eslint/ban-ts-comment': 'warn',
-    'jsx-a11y/no-autofocus': 1,
-    'jsx-a11y/click-events-have-key-events': 0,
-    'jsx-a11y/label-has-associated-control': 0,
-    'jsx-a11y/mouse-events-have-key-events': 'warn',
-    'jsx-a11y/no-static-element-interactions': 'warn',
-    'jsx-a11y/no-noninteractive-element-interactions': 'warn',
+    'jsx-a11y-x/no-autofocus': 1,
+    'jsx-a11y-x/click-events-have-key-events': 0,
+    'jsx-a11y-x/label-has-associated-control': 0,
+    'jsx-a11y-x/mouse-events-have-key-events': 'warn',
+    'jsx-a11y-x/no-static-element-interactions': 'warn',
+    'jsx-a11y-x/no-noninteractive-element-interactions': 'warn',
     'react-refresh/only-export-components': [
       'error',
       { allowConstantExport: true, allowExportNames: ['Route'] },
@@ -176,7 +176,7 @@ export const routeFilesConfig = {
 
 // Node-context config/script files (not app source) need Node globals
 export const nodeScriptsConfig = {
-  files: ['**/*.config.{js,cjs,mjs}', '**/scripts/**/*.{js,cjs,mjs}', '**/legacy.js'],
+  files: ['**/*.config.{js,cjs,mjs}', '**/scripts/**/*.{js,cjs,mjs}'],
   languageOptions: {
     globals: {
       process: 'readonly',

@@ -44,7 +44,7 @@ export const useGetDeckLayers = <L = AnyDeckLayer>(ids: string[]) => {
       uniqIds.flatMap(
         (id) => deckLayers.find((layer) => id === layer.id) || []
       ) as DeckLayerAtom<L>[],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
     [deckLayers, uniqIdsHash]
   )
 }

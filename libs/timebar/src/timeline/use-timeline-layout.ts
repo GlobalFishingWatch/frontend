@@ -55,6 +55,6 @@ export function useTimelineLayout({ nodeRef, graphContainerRef, setState }: Para
       }
     }
     // Mounted once: reads happen through stable refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [])
 }

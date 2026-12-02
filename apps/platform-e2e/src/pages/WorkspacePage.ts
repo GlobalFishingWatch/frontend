@@ -23,7 +23,7 @@ export const DEEP_SEA_MINING_WORKSPACE_PATH = appPath(
 // specs: whether its owner can open it is decided by the real API, and its datasets are private,
 // so it cannot be replayed from committed fixtures.
 export const PRIVATE_WORKSPACE_PATH = appPath(
-  '/map/fishing-activity/workspace_01-user?latitude=-3.86&longitude=58.41&zoom=3.14&start=2022-01-01T00%3A00%3A00.000Z&end=2023-01-01T00%3A00%3A00.000Z'
+  '/map/fishing-activity/dont_remove_automated_private_test-user?latitude=-3.86&longitude=58.41&zoom=3.14&start=2022-01-01T00%3A00%3A00.000Z&end=2023-01-01T00%3A00%3A00.000Z'
 )
 // Public but password protected. It also holds a private VMS dataset, which is why it is checked
 // here rather than replayed in the integration specs.
