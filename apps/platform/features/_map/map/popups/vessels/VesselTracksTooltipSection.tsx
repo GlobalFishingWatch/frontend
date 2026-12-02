@@ -20,7 +20,7 @@ import {
 import { useMapFitBounds } from 'features/_map/map/map-bounds.hooks'
 import { useClickedEventConnect } from 'features/_map/map/map-interactions.hooks'
 import { useTimebarVisualisationConnect } from 'features/_map/timebar/timebar.hooks'
-import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
 import { selectIsTurningTidesWorkspace } from 'features/_map/workspace/workspace.selectors'
 import { selectIsGuestUser, selectIsUserExpired } from 'features/_user/selectors/user.selectors'
@@ -61,7 +61,7 @@ function VesselTracksTooltipRow({
   const { dispatchTimebarVisualisation } = useTimebarVisualisationConnect()
   const fitBounds = useMapFitBounds()
   const setTrackCorrectionId = useSetTrackCorrectionId()
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
   const guestUser = useSelector(selectIsGuestUser)
   const isUserExpired = useSelector(selectIsUserExpired)
   const isVesselLocation = useSelector(selectIsAnyVesselLocation)

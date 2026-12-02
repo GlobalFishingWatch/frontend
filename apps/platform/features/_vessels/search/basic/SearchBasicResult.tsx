@@ -21,7 +21,7 @@ import { SEARCH_VESSELS_OPTION_PREFIX } from '@platform/config/selectors/vessels
 
 import { selectVesselsDataviews } from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
 import { getMapCoordinatesFromBounds, useMapFitBounds } from 'features/_map/map/map-bounds.hooks'
-import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import { selectIsGuestUser } from 'features/_user/selectors/user.selectors'
 import TrackFootprint from 'features/_vessels/search/basic/TrackFootprint'
 import { cleanVesselSearchResults, setSelectedVessels } from 'features/_vessels/search/search.slice'
@@ -79,7 +79,7 @@ function SearchBasicResult({
   const [highlightedYear, setHighlightedYear] = useState<number>()
   const [trackBbox, setTrackBbox] = useState<Bbox>()
   const fitBounds = useMapFitBounds()
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
 
   const { dataset, track } = vessel
   const vesselData = getSearchIdentityResolved(vessel)
