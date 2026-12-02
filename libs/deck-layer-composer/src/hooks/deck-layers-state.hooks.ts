@@ -111,6 +111,12 @@ export const useIsDeckLayersLoading = () => {
   return useAtomValue(isDeckLayersLoadingAtom)
 }
 
+const hasDeckLayersAtom = atom((get) => Object.keys(get(deckLayersStateAtom)).length > 0)
+
+export const useHasDeckLayers = () => {
+  return useAtomValue(hasDeckLayersAtom)
+}
+
 export const useDeckLayerLoaded = (layerId?: string) => {
   const layerLoadedAtom = useMemo(
     () => atom((get) => (layerId ? get(deckLayersStateAtom)[layerId]?.loaded : undefined)),

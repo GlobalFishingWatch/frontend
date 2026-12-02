@@ -148,7 +148,7 @@ export function Choice({
                 <li
                   key={option.id}
                   className={styles.option}
-                  // eslint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role
+                  // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-to-interactive-role
                   role="radio"
                   aria-checked={optionSelected}
                   ref={optionSelected ? activeRef : null}

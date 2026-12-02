@@ -6,7 +6,7 @@
   "tags": ["e2e"],
   "implicitDependencies": ["platform"],
   "targets": {
-    "test": {
+    "e2e": {
       "cache": false,
       "dependsOn": [],
       "configurations": {
@@ -56,11 +56,36 @@
     },
     "screenshots": {
       "cache": false,
+      "dependsOn": [],
       "options": {
         "project": "chromium",
         "workers": 2,
         "env": {
           "PLAYWRIGHT_SCREENSHOTS": "true"
+        }
+      },
+      "configurations": {
+        "update": {
+          "update-snapshots": "changed"
+        },
+        "ui": {
+          "workers": 1,
+          "ui": true
+        }
+      }
+    },
+    "screenshots:local": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [{ "projects": ["platform"], "target": "serve", "waitFor": "ready" }],
+      "options": {
+        "command": "playwright test",
+        "cwd": "{projectRoot}",
+        "project": "chromium",
+        "workers": 2,
+        "env": {
+          "PLAYWRIGHT_SCREENSHOTS": "true",
+          "SCREENSHOTS_BASE_URL": "http://localhost:3003"
         }
       },
       "configurations": {

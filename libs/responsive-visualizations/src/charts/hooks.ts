@@ -30,7 +30,7 @@ export function useValueKeys(
   const valueKeysHash = Array.isArray(valueKey) ? valueKey.join(',') : valueKey
   const valueKeys = useMemo(
     () => (Array.isArray(valueKey) ? valueKey : [valueKey]),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
     [valueKeysHash]
   )
   return valueKeys

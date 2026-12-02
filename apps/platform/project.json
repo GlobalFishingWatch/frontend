@@ -5,6 +5,27 @@
   "projectType": "application",
   "tags": ["app"],
   "namedInputs": {
+    "production": [
+      "default",
+      "!{projectRoot}/eslint.config.js",
+      "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
+      "!{projectRoot}/tsconfig.spec.json",
+      "!{projectRoot}/test/**/*",
+      "!{projectRoot}/.vitest/**/*",
+      "!{projectRoot}/vitest.config.ts",
+      "!{projectRoot}/.claude/**/*",
+      "!{projectRoot}/CLAUDE.md",
+      "!{projectRoot}/scripts/*record*"
+    ],
+    "typecheckSources": [
+      "default",
+      "!{projectRoot}/.claude/**/*",
+      "!{projectRoot}/**/*.md",
+      "!{projectRoot}/scripts/*record*",
+      "!{projectRoot}/test/fixtures/api/recorded/**/*",
+      "!{projectRoot}/test/fixtures/api/heatmap-grid/**/*",
+      "!{projectRoot}/test/fixtures/api/recording-ignore.json"
+    ],
     "i18nSources": [
       "{projectRoot}/{data,features,hooks,pages,routes,router,server,types,utils}/**/*.{js,jsx,ts,tsx}",
       "{projectRoot}/i18next.config.ts",
@@ -20,7 +41,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["deck-loaders:dist:workers"],
       "inputs": [
-        "default",
+        "production",
         "{workspaceRoot}/libs/deck-loaders/dist/workers/*.js",
         { "externalDependencies": ["shx"] }
       ],
@@ -39,7 +60,7 @@
       "executor": "nx:run-commands",
       "cache": true,
       "inputs": [
-        "default",
+        "production",
         "{workspaceRoot}/libs/*/src/**/*",
         "{workspaceRoot}/libs/*/package.json",
         "{projectRoot}/config/**/*",
@@ -147,6 +168,8 @@
       "dependsOn": ["build:app"],
       "executor": "nx:run-commands",
       "continuous": true,
+      "inputs": ["production", "^production"],
+      "readyWhen": { "logMatches": "Listening on" },
       "options": {
         "command": "node scripts/serve-ssr.mjs",
         "cwd": "apps/platform"
@@ -242,7 +265,7 @@
         "command": "node apps/platform/scripts/load-boundaries/load-boundaries.ts check --mode build --markdown apps/platform/dist/load-boundaries.md || echo 'load-boundaries build report failed; deploy continues'"
       }
     },
-    "test": {
+    "integration": {
       "inputs": [
         "default",
         "^production",
@@ -288,7 +311,7 @@
       "options": {
         "cwd": "apps/platform",
         "command": "vitest run",
-        "mode": "coverage",
+        "env": { "VITEST_COVERAGE": "true" },
         "config": "./vitest.config.ts"
       }
     },
@@ -307,7 +330,6 @@
       "continuous": true,
       "dependsOn": ["clean-test-artifacts", "prepare-loaders"],
       "options": {
-        "mode": "ui",
         "watch": true,
         "config": "./vitest.config.ts"
       }
@@ -315,6 +337,7 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "dependsOn": ["i18n:types", "^proto:generate"],
+      "inputs": ["typecheckSources", "^default", { "externalDependencies": ["typescript"] }],
       "options": {
         "command": "tsc --noEmit --project  apps/platform/tsconfig.typecheck.json"
       }

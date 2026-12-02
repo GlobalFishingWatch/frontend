@@ -78,7 +78,7 @@ export const useTimebarPoints = () => {
 
   const instance = useMemo(() => {
     return userPointsLayers[0]?.instance
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [instanceCacheHash])
 
   const setFourwingsPointsData = useCallback(
@@ -127,7 +127,7 @@ export const useTimebarPoints = () => {
       setFourwingsPointsData(viewportData, params)
     }
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [loaded, dataviewIds, viewportChangeHash, instance])
 
   return useMemo(() => ({ loading: !loaded, points: data, dataviews }), [data, loaded, dataviews])

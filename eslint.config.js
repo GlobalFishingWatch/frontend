@@ -23,6 +23,8 @@ const globalIgnores = {
     '**/.vite/**',
     '**/.rolldown/**',
     '**/coverage/**',
+    '**/playwright-report/**',
+    '**/test-results/**',
     '**/*.gen.js',
     '**/*.gen.ts',
     '**/*.gen.d.ts',

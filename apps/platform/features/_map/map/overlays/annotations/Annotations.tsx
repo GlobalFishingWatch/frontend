@@ -131,7 +131,7 @@ const MapAnnotations = (): React.ReactNode | null => {
               coordinates={coordinates}
             >
               <p
-                // eslint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role
+                // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-to-interactive-role
                 role="button"
                 tabIndex={0}
                 onClick={() => {

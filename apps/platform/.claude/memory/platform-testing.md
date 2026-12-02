@@ -18,7 +18,7 @@ nothing about your change. Replayed responses make it deterministic.
 
 - Integration specs (Chromium only by default since 2026-11-25; `TEST_ALL_BROWSERS=true` adds
   Firefox and WebKit, which CI never runs):
-  `pnpm nx test platform -- test/integration/<Spec>.spec.tsx`.
+  `pnpm nx integration platform -- test/integration/<Spec>.spec.tsx`.
   The default used to be all three browsers behind a `TEST_CHROME_ONLY` opt-out. Whoever had it in
   their gitignored root `.env` saw a green suite; everyone else hit Firefox/WebKit-only failures.
   Needs Node ≥ 24 — under Node 22 the Nx project graph fails to load.
@@ -29,10 +29,14 @@ nothing about your change. Replayed responses make it deterministic.
 - A spec that fails with `Unmocked network requests` needs a recording or a handler, not a retry.
   See `apps/platform/test/README.md` for re-recording.
 - Anything whose value is the real backend (login, grants, private datasets, writes) belongs in
-  `apps/platform-e2e`: `pnpm nx test platform-e2e` ([[browser-testing-uses-platform-e2e]]).
+  `apps/platform-e2e`: `pnpm nx e2e platform-e2e` ([[browser-testing-uses-platform-e2e]]).
 - Typecheck and lint still apply: `pnpm nx typecheck platform`, `pnpm nx lint platform`.
 - Real SSR: `pnpm nx run platform:build:app`, then `node apps/platform/scripts/serve-ssr.mjs` and
-  curl `http://localhost:3000/platform/...`.
+  curl `http://localhost:3003/platform/...`.
+- **CI is ~3x slower than a dev machine** (measured 2026-12-01 on `VesselViewer`: 9–10s locally,
+  28–38s on `ubuntu-latest`, which has no GPU, so WebGL is software-rendered). `testTimeout` is
+  60s for that reason. Size any new wait timeout against CI, not against a local pass. A spec that
+  passes locally and times out on CI is usually this, not a regression.
 - CI runs the split `integration-ci` tasks on every PR that affects them, offline and with no
   login (since 2026-11-23; the `PLATFORM_INTEGRATION_TESTS` gate is gone) ([[split-e2e-directives]]).
 

@@ -34,7 +34,7 @@ function ComparisonTooltipRow({ feature, showFeaturesDetails = false }: Comparis
           {t((t) => (t.common as any)[unit?.replace(/s$/, '') ?? 'hours'], {
             defaultValue: 'hours',
             count: value, // neded to select the plural automatically
-          } as any)}
+          })}
         </span>
       </div>
     </PopupSectionLayout>

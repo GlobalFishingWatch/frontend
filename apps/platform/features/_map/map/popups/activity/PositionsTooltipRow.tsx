@@ -194,7 +194,7 @@ function PositionsTooltipRow({
     requestedThumbnailsRef.current = feature.id
     const promise = dispatch(fetchDetectionThumbnailsThunk({ detectionFeatures: [feature] }))
     setInteractionPromises((prev) => ({ ...prev, detectionPositions: promise }))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [needsThumbnails, feature.id])
 
   const isPositionMatched =

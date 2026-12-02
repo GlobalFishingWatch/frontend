@@ -120,7 +120,7 @@ export function useReportAreaCenter(bounds?: Bbox, params = defaultParams) {
   return useMemo(() => {
     if (!bounds) return null
     return getReportAreaCenter(bounds, params, screenshotMode)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [bounds, params, screenshotMode, mapSize])
 }
 

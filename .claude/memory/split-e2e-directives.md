@@ -7,27 +7,28 @@ description: How platform-e2e specs run as split Nx tasks on Nx Cloud workers, a
 
 **Superseded on 2026-11-25:** Nx Cloud is off (`NX_NO_CLOUD`, `.nx/ci-config*.yaml` deleted). Both
 workflows run the split tasks on the GitHub runner with `NX_SKIP_ATOMIZER_VALIDATION=true`:
-`e2e-tests.yml` runs `test-ci` with `--parallel=2` (the unsplit suite's 2 Playwright workers), and
+`e2e-tests.yml` runs `e2e-ci` with `--parallel=2` (the unsplit suite's 2 Playwright workers), and
 `integration-tests.yml` runs `integration-ci` with `--parallel=1`. Results are cached per PR by
-[[nx-ci-cache-server]], not Nx Cloud, so there is no Ultracache: every `test-ci--*` task hashes all
+[[nx-ci-cache-server]], not Nx Cloud, so there is no Ultracache: every `e2e-ci--*` task hashes all
 of platform-e2e plus platform and its libs (`implicitDependencies: ["platform"]`), and any app or
-e2e edit reruns every spec. Continuous tasks (`platform:start` and its watchers) do not take a
+e2e edit reruns every spec. Continuous tasks (`platform:serve`, the built app, since 2026-12-01) do not take a
 `--parallel` slot. The worker, ci-config and CIPE details below are historical.
 
-`.github/workflows/e2e-tests.yml` runs `nx affected -t test-ci` on Nx Cloud workers
+`.github/workflows/e2e-tests.yml` runs `nx affected -t e2e-ci` on Nx Cloud workers
 (`.nx/ci-config.yaml`, launch template in `.nx/workflows/agents.yaml`). The Playwright plugin splits
-the suite into one `test-ci--src/tests/<file>` task per spec. Ultracache and dynamic task packing are
+the suite into one `e2e-ci--src/tests/<file>` task per spec. Ultracache and dynamic task packing are
 on in the Nx Cloud workspace settings.
 
 Wiring that makes this work, all load-bearing:
 
-- `webServer.command` is the bare `pnpm nx run platform:start`. The plugin only turns a `webServer`
-  into a task dependency (`dependsOn platform:start`, `waitFor: "ready"`) for that exact shape, with
-  `reuseExistingServer: true` and no `env`/`wait`. Readiness comes from `nxReadySignal()`.
+- `webServer.command` is the bare `pnpm nx run platform:serve` (was `platform:start` until
+  2026-12-01). The plugin only turns a `webServer` into a task dependency (`dependsOn
+platform:serve`, `waitFor: "ready"`) for that exact shape, with `reuseExistingServer: true` and no
+  `env`/`wait`. Readiness comes from `serve`'s `readyWhen: { logMatches: "Listening on" }`.
 - The smoke target `test` sets `"dependsOn": []` so the run against the Docker image never boots a
   dev server; `reuseExistingServer` finds the image already listening.
 - `testDir` is `src/tests`, or `src/screenshots` when `PLAYWRIGHT_SCREENSHOTS=true`. Only the
-  `screenshots` target sets that, so pixel comparisons (local baselines) never become `test-ci--*`
+  `screenshots` target sets that, so pixel comparisons (local baselines) never become `e2e-ci--*`
   tasks. This replaced the duplicated `grep: "^(?!.*Screenshot comparison).*"` options.
 
 **Why no spec has a directive:**
@@ -47,20 +48,20 @@ not maximal.
 
 **How to apply:**
 
-- New spec → nothing to configure; it becomes a `test-ci--*` task automatically.
+- New spec → nothing to configure; it becomes a `e2e-ci--*` task automatically.
 - Revisit `@nx-ignore-server-inputs` only for a spec whose feature is plain TS a spec can import
   without CSS or Vite-only imports (`?react` SVGs).
 - A spec file with no tests (`src/tests/Pipe5.e2e.spec.ts`, a draft) would fail its split task
-  with `No tests found`. `nx.json` `targetDefaults["test-ci--**/**"]` passes
+  with `No tests found`. `nx.json` `targetDefaults["e2e-ci--**/**"]` passes
   `--pass-with-no-tests` to every split task for this reason (2026-10-26).
 - An env var a spec reads must be listed in **both** the `e2e-tests.yml` job `env` and
   `.nx/ci-config.yaml` `workers.with-env-vars`. The job env alone never reaches the Nx Cloud
   workers. On 2026-10-26 `TEST_USER_NAME` was missing from both, which failed every spec using
   `LoginPage` (LoginFlow, Report, Workspace) with `Missing required env var`.
-- The deploy smoke run (`nx test platform-e2e -c smoke`, `cache: false`) is a different task
-  from `test-ci--*`, so it never reuses their cache. That is intended: it checks the production
+- The deploy smoke run (`nx e2e platform-e2e -c smoke`, `cache: false`) is a different task
+  from `e2e-ci--*`, so it never reuses their cache. That is intended: it checks the production
   image and the live API at deploy time.
-- Verify a spec's inputs with `nx show target inputs 'platform-e2e:test-ci--src/tests/<file>'`.
+- Verify a spec's inputs with `nx show target inputs 'platform-e2e:e2e-ci--src/tests/<file>'`.
 - The specs hit the live dev/staging API, so a replayed pass can hide an API-side break; smoke runs
   uncached against the deployed image.
 
@@ -71,16 +72,18 @@ A second `@nx/vitest` entry in `nx.json`, scoped to `apps/platform/**`, sets
 libs keep a plain `test`. `.github/workflows/integration-tests.yml` distributes it to the same
 `linux-large-pnpm` workers.
 
-- **Not `test-ci`:** `e2e-tests.yml` runs `nx affected -t test-ci` across the workspace and
+- **Not `e2e-ci`:** `e2e-tests.yml` runs `nx affected -t e2e-ci` across the workspace and
   would pick up the vitest specs.
 - **Its own `ci-config`, swapped in:** `start-workers` reads only `.nx/ci-config.yaml` and takes
-  no flags. That file is e2e's, with `stop-after: test-ci`. `start-ci-run` exits 1 while that file
+  no flags. That file is e2e's, with `stop-after: e2e-ci`. `start-ci-run` exits 1 while that file
   exists ("A CI configuration file was detected, but `start-ci-run` does not load it", seen
   2026-10-28). So the integration job runs `cp .nx/ci-config.integration.yaml .nx/ci-config.yaml`
   before `start-workers`. Listing both targets in one shared file was avoided because
   stop-after waits for every listed target.
-- **Two commands:** libs `-t test --exclude='*-e2e,platform'`, then `-t integration-ci`. Running
-  `-t test integration-ci` together would also run the unsplit `platform:test`.
+- **`-t test` means lib unit tests only (since 2026-11-30).** platform's unsplit vitest target is
+  named `integration` (`testTargetName` on its `@nx/vitest` entry) and platform-e2e's
+  server-already-running Playwright target is `e2e`. Before, both were `test`, so every
+  `-t test` needed `--exclude='*-e2e,platform'` to skip a duplicate suite and a run with no server.
 - **On in CI again (since 2026-11-23).** From 2026-10-29 `integration-ci` ran only when the
   repository variable `PLATFORM_INTEGRATION_TESTS` was `true`, because most specs failed against
   the live API. The specs now replay recordings, so the gate was removed.
@@ -103,7 +106,7 @@ were cancelled`, even when Integration Tests only read the remote cache and star
 - **The integration job does not log in (since 2026-11-23).** The specs replay recorded API
   responses with a fake token ([[integration-network-stub]]); `globalSetup`, and so the login,
   runs only when `VITEST_RECORD=true`. The `platform:test:login` step and `TEST_AUTH_TOKENS` were
-  removed from `integration-tests.yml`. Only the daily recording job logs in now.
+  removed from `integration-tests.yml`. Only the weekly recording job logs in now.
 - **One login at a time per test user.** The API keeps one token per user, and a new login
   invalidates the previous one. `auth-setup.ts` still honours `TEST_AUTH_TOKENS` (it writes the
   value and skips the login) for anyone who forwards tokens from a single login.

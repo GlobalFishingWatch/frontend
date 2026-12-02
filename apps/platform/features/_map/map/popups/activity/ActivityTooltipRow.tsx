@@ -52,10 +52,10 @@ function ActivityTooltipRow({
         <div className={cx(popupStyles.row, popupStyles.rowCenter)}>
           <span className={popupStyles.rowText} data-testid="activity-tooltip-row-value">
             <I18nNumber number={value} />{' '}
-            {t((t) => t.common[unit], {
+            {t((t) => t.common[unit as FeatureUnit], {
               defaultValue: 'hours',
               count: value, // neded to select the plural automatically
-            } as any)}{' '}
+            })}{' '}
             {showFeaturesDetails &&
               vesselsCount > 0 &&
               t((t) => t.common.fromVessels, { count: vesselsCount })}

@@ -1,4 +1,4 @@
-/* eslint-disable jsx-a11y/no-noninteractive-element-to-interactive-role */
+/* eslint-disable jsx-a11y-x/no-noninteractive-element-to-interactive-role */
 
 import type { ReactNode } from 'react'
 import React from 'react'

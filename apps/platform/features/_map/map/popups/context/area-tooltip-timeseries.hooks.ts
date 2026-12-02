@@ -266,7 +266,7 @@ export function useAreaTooltipTimeseries(
   const layerIdsHash = layerIds.join(',')
   const layersStateHashAtom = useMemo(
     () => getLayersStateHashAtom(layerIds),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
     [layerIdsHash]
   )
   const layersStateHash = useAtomValue(layersStateHashAtom)
@@ -309,7 +309,7 @@ export function useAreaTooltipTimeseries(
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [computeHash])
 
   const computable = instances.length > 0

@@ -60,7 +60,7 @@ export function TaskImage({
   useEffect(() => {
     if (histCanvasRef.current && rawOriginal.current)
       drawHistogram(histCanvasRef.current, rawOriginal.current.data, displayRange, normMode)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [rangeMode, dataRange, normMode])
 
   useEffect(() => {
@@ -69,7 +69,7 @@ export function TaskImage({
     applyLevelsToAll(next)
     setLevels(next)
     setLevelsKey((k) => k + 1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [rangeMode])
 
   useEffect(() => {

@@ -77,6 +77,14 @@ export type ReportEventsStatsResponse = {
   groups: ReportEventsStatsResponseGroups
 }
 
+const EMPTY_EVENTS_STATS: ReportEventsStatsResponse = {
+  numEvents: 0,
+  numFlags: 0,
+  numVessels: 0,
+  timeseries: [],
+  groups: [],
+}
+
 export type GetReportEventParams = BaseReportEventsVesselsParams & {
   datasets: string[]
   filters?: BaseReportEventsVesselsParamsFilters[]
@@ -260,10 +268,13 @@ export const reportEventsStatsApi = createApi({
           }
         }
 
+        // gfwBaseQuery resolves an empty response body to data: null
         const data = settledPromises.map((d) => {
-          return d.status === 'fulfilled' && !(d.value as any).error
-            ? (d.value as { data: ReportEventsStatsResponse }).data
-            : ({} as ReportEventsStatsResponse)
+          const stats =
+            d.status === 'fulfilled'
+              ? (d.value as { data: ReportEventsStatsResponse | null }).data
+              : null
+          return stats ?? EMPTY_EVENTS_STATS
         })
         return { data }
       },
@@ -297,9 +308,11 @@ export const reportEventsStatsApi = createApi({
         }
 
         const data = settledPromises.map((d) => {
-          return d.status === 'fulfilled' && !(d.value as any).error
-            ? (d.value as { data: ReportEventsVesselsResponse }).data
-            : []
+          const vessels =
+            d.status === 'fulfilled'
+              ? (d.value as { data: ReportEventsVesselsResponse | null }).data
+              : null
+          return vessels ?? []
         })
 
         return { data }

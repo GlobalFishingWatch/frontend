@@ -4,7 +4,7 @@ import type { ViteUserConfig } from 'vitest/config'
 import { configDefaults, defineConfig } from 'vitest/config'
 import type { BrowserProviderOption } from 'vitest/node'
 
-import { listRecordings } from './test/utils/vitest/commands.ts'
+import { listRecordings, logRecordingUse } from './test/utils/vitest/commands.ts'
 import { authTokensPlugin, publicAssetsPlugin } from './test/utils/vitest/plugins.ts'
 import { basePath, plugins } from './vite.config.ts'
 
@@ -81,13 +81,18 @@ const playwrightProvider: BrowserProviderOption = playwright({
 
 export default defineConfig(({ mode }): ViteUserConfig => {
   const env = loadEnv(mode, process.cwd(), '')
+  // The logRecordingUse command (commands.ts) runs in this process and reads the file path from
+  // process.env, which loadEnv does not fill: copy it so a value set only in .env is written too.
+  if (env.VITEST_RECORDING_LOG) {
+    process.env.VITEST_RECORDING_LOG = env.VITEST_RECORDING_LOG
+  }
 
   // Chromium only unless asked. CI runs only Chromium, so Firefox and WebKit are not kept green:
   // a run without an opt-in used to pick them up and fail for anyone who had not set a local flag.
   const isAllBrowsers = env.TEST_ALL_BROWSERS === 'true'
   const isUiTarget = env.NX_TASK_TARGET_TARGET === 'test:ui'
-  const isUiMode = mode === 'ui' || env.VITEST_UI === 'true' || isUiTarget
-  const isCoverageMode = mode === 'coverage' || env.VITEST_COVERAGE === 'true'
+  const isUiMode = env.VITEST_UI === 'true' || isUiTarget
+  const isCoverageMode = env.VITEST_COVERAGE === 'true'
   // Record mode forwards stubbed requests to the real API and saves the responses as fixtures
   // (test/utils/network/mock-network.ts). Only it needs a real login.
   const isRecordMode = env.VITEST_RECORD === 'true'
@@ -119,6 +124,10 @@ export default defineConfig(({ mode }): ViteUserConfig => {
       'process.env.VITEST': JSON.stringify('true'),
       'import.meta.env.VITEST_RECORD': JSON.stringify(String(isRecordMode)),
       'import.meta.env.VITEST_NETWORK_DEBUG': JSON.stringify(env.VITEST_NETWORK_DEBUG ?? 'false'),
+      // Only tells the stub to call logRecordingUse; the command reads the path in Node
+      'import.meta.env.VITEST_RECORDING_LOG': JSON.stringify(
+        String(Boolean(env.VITEST_RECORDING_LOG))
+      ),
     },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
@@ -153,7 +162,9 @@ export default defineConfig(({ mode }): ViteUserConfig => {
         reportsDirectory: 'test/coverage/apps/platform',
         provider: 'istanbul',
       },
-      testTimeout: 30000,
+      // CI (ubuntu-latest, 4 vCPU, no GPU: WebGL is software-rendered) runs every spec ~3x slower
+      // than a dev machine. At 30s, tests that take ~10s locally sat at 28-38s on CI and timed out.
+      testTimeout: 60000,
       // Opening a map popup blocks the test browser for up to ~1.5s; the 1s default is too short.
       expect: { poll: { timeout: 5000 } },
       setupFiles: './test/setup/vitest.setup.ts',
@@ -165,7 +176,7 @@ export default defineConfig(({ mode }): ViteUserConfig => {
         ui: isUiMode,
         headless: !isUiMode,
         viewport: DEFAULT_VIEWPORT,
-        commands: { listRecordings },
+        commands: { listRecordings, logRecordingUse },
         locators: {
           // vitest 5 flipped this to `true`.
           exact: false,

@@ -69,7 +69,7 @@ function ApiTokenCreateModal({ onClose, onSaved }: ApiTokenCreateModalProps) {
             value={token.name}
             className={styles.input}
             onChange={(e) => setToken({ ...token, name: e.target.value })}
-            // eslint-disable-next-line jsx-a11y/no-autofocus
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus
             autoFocus
           />
         </div>

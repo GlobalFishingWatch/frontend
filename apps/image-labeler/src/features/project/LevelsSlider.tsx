@@ -58,10 +58,10 @@ export function LevelsSlider({
             </div>
           </div>
         )}
-        renderThumb={({ index, props }) => (
+        renderThumb={({ index, props: { key, ...props } }) => (
           <div
+            key={key}
             {...props}
-            key={props.key}
             className={styles.levelsThumb}
             style={{
               ...props.style,

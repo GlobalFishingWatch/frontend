@@ -115,7 +115,8 @@ const LayerLibraryUserPanel = ({
     [dispatchSetMapDrawing]
   )
 
-  const SectionComponent = () => {
+  // A render function, not a component: a component defined here would remount on every render
+  const renderSection = () => {
     if (guestUser) {
       return (
         <div className={styles.emptyState}>
@@ -294,8 +295,7 @@ const LayerLibraryUserPanel = ({
           />
         </LoginButtonWrapper>
       </div>
-      {/* eslint-disable-next-line react-hooks/static-components */}
-      <SectionComponent />
+      {renderSection()}
     </Fragment>
   )
 }

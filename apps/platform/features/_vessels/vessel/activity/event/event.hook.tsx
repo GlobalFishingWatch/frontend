@@ -185,7 +185,6 @@ export function useActivityEventTranslations() {
                       })
                     : t((t) => t.event.gapActionIn, {
                         regionName: mainRegionDescription,
-                        source,
                       })}
                   {allRegionsDescription ? <span className="print-hidden">...</span> : ''}
                 </span>

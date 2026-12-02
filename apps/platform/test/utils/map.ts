@@ -36,6 +36,10 @@ export async function waitForLayersLoaded(
 ) {
   const start = performance.now()
   let loadedSince: number | undefined
+  // For the timeout message: an empty map and layers that keep reloading both time out with
+  // nothing pending, and need different fixes.
+  let timesLoaded = 0
+  let longestLoadedMs = 0
   let lastLog = start
   for (;;) {
     const layers = jotaiStore.get(deckLayersStateAtom)
@@ -52,15 +56,28 @@ export async function waitForLayersLoaded(
         `[layers] ${Math.round(now - start)}ms loading: [${pending.join(', ')}] missing: [${missing.join(', ')}]`
       )
     }
-    if (!pending.length && !missing.length && Object.keys(layers).length > 0) {
-      loadedSince ??= now
+    const layerCount = Object.keys(layers).length
+    // a basemap alone is not "loaded": the data layers register a few renders later, and on a slow
+    // worker this check used to pass before the vessel track even existed
+    const hasDataLayers = Object.keys(layers).some((id) => !id.startsWith('basemap'))
+    if (!pending.length && !missing.length && hasDataLayers) {
+      if (loadedSince === undefined) {
+        loadedSince = now
+        timesLoaded++
+      }
+      longestLoadedMs = Math.max(longestLoadedMs, now - loadedSince)
       if (now - loadedSince >= settleMs) return
     } else {
       loadedSince = undefined
     }
     if (now - start > timeout) {
+      const state = !hasDataLayers
+        ? 'No data layers were created'
+        : timesLoaded
+          ? `All layers were loaded ${timesLoaded} times but never for ${settleMs}ms (longest ${Math.round(longestLoadedMs)}ms)`
+          : 'The layers never all finished loading'
       throw new Error(
-        `Layers not loaded after ${timeout}ms. Loading: [${pending.join(', ')}]. Missing: [${missing.join(', ')}]`
+        `Layers not loaded after ${timeout}ms. ${state}. Layers: ${layerCount}. Loading: [${pending.join(', ')}]. Missing: [${missing.join(', ')}]`
       )
     }
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -217,15 +234,30 @@ export async function openMapPopupAt({
   router,
   longitude,
   latitude,
+  timeout = 20000,
 }: {
   jotaiStore: JotaiStore
   router: MapRouter
   longitude: number
   latitude: number
+  timeout?: number
 }) {
   await waitForMapViewport(jotaiStore)
   await waitForLayersLoaded(jotaiStore)
   await waitForViewportSettled(jotaiStore)
+  // the app picks the URL point once and gives up if nothing is drawn there yet, so wait until it is
+  await vi.waitFor(
+    () => {
+      const deck = jotaiStore.get(mapInstanceAtom)
+      const viewport = deck?.getViewports?.().find((v: { id?: string }) => v.id === MAP_VIEW_ID)
+      const [x, y] = viewport?.project([longitude, latitude]) || []
+      const picked = deck?.pickMultipleObjects({ x, y, radius: 0 }) || []
+      if (!picked.some((info) => info.layer && !info.layer.id.startsWith('basemap'))) {
+        throw new Error(`Nothing pickable at ${longitude}, ${latitude} yet`)
+      }
+    },
+    { timeout, interval: 500 }
+  )
   const clickedCoordinates: [number, number] = [longitude, latitude]
   const options: NavigateOptions & {
     search?: QueryParams | ((prev: QueryParams) => QueryParams)
@@ -234,7 +266,9 @@ export async function openMapPopupAt({
     search: (prev: QueryParams) => ({ ...prev, clickedCoordinates }),
   }
   await router.navigate(options)
-  await expect.element(page.getByTestId(MAP_POPUP_TESTID).first()).toBeVisible()
+  // the app re-picks the clicked point once its layers settle (useClickedEventUrlSync allows 30s);
+  // the 5s poll default is too short on a CI worker
+  await expect.element(page.getByTestId(MAP_POPUP_TESTID).first(), { timeout }).toBeVisible()
 }
 
 type MapRouter = Awaited<ReturnType<typeof render>>['router']

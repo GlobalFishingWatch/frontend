@@ -683,7 +683,7 @@ export const useClickedEventUrlSync = () => {
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [coordinatesKey, deckMap, mapViewport])
 }
 
