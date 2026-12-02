@@ -140,11 +140,18 @@ export const useHeatmapActivityGraph = () => {
 
   const sublayersVisibleValuesHash = getSublayersVisibleValuesHash(instance?.props.sublayers)
   // read from the rendered sublayer: the atom instance gets new props before deck updates it, and
-  // the layer cacheHash change re-renders this hook once the filtered positions are ready
-  const highlightedScenesHash = instance
-    ?.getLayer()
-    ?.props.sublayers?.map((sublayer) => sublayer.highlightedSceneId)
-    .join(',')
+  // the layer cacheHash change re-renders this hook once the filtered positions are ready.
+  // Positions only: the heatmap graph ignores scenes, and getLayer() is briefly undefined while
+  // deck rebuilds the sublayers on every timebar step, which flipped the hash between undefined
+  // and ',' and recomputed the whole graph twice per step
+  const highlightedScenesHash =
+    visualizationMode === 'positions'
+      ? (instance
+          ?.getLayer()
+          ?.props.sublayers?.map((sublayer) => sublayer.highlightedSceneId)
+          .filter(Boolean)
+          .join(',') ?? '')
+      : ''
 
   useEffect(() => {
     onViewportDataChange()

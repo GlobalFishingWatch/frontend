@@ -208,8 +208,6 @@ export class FourwingsHeatmapStaticLayer extends CompositeLayer<FourwingsHeatmap
       chunk: EMPTY_STATIC_CHUNK,
       interval: STATIC_AVAILABLE_INTERVALS[0],
       sublayers: this.props.sublayers,
-      startTime: STATIC_START_TIME,
-      endTime: STATIC_END_TIME,
       aggregationOperation: this.props.aggregationOperation,
       temporalAggregation: true,
       getUrl: () => this._getTileUrl(tile),

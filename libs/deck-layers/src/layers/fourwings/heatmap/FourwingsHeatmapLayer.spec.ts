@@ -2,6 +2,8 @@ import { PathLayer, SolidPolygonLayer } from '@deck.gl/layers'
 import { scaleLinear } from 'd3-scale'
 import { describe, expect, it } from 'vitest'
 
+import { getFourwingsCellTotals } from '@globalfishingwatch/deck-loaders'
+
 import { FourwingsAggregationOperation, FourwingsComparisonMode } from './fourwings-heatmap.types'
 import { EMPTY_CELL_COLOR } from './fourwings-heatmap.utils'
 import { FourwingsHeatmapLayer } from './FourwingsHeatmapLayer'
@@ -40,11 +42,10 @@ const makeLayer = (props: Record<string, unknown> = {}) => {
   return layer
 }
 
-const feature = (values: number[][], initialValues = {}) =>
+const feature = (values: number[][]) =>
   ({
     properties: {
-      values,
-      initialValues,
+      ...getFourwingsCellTotals(values),
       startOffsets: values.map(() => 0),
     },
   }) as any
@@ -63,21 +64,21 @@ describe('FourwingsHeatmapLayer', () => {
       expect(f.aggregatedValues).toEqual([20, 60])
     })
 
-    it('uses precomputed initialValues for the current time range key', () => {
-      const f = feature([[999]], { '0-2': [50] })
-      expect(makeLayer().getCompareFillColor(f, target)).toEqual([127.5, 127.5, 127.5, 255])
-      expect(f.aggregatedValues).toEqual([50])
-    })
-
     it('hides cells outside the visible value range', () => {
       const f = feature([[10, 10]])
       // The range lives on the sublayer, not on the layer: several dataviews merge into one
       // heatmap and each keeps its own range
       expect(
-        makeLayer({ sublayers: [{ id: 'ais', minVisibleValue: 30 }] }).getCompareFillColor(f, target)
+        makeLayer({ sublayers: [{ id: 'ais', minVisibleValue: 30 }] }).getCompareFillColor(
+          f,
+          target
+        )
       ).toEqual(EMPTY_CELL_COLOR)
       expect(
-        makeLayer({ sublayers: [{ id: 'ais', maxVisibleValue: 10 }] }).getCompareFillColor(f, target)
+        makeLayer({ sublayers: [{ id: 'ais', maxVisibleValue: 10 }] }).getCompareFillColor(
+          f,
+          target
+        )
       ).toEqual(EMPTY_CELL_COLOR)
     })
 
@@ -96,10 +97,7 @@ describe('FourwingsHeatmapLayer', () => {
       // sublayer aggregations: [60, 20]. Without the per sublayer range 60 wins, but ais is
       // filtered out so the cell must fall back to vms → scale(20) = 51
       const layer = makeLayer({
-        sublayers: [
-          { id: 'ais', maxVisibleValue: 50 },
-          { id: 'vms' },
-        ],
+        sublayers: [{ id: 'ais', maxVisibleValue: 50 }, { id: 'vms' }],
       })
       expect(layer.getCompareFillColor(f, target)).toEqual([51, 51, 51, 255])
     })
@@ -153,9 +151,9 @@ describe('FourwingsHeatmapLayer', () => {
     })
 
     it('returns empty color when both periods have no data', () => {
-      expect(
-        makeLayer(compareProps).getTimeCompareFillColor(feature([[], []]), target)
-      ).toEqual(EMPTY_CELL_COLOR)
+      expect(makeLayer(compareProps).getTimeCompareFillColor(feature([[], []]), target)).toEqual(
+        EMPTY_CELL_COLOR
+      )
     })
   })
 
@@ -201,10 +199,7 @@ describe('FourwingsHeatmapLayer', () => {
 
     it('keeps the object when a sublayer passes its own visible range', () => {
       const info = makeLayer({
-        sublayers: [
-          { id: 'ais', minVisibleValue: 50 },
-          { id: 'vms' },
-        ],
+        sublayers: [{ id: 'ais', minVisibleValue: 50 }, { id: 'vms' }],
       }).getPickingInfo({ info: { object: { aggregatedValues: [42, 7] } } as any })
       expect(info.object).toBeDefined()
     })

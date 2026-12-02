@@ -48,6 +48,57 @@ class PaddedCharactersLayer extends _MultiIconLayer<any> {
   }
 }
 
+type LabelDevice = LayerContext['device']
+type LabelTexture = ReturnType<LabelDevice['createTexture']>
+type FontAtlas = { data: HTMLCanvasElement; width: number; height: number }
+
+const atlasTextures = new WeakMap<LabelDevice, WeakMap<FontAtlas, LabelTexture>>()
+
+function getSharedAtlasTexture(device: LabelDevice, atlas: FontAtlas): LabelTexture {
+  let byAtlas = atlasTextures.get(device)
+  if (!byAtlas) {
+    byAtlas = new WeakMap()
+    atlasTextures.set(device, byAtlas)
+  }
+  let texture = byAtlas.get(atlas)
+  if (!texture) {
+    // same texture deck's createTexture would build for the iconAtlas prop
+    texture = device.createTexture({
+      data: atlas.data,
+      width: atlas.width,
+      height: atlas.height,
+      sampler: {
+        minFilter: 'linear',
+        mipmapFilter: 'linear',
+        magFilter: 'linear',
+        addressModeU: 'clamp-to-edge',
+        addressModeV: 'clamp-to-edge',
+      },
+      mipLevels: device.getMipLevelCount(atlas.width, atlas.height),
+    })
+    if (device.type === 'webgl') {
+      texture.generateMipmapsWebGL()
+    }
+    byAtlas.set(atlas, texture)
+  }
+  return texture
+}
+
+class SharedAtlasTextLayer<DataT = unknown> extends TextLayer<DataT> {
+  static layerName = 'SharedAtlasTextLayer'
+
+  getSubLayerProps(sublayerProps?: Parameters<TextLayer['getSubLayerProps']>[0]) {
+    const props = super.getSubLayerProps(sublayerProps) as Record<string, unknown>
+    const atlas = (this.state as { fontAtlasManager?: { atlas?: FontAtlas } }).fontAtlasManager
+      ?.atlas
+    // these props are merged after TextLayer's own, so this iconAtlas replaces the raw atlas
+    if (sublayerProps?.id === 'characters' && atlas?.data) {
+      props.iconAtlas = getSharedAtlasTexture(this.context.device, atlas)
+    }
+    return props
+  }
+}
+
 type LabelLayerProps<DataT> = {
   getPosition?: Accessor<DataT, Position>
   getPickingInfo?: ({ info }: { info: PickingInfo<DataT> }) => typeof info
@@ -152,7 +203,7 @@ export class LabelLayer<DataT = unknown> extends CompositeLayer<
     if (!this.state.fontLoaded) return []
     const getPixelOffset = this.props.avoidOverlap ? this._getCachedPixelOffset() : undefined
     return [
-      new TextLayer(
+      new SharedAtlasTextLayer(
         this.props,
         this.getSubLayerProps({
           id: `${this.props.id}-text`,

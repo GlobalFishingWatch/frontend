@@ -547,7 +547,6 @@ describe('Data Comparison', () => {
     const store = makeStore(defaultState)
     const jotaiStore = createJotaiStore()
     const { getByTestId, getByText, router } = await render({ store, jotaiStore })
-    await waitForLayersLoaded(jotaiStore)
     await router.navigate(navigateToReportByArea('mpa'))
     await waitForLocationType(store, WORKSPACE_REPORT)
     await waitForReportFeaturesLoaded(jotaiStore)
@@ -565,7 +564,6 @@ describe('Data Comparison', () => {
     const store = makeStore(defaultState)
     const jotaiStore = createJotaiStore()
     const { getByTestId, getByText, router } = await render({ store, jotaiStore })
-    await waitForLayersLoaded(jotaiStore)
     await router.navigate(navigateToReportByArea('mpa'))
 
     await waitForReportFeaturesLoaded(jotaiStore)

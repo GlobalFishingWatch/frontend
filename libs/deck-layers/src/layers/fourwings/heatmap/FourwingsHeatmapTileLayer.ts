@@ -10,9 +10,9 @@ import { CompositeLayer } from '@deck.gl/core'
 import type {
   _Tile2DHeader as Tile2DHeader,
   _TileLoadProps as TileLoadProps,
+  TileLayer,
   TileLayerProps,
 } from '@deck.gl/geo-layers'
-import { TileLayer } from '@deck.gl/geo-layers'
 import { scaleLinear } from 'd3-scale'
 import { debounce, isEqual, sum } from 'es-toolkit'
 
@@ -53,6 +53,7 @@ import {
   fourwingsRefinementStrategy,
   getAreTilePositionsAvailable,
 } from '#layers/fourwings/fourwings-tile.utils'
+import { FourwingsTileLayer } from '#layers/fourwings/FourwingsTileLayer'
 import { hexToRgb } from '#utils'
 import { getBivariateRamp, getColorRamp } from '#utils/colorRamps'
 
@@ -119,6 +120,7 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       intervalCacheMode,
       bufferedStartTime,
       bufferedEndTime,
+      extentStart,
     } = this.props
     return getTileDataCache({
       zoom,
@@ -130,6 +132,7 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       intervalCacheMode,
       bufferedStartTime,
       bufferedEndTime,
+      extentStart,
     })
   }
 
@@ -218,27 +221,22 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
     const timeRangeKey = getTimeRangeKey(startFrame, endFrame)
 
     const dataSample =
-      currentZoomData.length > MAX_RAMP_VALUES || skipColorDomainSampling
+      currentZoomData.length > MAX_RAMP_VALUES && !skipColorDomainSampling
         ? currentZoomData.filter((d, i) => filterCells(d, i))
         : currentZoomData
 
     if (comparisonMode === FourwingsComparisonMode.Bivariate) {
       const allValues: [number[], number[]] = [[], []]
       dataSample.forEach((feature) => {
-        feature.properties?.values.forEach((sublayerValues, sublayerIndex) => {
-          // pass the raw values: filtering out empty entries would compact the
-          // array and break the start offset alignment in sliceCellValues,
-          // besides allocating a copy per cell
-          const sublayerAggregation = aggregateCell({
-            cellValues: [sublayerValues],
-            aggregationOperation,
-            startFrame,
-            endFrame,
-            cellStartOffsets: [feature.properties.startOffsets?.[sublayerIndex]],
-          })
-          allValues[sublayerIndex].push(
-            ...sublayerAggregation.filter((value): value is number => value !== undefined)
-          )
+        aggregateCell({
+          cell: feature.properties,
+          aggregationOperation,
+          startFrame,
+          endFrame,
+        }).forEach((value, sublayerIndex) => {
+          if (value !== undefined) {
+            allValues[sublayerIndex].push(value)
+          }
         })
       })
       if (!allValues.length) {
@@ -261,7 +259,7 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       const allNegativeValues = []
       for (const feature of dataSample) {
         const aggregatedCellValues = compareCell({
-          cellValues: feature.properties.values,
+          cell: feature.properties,
           aggregationOperation,
         })
         if (aggregatedCellValues[0] !== undefined) {
@@ -479,8 +477,6 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       chunk: sublayers[0].chunk,
       interval,
       sublayers,
-      startTime,
-      endTime,
       aggregationOperation,
       getUrl: (sublayer) =>
         getDataUrl({
@@ -525,8 +521,6 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       chunk,
       interval,
       sublayers: visibleSublayers,
-      startTime,
-      endTime,
       aggregationOperation,
       tilesUrl,
       extentStart,
@@ -571,8 +565,15 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
   _getTileDataCacheKey = (): string => {
     // Needs to remove zoom to avoid double loading tiles as deck.gl internally trigger the funcion on zoom changes
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { zoom, ...tilesCache } = this.state.tilesCache
-    const dataCache = Object.values(tilesCache || {}).join(',')
+    const { zoom, start, end, ...tilesCache } = this.state.tilesCache
+    // Keyed on the requested date-range, not the chunk bounds: crossing a chunk boundary moves
+    // start/end while the clamped URL stays identical, and refetching every tile then is pure waste.
+    // bufferedStart stays in the key, the parser uses it as the frame base. Time compare and
+    // temporal aggregation build their requests from the raw times, so they keep start/end
+    const keepTimes =
+      tilesCache.temporalAggregation ||
+      this.props.comparisonMode === FourwingsComparisonMode.TimeCompare
+    const dataCache = [...(keepTimes ? [start, end] : []), ...Object.values(tilesCache)].join(',')
     const sublayersIds = this.props.sublayers?.map((s) => s.id).join(',')
     const sublayersDatasets = this.props.sublayers?.flatMap((s) => s.datasets || []).join(',')
     const sublayersFilters = this.props.sublayers?.flatMap((s) => s.filter || []).join(',')
@@ -666,7 +667,7 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
     const { resolution, comparisonMode } = this.props
     const { colorDomain, colorRanges, tilesCache, scales } = this.state
     const cacheKey = this._getTileDataCacheKey()
-    return new TileLayer(
+    return new FourwingsTileLayer(
       this.props,
       this.getSubLayerProps({
         id: `tiles-${resolution}`,

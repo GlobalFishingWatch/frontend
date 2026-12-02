@@ -76,11 +76,28 @@ possible subjects (split on 2026-12-01):
 `.output/server/index.mjs` on startup, so never run two of these at once, even from different
 checkouts.
 
+A second `nx run platform:serve` in the same workspace can exit without starting anything. `serve`
+is a continuous task, so when another Nx process in that workspace already runs it, Nx prints
+`Waiting for platform:serve in another nx process`, attaches to that process, reports
+`Successfully ran target serve` and exits. No new server starts. The cached-build summary on the
+same output (`19 out of 20 tasks` from cache) makes it look like `serve` was replayed from cache,
+but it was not. `cache: false` would change nothing. The other process may no longer serve
+anything: a `serve` started in another checkout kills its server through the `pkill` above, and
+Nx still treats the task as running (seen 2026-12-01 while benchmarking three builds in sibling
+worktrees). Before you trust a run, check that its output has a `Listening on` line. If it has
+the waiting line instead, stop the other Nx process first.
+
 Expect heatmap color-scale noise even with `skipColorDomainSampling=true`. On 2026-12-01, the same
 9.4.2 build compared against its own fresh capture gave different legend steps on niue, panama and
 guyana from one run to the next, so cells moved between color bins. A heatmap-only diff with the
 same cells and a different legend is not a regression. Re-run the page on both builds before you
 attribute it.
+
+Until 2026-12-01 `skipColorDomainSampling=true` did the opposite of its name: it _forced_ the 5%
+sample (`features.length > MAX_RAMP_VALUES || skipColorDomainSampling`). It now builds the domain
+from every cell. That removes sampling, not the noise: the debounced domain still runs over
+whichever tiles have loaded at that moment, and on the `default` map the same build still passed
+and failed on legend steps alone, with identical map pixels.
 
 New browser check → add a spec under `apps/platform-e2e/src/tests/`, reuse the fixtures and
 helpers, tag it. Ad-hoc interactive poking (Playwright MCP) is fine, but point it at the dev server

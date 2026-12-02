@@ -1,6 +1,8 @@
 import { scaleLinear } from 'd3-scale'
 import { describe, expect, it, vi } from 'vitest'
 
+import { getFourwingsCellTotals } from '@globalfishingwatch/deck-loaders'
+
 import { FourwingsHeatmapStaticLayer } from './FourwingsHeatmapStaticLayer'
 
 const colorObj = (v: number) => ({ r: v, g: v, b: v, a: 1 })
@@ -40,9 +42,8 @@ const staticFeature = (values: number[]) =>
   ({
     coordinates: [0, 0, 1, 0, 1, 1, 0, 1],
     properties: {
-      values: [values],
+      ...getFourwingsCellTotals([values]),
       startOffsets: [0],
-      initialValues: {},
     },
   }) as any
 

@@ -2,6 +2,7 @@ import type { Viewport } from '@deck.gl/core'
 import { describe, expect, it } from 'vitest'
 
 import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
+import { getFourwingsCellTotals } from '@globalfishingwatch/deck-loaders'
 
 import { FourwingsAggregationOperation } from './heatmap/fourwings-heatmap.types'
 import { getAreTilePositionsAvailable, isTilePositionsOverLimit } from './fourwings-tile.utils'
@@ -19,7 +20,14 @@ const viewport = {
 function cell(values: number[][], { startOffsets = values.map(() => 0), lon = 1, lat = 1 } = {}) {
   return {
     coordinates: [lon, lat],
-    properties: { values, startOffsets, initialValues: {}, cellId: 1, cellNum: 1, col: 0, row: 0 },
+    properties: {
+      ...getFourwingsCellTotals(values),
+      startOffsets,
+      cellId: 1,
+      cellNum: 1,
+      col: 0,
+      row: 0,
+    },
   } as unknown as FourwingsFeature
 }
 

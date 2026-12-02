@@ -80,15 +80,12 @@ export class FourwingsFootprintLayer extends CompositeLayer<FourwingsFootprintLa
 
   _getFillColor = (feature: FourwingsFeature, { target }: { target: Color }) => {
     const { color } = this.props
-    const aggregatedCellValues =
-      feature.properties.initialValues[this.timeRangeKey] ||
-      aggregateCell({
-        cellValues: feature.properties.values,
-        startFrame: this.startFrame,
-        endFrame: this.endFrame,
-        aggregationOperation: FourwingsAggregationOperation.Sum,
-        cellStartOffsets: feature.properties.startOffsets,
-      })
+    const aggregatedCellValues = aggregateCell({
+      cell: feature.properties,
+      startFrame: this.startFrame,
+      endFrame: this.endFrame,
+      aggregationOperation: FourwingsAggregationOperation.Sum,
+    })
     feature.aggregatedValues = aggregatedCellValues
 
     const value = aggregatedCellValues[0] ?? 0
