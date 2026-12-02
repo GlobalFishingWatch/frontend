@@ -16,16 +16,6 @@ import tseslint from 'typescript-eslint'
 // const __dirname = path.dirname(__filename)
 // const gitignorePath = path.resolve(__dirname, '.gitignore')
 
-// eslint-plugin-jsx-a11y-x is the ESLint 10 fork of eslint-plugin-jsx-a11y. It is registered under the
-// original `jsx-a11y` key so rule names and directive comments stay unchanged, and switching back to the
-// official plugin once it supports ESLint 10 only needs the import changed.
-const jsxA11yRecommendedRules = Object.fromEntries(
-  Object.entries(jsxA11yPlugin.configs.recommended.rules).map(([rule, level]) => [
-    rule.replace(/^jsx-a11y-x\//, 'jsx-a11y/'),
-    level,
-  ])
-)
-
 /**
  * @typedef {import('typescript-eslint').ConfigWithExtends} ConfigWithExtends
  */
@@ -33,7 +23,6 @@ export const config = {
   files: ['**/*.{js,cjs,mjs,ts,cts,mts,jsx,tsx}'],
   plugins: {
     'import-x': importPlugin,
-    'jsx-a11y': jsxA11yPlugin,
     'simple-import-sort': simpleImportSort,
     'react-hooks': reactHooksPlugin,
     'react-refresh': reactRefreshPlugin,
@@ -54,6 +43,7 @@ export const config = {
   extends: [
     eslint.configs.recommended,
     tseslint.configs.recommended,
+    jsxA11yPlugin.configs.recommended,
     prettierConfig,
     // includeIgnoreFile(gitignorePath),
   ],
@@ -76,7 +66,6 @@ export const config = {
     },
   },
   rules: {
-    ...jsxA11yRecommendedRules,
     ...reactHooksPlugin.configs.recommended.rules,
     'react-hooks/preserve-manual-memoization': 'warn',
     'react-hooks/set-state-in-effect': 'warn',
@@ -158,12 +147,12 @@ export const config = {
     '@typescript-eslint/no-empty-function': 0,
     '@typescript-eslint/no-empty-object-type': 1,
     '@typescript-eslint/ban-ts-comment': 'warn',
-    'jsx-a11y/no-autofocus': 1,
-    'jsx-a11y/click-events-have-key-events': 0,
-    'jsx-a11y/label-has-associated-control': 0,
-    'jsx-a11y/mouse-events-have-key-events': 'warn',
-    'jsx-a11y/no-static-element-interactions': 'warn',
-    'jsx-a11y/no-noninteractive-element-interactions': 'warn',
+    'jsx-a11y-x/no-autofocus': 1,
+    'jsx-a11y-x/click-events-have-key-events': 0,
+    'jsx-a11y-x/label-has-associated-control': 0,
+    'jsx-a11y-x/mouse-events-have-key-events': 'warn',
+    'jsx-a11y-x/no-static-element-interactions': 'warn',
+    'jsx-a11y-x/no-noninteractive-element-interactions': 'warn',
     'react-refresh/only-export-components': [
       'error',
       { allowConstantExport: true, allowExportNames: ['Route'] },

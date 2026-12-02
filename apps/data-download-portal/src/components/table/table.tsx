@@ -183,7 +183,7 @@ function TableRowItem({
       {row.cells.map((cell: Cell<TableData>) => (
         <div {...cell.getCellProps()} key={cell.column.id} className={styles.td} title={cell.value}>
           {cell.column.id === 'name' ? (
-            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
             <div
               onClick={() =>
                 row.canExpand
