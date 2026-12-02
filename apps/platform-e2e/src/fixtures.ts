@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/rules-of-hooks -- Playwright fixture `use`, not a React hook */
+/* eslint-disable @eslint-react/rules-of-hooks -- Playwright fixture `use`, not a React hook */
 import { test as base } from 'playwright/test'
 
 import { setLowResActivityTiles } from './helpers/map'

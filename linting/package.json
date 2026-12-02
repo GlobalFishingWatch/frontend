@@ -11,7 +11,6 @@
   "exports": {
     ".": "./index.js",
     "./lib": "./lib.js",
-    "./legacy": "./legacy.js",
     "./nx": "./nx.js",
     "./prettier": "./prettier.js",
     "./stylelint": "./stylelint.js"
@@ -20,7 +19,6 @@
   "files": [
     "index.js",
     "lib.js",
-    "legacy.js",
     "nx.js",
     "prettier.js",
     "stylelint.js",
@@ -35,6 +33,7 @@
     "stylelint-config"
   ],
   "dependencies": {
+    "@eslint-react/eslint-plugin": "5.x",
     "@eslint/compat": "2.x",
     "@eslint/js": "10.x",
     "eslint": "10.x",

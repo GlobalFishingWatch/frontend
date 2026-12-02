@@ -141,7 +141,7 @@ export const useTimebarVesselTracks = () => {
         }
       })
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksColorHash, timebarVisualisation])
 
   useEffect(() => {
@@ -196,7 +196,7 @@ export const useTimebarVesselTracks = () => {
         setVesselTracks(undefined)
       }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksLoaded, timebarGraph, tracksColorHash, timebarVisualisation])
 
   return tracks
@@ -249,7 +249,7 @@ export const useTimebarVesselTracksGraph = () => {
         }
       })
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksColor, timebarVisualisation])
 
   useEffect(() => {
@@ -313,7 +313,7 @@ export const useTimebarVesselTracksGraph = () => {
       }
     })
     return () => cancelAnimationFrame(frame)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksLoaded, timebarGraph, timebarVisualisation])
 
   const tracksFiltersHash = useMemo(() => {
@@ -342,7 +342,7 @@ export const useTimebarVesselTracksGraph = () => {
         } as TimebarChartItem
       })
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksFiltersHash])
 
   return tracksGraph
@@ -414,7 +414,7 @@ export const useTimebarVesselEvents = () => {
         setTimebarVesselEvents(null)
       }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [vesselsWithEventsLoaded, timebarGraph, visibleEvents, eventsColor, timebarVisualisation])
 
   return timebarVesselEvents

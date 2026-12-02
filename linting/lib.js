@@ -1,5 +1,6 @@
 // import { includeIgnoreFile } from '@eslint/compat'
 import eslint from '@eslint/js'
+import eslintReact from '@eslint-react/eslint-plugin'
 import { defineConfig } from 'eslint/config'
 import prettierConfig from 'eslint-config-prettier'
 import { defaultConditionNames } from 'eslint-import-resolver-typescript'
@@ -44,6 +45,7 @@ export const config = {
     eslint.configs.recommended,
     tseslint.configs.recommended,
     jsxA11yPlugin.configs.recommended,
+    eslintReact.configs['recommended-typescript'],
     prettierConfig,
     // includeIgnoreFile(gitignorePath),
   ],
@@ -67,8 +69,12 @@ export const config = {
   },
   rules: {
     ...reactHooksPlugin.configs.recommended.rules,
+    ...eslintReact.configs['disable-conflict-eslint-plugin-react-hooks'].rules,
+    // Stable in react-hooks, experimental in @eslint-react, so react-hooks keeps them
+    'react-hooks/globals': 'error',
+    'react-hooks/immutability': 'error',
+    'react-hooks/refs': 'error',
     'react-hooks/preserve-manual-memoization': 'warn',
-    'react-hooks/set-state-in-effect': 'warn',
     'import-x/default': 0,
     'import-x/no-unresolved': 0,
     'import-x/no-named-as-default': 0,
@@ -170,7 +176,7 @@ export const routeFilesConfig = {
 
 // Node-context config/script files (not app source) need Node globals
 export const nodeScriptsConfig = {
-  files: ['**/*.config.{js,cjs,mjs}', '**/scripts/**/*.{js,cjs,mjs}', '**/legacy.js'],
+  files: ['**/*.config.{js,cjs,mjs}', '**/scripts/**/*.{js,cjs,mjs}'],
   languageOptions: {
     globals: {
       process: 'readonly',

@@ -72,6 +72,7 @@ function InputDateComponent(props: InputDateProps, forwardedRef: Ref<HTMLInputEl
         <label htmlFor={inputProps.id}>{labelContent}</label>
       )}
       <input
+        key={label || defaultKey}
         type={type}
         value={yymmddDate}
         className={cx(styles.input, { [styles.invalid]: isInvalid })}
@@ -85,7 +86,6 @@ function InputDateComponent(props: InputDateProps, forwardedRef: Ref<HTMLInputEl
           setIsNativelyInvalid(true)
           inputProps.onInvalid?.(e)
         }}
-        key={label || defaultKey}
       />
       <div className={styles.actionsContainer}>
         {onRemove && value && (

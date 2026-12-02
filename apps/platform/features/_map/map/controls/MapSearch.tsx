@@ -176,8 +176,8 @@ const MapSearch = () => {
             const flag = type === 'port' ? (area as string).split('-')[0]?.toUpperCase() : undefined
             return (
               <li
-                {...getItemProps({ item, index })}
                 key={`${item}${index}`}
+                {...getItemProps({ item, index })}
                 data-test={`map-search-result-${index}`}
                 className={cx(styles.result, { [styles.highlighted]: highlightedIndex === index })}
               >

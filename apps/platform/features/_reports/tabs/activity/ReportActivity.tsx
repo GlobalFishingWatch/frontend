@@ -371,8 +371,8 @@ function ActivityReport() {
             <p className={styles.secondary}>
               {t((t) => t.analysis.datasetsNotAllowed)}{' '}
               {datasetsDownloadNotSupported.map((dataset, index) => (
-                <Fragment>
-                  <DatasetLabel key={dataset} dataset={{ id: dataset }} />
+                <Fragment key={dataset}>
+                  <DatasetLabel dataset={{ id: dataset }} />
                   {index < datasetsDownloadNotSupported.length - 1 && ', '}
                 </Fragment>
               ))}

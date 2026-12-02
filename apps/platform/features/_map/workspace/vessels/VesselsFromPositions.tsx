@@ -131,7 +131,7 @@ function VesselsFromPositions() {
     } else {
       return []
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [fourwingsLayers.length, fourwingsLayersLoaded, isRealTime, layersStateHash, vesselsHash])
 
   if (!vessels.length) {
