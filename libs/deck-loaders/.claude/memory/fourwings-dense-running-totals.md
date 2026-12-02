@@ -47,3 +47,17 @@ A window `[from, to)` is `sums[to] - sums[from]` (`aggregateCellWindow` in deck-
   would detach the map's own tile data.
 - AvgDegrees (vectors) can't use running totals; it still slices `values`.
 - After touching the parser, rebuild the worker ([[deck-loaders-parsers-run-in-prebuilt-workers]]).
+
+## Memory cost (measured 2026-12-02, production build, 1-year DAY, SE Asia, AIS + presence)
+
+Heap snapshot after GC: ArrayBuffer data 67 MB on develop against 274 MB on this layout. Each
+frame costs 16 bytes (`values` 4 + `sums` 8 + `counts` 4), where the old holey array cost 8.
+The arena also kept the unused tails of the chunks it outgrew, about 49 MB here, which
+`byteLength` never counted. `parseFourwings` now copies each field into one exact-size buffer
+(`compactFourwingsBuffers`), which brings it to 225 MB.
+
+The renderer's peak RSS during 1-year playback (2–2.8 GB) is **not** this retained data. It is
+GC churn: about 5 GB allocated in 8 s, mostly deck's attribute updater and i18next `translate`,
+at around 6× develop's frame rate. Peak RSS varied by about 500 MB between identical runs, so
+judge a memory change by a heap snapshot (retained) or an allocation sampling profile
+(garbage), never by peak RSS alone.
