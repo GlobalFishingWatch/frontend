@@ -114,6 +114,8 @@ export type FourwingsHeatmapTilesCache = {
   compareStart?: number
   compareEnd?: number
   temporalAggregation?: boolean
+  /** The `date-range` the tile URL requests (see `getDataDateRange`); keys the tile data cache */
+  dataDateRange?: string
 }
 
 export type FourwinsTileLayerScale = ScaleLinear<FourwingsColorObject, FourwingsColorObject, never>

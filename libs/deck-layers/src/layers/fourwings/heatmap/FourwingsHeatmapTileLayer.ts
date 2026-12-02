@@ -119,6 +119,7 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       intervalCacheMode,
       bufferedStartTime,
       bufferedEndTime,
+      extentStart,
     } = this.props
     return getTileDataCache({
       zoom,
@@ -130,6 +131,7 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
       intervalCacheMode,
       bufferedStartTime,
       bufferedEndTime,
+      extentStart,
     })
   }
 
@@ -571,8 +573,15 @@ export class FourwingsHeatmapTileLayer extends CompositeLayer<FourwingsHeatmapTi
   _getTileDataCacheKey = (): string => {
     // Needs to remove zoom to avoid double loading tiles as deck.gl internally trigger the funcion on zoom changes
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { zoom, ...tilesCache } = this.state.tilesCache
-    const dataCache = Object.values(tilesCache || {}).join(',')
+    const { zoom, start, end, ...tilesCache } = this.state.tilesCache
+    // Keyed on the requested date-range, not the chunk bounds: crossing a chunk boundary moves
+    // start/end while the clamped URL stays identical, and refetching every tile then is pure waste.
+    // bufferedStart stays in the key, the parser uses it as the frame base. Time compare and
+    // temporal aggregation build their requests from the raw times, so they keep start/end
+    const keepTimes =
+      tilesCache.temporalAggregation ||
+      this.props.comparisonMode === FourwingsComparisonMode.TimeCompare
+    const dataCache = [...(keepTimes ? [start, end] : []), ...Object.values(tilesCache)].join(',')
     const sublayersIds = this.props.sublayers?.map((s) => s.id).join(',')
     const sublayersDatasets = this.props.sublayers?.flatMap((s) => s.datasets || []).join(',')
     const sublayersFilters = this.props.sublayers?.flatMap((s) => s.filter || []).join(',')
