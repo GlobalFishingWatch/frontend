@@ -20,11 +20,48 @@ export async function setLowResActivityTiles(page: Page) {
 
 export async function waitForMapIdle(
   page: Page,
+  { timeout = TIMEOUTS.MEDIUM, settleMs = 300 }: { timeout?: number; settleMs?: number } = {}
+) {
+  const spinner = page.getByTestId(MAP_LOADING_SPINNER_TESTID)
+  await expect(spinner).toBeAttached({ timeout })
+  await expect(async () => {
+    await expect(spinner).toHaveAttribute('aria-busy', 'false', { timeout: 0 })
+    await page.waitForTimeout(settleMs)
+    await expect(spinner).toHaveAttribute('aria-busy', 'false', { timeout: 0 })
+  }).toPass({ timeout })
+}
+
+type BusyWatchedElement = HTMLElement & { __sawBusy?: boolean; __busyObs?: MutationObserver }
+export async function waitForMapLoadCycle(
+  page: Page,
+  action: () => Promise<unknown>,
   { timeout = TIMEOUTS.MEDIUM }: { timeout?: number } = {}
 ) {
-  await expect(page.getByTestId(MAP_LOADING_SPINNER_TESTID))
-    .toBeHidden({ timeout })
-    .catch(() => {})
+  const spinner = page.getByTestId(MAP_LOADING_SPINNER_TESTID)
+  await expect(spinner).toBeAttached({ timeout })
+  await spinner.evaluate((el: BusyWatchedElement) => {
+    el.__busyObs?.disconnect()
+    el.__sawBusy = false
+    el.__busyObs = new MutationObserver((records) => {
+      if (records.some((r) => r.oldValue === 'true') || el.getAttribute('aria-busy') === 'true') {
+        el.__sawBusy = true
+      }
+    })
+    el.__busyObs.observe(el, {
+      attributes: true,
+      attributeFilter: ['aria-busy'],
+      attributeOldValue: true,
+    })
+  })
+  await action()
+  await expect
+    .poll(() => spinner.evaluate((el: BusyWatchedElement) => el.__sawBusy), {
+      message: 'map never started loading after the action',
+      timeout,
+    })
+    .toBe(true)
+  await spinner.evaluate((el: BusyWatchedElement) => el.__busyObs?.disconnect())
+  await waitForMapIdle(page, { timeout })
 }
 
 export async function searchMapArea(page: Page, areaName: string) {
