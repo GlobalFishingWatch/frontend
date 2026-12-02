@@ -4,9 +4,8 @@ import { defineConfig } from 'eslint/config'
 import prettierConfig from 'eslint-config-prettier'
 import { defaultConditionNames } from 'eslint-import-resolver-typescript'
 import packageJson from 'eslint-package-json'
-import importPlugin from 'eslint-plugin-import'
-import jsxA11yPlugin from 'eslint-plugin-jsx-a11y'
-import reactPlugin from 'eslint-plugin-react'
+import importPlugin from 'eslint-plugin-import-x'
+import jsxA11yPlugin from 'eslint-plugin-jsx-a11y-x'
 import reactHooksPlugin from 'eslint-plugin-react-hooks'
 import reactRefreshPlugin from 'eslint-plugin-react-refresh'
 import simpleImportSort from 'eslint-plugin-simple-import-sort'
@@ -17,38 +16,44 @@ import tseslint from 'typescript-eslint'
 // const __dirname = path.dirname(__filename)
 // const gitignorePath = path.resolve(__dirname, '.gitignore')
 
+// eslint-plugin-jsx-a11y-x is the ESLint 10 fork of eslint-plugin-jsx-a11y. It is registered under the
+// original `jsx-a11y` key so rule names and directive comments stay unchanged, and switching back to the
+// official plugin once it supports ESLint 10 only needs the import changed.
+const jsxA11yRecommendedRules = Object.fromEntries(
+  Object.entries(jsxA11yPlugin.configs.recommended.rules).map(([rule, level]) => [
+    rule.replace(/^jsx-a11y-x\//, 'jsx-a11y/'),
+    level,
+  ])
+)
+
 /**
  * @typedef {import('typescript-eslint').ConfigWithExtends} ConfigWithExtends
  */
 export const config = {
   files: ['**/*.{js,cjs,mjs,ts,cts,mts,jsx,tsx}'],
   plugins: {
-    import: importPlugin,
+    'import-x': importPlugin,
+    'jsx-a11y': jsxA11yPlugin,
     'simple-import-sort': simpleImportSort,
-    react: reactPlugin,
     'react-hooks': reactHooksPlugin,
     'react-refresh': reactRefreshPlugin,
   },
   settings: {
-    react: {
-      version: 'detect',
-    },
-    'import/resolver': {
+    'import-x/resolver': {
       typescript: {
         // jotai 3 (and other packages) declare TS-version types conditions like `"types@>=5.5"`,
         // which the resolver does not evaluate. It fell through to the plain `"types"` stub shared by every subpath
-        // so `jotai` and `jotai/utils` resolved to one file and `import/no-duplicates --fix` merged them into an invalid import.
+        // so `jotai` and `jotai/utils` resolved to one file and `import-x/no-duplicates --fix` merged them into an invalid import.
         conditionNames: ['types@>=5.5', ...defaultConditionNames],
       },
     },
-    'import/parsers': {
+    'import-x/parsers': {
       '@typescript-eslint/parser': ['.ts', '.tsx'],
     },
   },
   extends: [
     eslint.configs.recommended,
     tseslint.configs.recommended,
-    jsxA11yPlugin.flatConfigs.recommended,
     prettierConfig,
     // includeIgnoreFile(gitignorePath),
   ],
@@ -71,19 +76,19 @@ export const config = {
     },
   },
   rules: {
-    ...reactPlugin.configs['jsx-runtime'].rules,
+    ...jsxA11yRecommendedRules,
     ...reactHooksPlugin.configs.recommended.rules,
     'react-hooks/preserve-manual-memoization': 'warn',
     'react-hooks/set-state-in-effect': 'warn',
-    'import/default': 0,
-    'import/no-unresolved': 0,
-    'import/no-named-as-default': 0,
-    'import/named': 0,
-    'import/namespace': 0,
-    'import/order': 0,
-    'import/first': 1,
-    'import/newline-after-import': 1,
-    'import/no-duplicates': 1,
+    'import-x/default': 0,
+    'import-x/no-unresolved': 0,
+    'import-x/no-named-as-default': 0,
+    'import-x/named': 0,
+    'import-x/namespace': 0,
+    'import-x/order': 0,
+    'import-x/first': 1,
+    'import-x/newline-after-import': 1,
+    'import-x/no-duplicates': 1,
     'simple-import-sort/imports': [
       1,
       {
