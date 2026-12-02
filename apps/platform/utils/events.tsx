@@ -92,7 +92,11 @@ export const getEventDescription = (
   if (isLonglineSetEvent({ fishing })) {
     const category = getLonglineCategoryLabel(getLonglineCategory({ fishing }))
     return {
-      description: t((t) => t.event.longlineSetAction, { ...time, category }),
+      description: t((t) => t.event.longlineSetAction, {
+        start: time.start,
+        duration: time.duration,
+        category,
+      }),
       descriptionGeneric: t((t) => t.event.longlineSet, { category }),
     }
   }
@@ -102,13 +106,14 @@ export const getEventDescription = (
       const encounterVesselName = encounter?.vessel?.name
       if (mainVesselName && encounterVesselName) {
         description = t((t) => t.event.encounterActionWithVessels, {
-          ...time,
-          mainVessel: mainVesselName,
+          start: time.start,
+          duration: time.duration,
           encounterVessel: encounterVesselName,
         })
       } else {
         description = t((t) => t.event.encounterActionWith, {
-          ...time,
+          start: time.start,
+          duration: time.duration,
           vessel: encounterVesselName
             ? encounterVesselName
             : t((t) => t.event.encounterAnotherVessel),
@@ -127,7 +132,11 @@ export const getEventDescription = (
           formatInfoField(portName, 'port'),
           formatInfoField(portFlag, 'flag'),
         ].join(', ')
-        description = t((t) => t.event.portAt, { ...time, port: portLabel })
+        description = t((t) => t.event.portAt, {
+          start: time.start,
+          duration: time.duration,
+          port: portLabel,
+        })
       } else {
         description = t((t) => t.event.portAction, time)
       }
@@ -145,7 +154,8 @@ export const getEventDescription = (
     case EventTypes.Gap:
     case EventTypes.Gaps:
       description = t((t) => t.event.gapAction, {
-        ...time,
+        start: time.start,
+        duration: time.duration,
         source: source === 'VMS' ? t((t) => t.common.vms) : t((t) => t.common.ais),
       })
       descriptionGeneric = t((t) => t.event.gap, {

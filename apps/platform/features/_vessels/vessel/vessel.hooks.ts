@@ -69,7 +69,7 @@ export const useUpdateVesselEventsVisibility = () => {
         setVesselEventVisibility({ event: 'fishing', visible: false })
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [vessel])
 }
 

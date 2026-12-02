@@ -2,3 +2,5 @@ downloads/
 test-results.xml
 playwright-report/
 test-results/
+# screenshots:local baselines: renders of the local build against the dev API, per machine
+src/screenshots/__screenshots__/local/

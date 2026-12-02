@@ -1,0 +1,33 @@
+name: Upload encrypted Playwright report
+description: Encrypts playwright-report with a symmetric passphrase and uploads it as an artifact
+
+inputs:
+  passphrase:
+    required: true
+  retention-days:
+    required: false
+    default: '14'
+
+runs:
+  using: composite
+  steps:
+    - name: Encrypt report
+      if: hashFiles('apps/platform-e2e/playwright-report/**') != ''
+      shell: bash
+      env:
+        PASSPHRASE: ${{ inputs.passphrase }}
+      run: |
+        tar -czf - -C apps/platform-e2e playwright-report \
+          | gpg --batch --yes --symmetric --cipher-algo AES256 \
+              --pinentry-mode loopback \
+              --passphrase-file <(printf '%s' "$PASSPHRASE") \
+              --output "$RUNNER_TEMP/playwright-report.tar.gz.gpg"
+
+    - name: Upload encrypted report
+      if: hashFiles('apps/platform-e2e/playwright-report/**') != ''
+      uses: actions/upload-artifact@v7
+      with:
+        name: playwright-report-${{ github.run_id }}
+        path: ${{ runner.temp }}/playwright-report.tar.gz.gpg
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error

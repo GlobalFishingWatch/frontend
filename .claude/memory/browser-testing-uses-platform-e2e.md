@@ -22,10 +22,15 @@ details wrong:
 - Browser matrix is env-driven (`PLAYWRIGHT_BROWSER=all|chromium,firefox|…`), 3-minute test
   timeout, 30s expect timeout, trace/screenshot/video on failure, `maxDiffPixelRatio: 0.01`,
   `snapshotPathTemplate` → `__screenshots__/`.
-- `test:local`, `screenshots` and every `test-ci--*` task depend on `platform:start` with
-  `waitFor: "ready"`, inferred from `webServer.command` (`pnpm nx run platform:start`). Nx boots the
-  dev server (port 3003) and holds Playwright until Vite listens (`nxReadySignal()` in `vite.config.ts`).
-  The smoke `test` target opts out (`dependsOn: []`). See [[split-e2e-directives]].
+- `test:local`, `screenshots:local` and every `e2e-ci--*` task depend on `platform:serve` with
+  `waitFor: "ready"`, inferred from `webServer.command` (`pnpm nx run platform:serve`). Since
+  2026-12-01 that is the **production build** (`build:app`, cached), served by
+  `scripts/serve-ssr.mjs` on port 3003. Before, it was the Vite dev server (`platform:start`), with
+  `i18n:watch` and `i18n-labels:serve` running alongside it. `serve`'s `readyWhen` matches nitro's
+  `➜ Listening on:` line. A dev server already on 3003 makes `serve` fail with EADDRINUSE, so stop
+  it first. After an app edit, the first run rebuilds (~45s); later runs hit the cache.
+  The smoke `e2e` and production `screenshots` targets opt out (`dependsOn: []`; see below).
+  See [[split-e2e-directives]].
   Pass Playwright flags after `--`: `pnpm nx test:local platform-e2e -- --grep "<name>"` — a bare
   `--project` is read by Nx, not Playwright. Pick the browser with `PLAYWRIGHT_BROWSER=chromium`.
 - Existing helpers to reuse instead of rewriting: `src/helpers/hydration.ts` (SSR hydration wait),
@@ -37,15 +42,45 @@ Test files must match `*.e2e.spec.(ts|tsx)` under `src/` or Playwright ignores t
 
 **How to apply:**
 
-| Need                        | Command                                                      |
-| --------------------------- | ------------------------------------------------------------ |
-| Full run (server running)   | `pnpm nx test platform-e2e`                                  |
-| Run + auto-start dev server | `pnpm nx test:local platform-e2e`                            |
-| Headed / UI mode            | `pnpm nx test:local:headed platform-e2e` (or `:ui`)          |
-| One spec                    | add `--grep "<name>"`                                        |
-| Screenshots                 | `pnpm nx screenshots platform-e2e` (`:update` to rebaseline) |
-| Screenshot report           | `pnpm nx screenshots:report platform-e2e`                    |
-| HTML report (any run)       | `pnpm nx show-report platform-e2e`                           |
+| Need                        | Command                                                        |
+| --------------------------- | -------------------------------------------------------------- |
+| Full run (server running)   | `pnpm nx e2e platform-e2e`                                     |
+| Run + auto-start dev server | `pnpm nx test:local platform-e2e`                              |
+| Headed / UI mode            | `pnpm nx test:local:headed platform-e2e` (or `:ui`)            |
+| One spec                    | add `--grep "<name>"`                                          |
+| Screenshots of production   | `pnpm nx screenshots platform-e2e` (`-c update` to rebaseline) |
+| Screenshots of local build  | `pnpm nx screenshots:local platform-e2e` (`-c update` first)   |
+| Screenshot report           | `pnpm nx screenshots:report platform-e2e`                      |
+| HTML report (any run)       | `pnpm nx show-report platform-e2e`                             |
+| CI run's report (encrypted) | `pnpm nx ci-report platform-e2e --run=<run id>`                |
+
+## Two screenshot targets: production and the local build
+
+The URLs in `screenshots.config.ts` are absolute production URLs, so a screenshot run has two
+possible subjects (split on 2026-12-01):
+
+- **`screenshots`** photographs **production** and compares against the committed
+  `__screenshots__/*.png`. It starts no server: `dependsOn: []`, and `playwright.config.mts`
+  drops `webServer` when `PLAYWRIGHT_SCREENSHOTS` is set without `SCREENSHOTS_BASE_URL`. It
+  monitors production and cannot check a code change. Before the split it booted
+  `platform:start` and never loaded it, so a deck.gl 10 comparison came back byte-identical.
+- **`screenshots:local`** first runs `platform:serve`, which builds the app (`build:app`) and starts
+  the production SSR server on **:3003**, the same server the e2e specs use. It waits for that server's `Listening on` line
+  (`readyWhen`), and the spec then swaps each URL's origin for `SCREENSHOTS_BASE_URL`. The baselines
+  are in `__screenshots__/local/`, which is gitignored. They are renders of your build against the
+  dev API, so they never match the production PNGs and belong to one machine.
+  To compare two builds, run `-c update` on the before state, then run without `-c update` on the
+  after state.
+
+`serve-ssr.mjs` kills any running
+`.output/server/index.mjs` on startup, so never run two of these at once, even from different
+checkouts.
+
+Expect heatmap color-scale noise even with `skipColorDomainSampling=true`. On 2026-12-01, the same
+9.4.2 build compared against its own fresh capture gave different legend steps on niue, panama and
+guyana from one run to the next, so cells moved between color bins. A heatmap-only diff with the
+same cells and a different legend is not a regression. Re-run the page on both builds before you
+attribute it.
 
 New browser check → add a spec under `apps/platform-e2e/src/tests/`, reuse the fixtures and
 helpers, tag it. Ad-hoc interactive poking (Playwright MCP) is fine, but point it at the dev server

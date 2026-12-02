@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/rules-of-hooks, no-empty-pattern -- vitest fixture `use` and its `{}` context, not React */
+/* eslint-disable @eslint-react/rules-of-hooks, no-empty-pattern -- vitest fixture `use` and its `{}` context, not React */
 import type { Mock, TestAPI } from 'vitest'
 import { it as base, vi } from 'vitest'
 

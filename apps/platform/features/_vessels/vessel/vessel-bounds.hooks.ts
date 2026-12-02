@@ -28,7 +28,7 @@ export const useGetVesselProfileBbox = () => {
       return vesselLayer?.instance?.getVesselTrackBounds()
     }
     return null
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [trackLoaded])
 }
 
@@ -134,7 +134,7 @@ const useVesselFitTranmissionsBounds = () => {
         seTimerangeBoundsUpdated(true)
       })
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [needsTimerangeUpdate])
 
   // There has to wait for the timerange to be updated so the track loads with the entire track

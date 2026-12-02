@@ -26,3 +26,21 @@ Related: tile data handed to sublayers must keep a stable reference across those
 fresh filtered array makes deck re-tessellate every polygon on each hover.
 `filterHiddenFeatures` in `context.utils.ts` caches its result per tile in a `WeakMap` for this
 reason.
+
+## The other direction: a prop change rebuilds every _cached_ tile, visible or not
+
+When a TileLayer prop or update trigger changes, `updateState` nulls `tile.layers` for all of
+`tileset.tiles`, which is the whole cache. `renderLayers` maps that same list, so a sublayer is
+recreated for each cached tile. Its accessors (`getFillColor`, …) then run in
+`Layer._updateAttributes`, and nothing checks visibility first. `filterSubLayer` only culls the
+draw. This is true in 9.4.2 (`dist/tile-layer/tile-layer.js` `updateState` / `renderLayers`) and
+in 10.0.0-alpha.3 (`src/tile-layer/tile-layer.ts:278-281`), checked 2026-12-01.
+
+**Why it matters:** the fourwings heatmap passes `startTime`/`endTime` as props, so every timebar
+step reruns the per-cell window aggregation and color scale for the whole cache. The cache is
+capped at 256 MB, not at the visible tiles. A Node replica of the Sum path measured 20–240 ms per
+step for 12–40 cached tiles of about 6k cells each.
+
+**How to apply:** when you profile a slow per-frame TileLayer update, count cached tiles, not
+visible ones. Limit the cost to visible tiles, or move the per-frame value into a uniform, before
+you reach for GPU compute.

@@ -4,7 +4,7 @@ import { uniq } from 'es-toolkit'
 import type { Feature, MultiPolygon, Point, Polygon } from 'geojson'
 import { atom, useAtom, useAtomValue } from 'jotai'
 import type { DateTimeUnit } from 'luxon'
-import memoizeOne from 'memoize-one'
+import { memoizeOne } from 'memoize-one'
 
 import { getUTCDateTime, unwrapFeatureLongitudes } from '@globalfishingwatch/data-transforms'
 import { getMergedDataviewId } from '@globalfishingwatch/dataviews-client'
@@ -327,7 +327,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
 
   const layersStateHashAtom = useMemo(
     () => getLayersStateHashAtom(layerIds),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
     [layerIdsHash]
   )
 
@@ -525,7 +525,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
       })
       return { ...prev, stats }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [reportState.featuresFiltered, start, end, setReportState])
 
   return reportState

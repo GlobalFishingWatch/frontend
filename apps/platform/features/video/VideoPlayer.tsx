@@ -67,7 +67,7 @@ function VideoPlayer({
 
   return (
     <div className={cx(styles.player, className)}>
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      {/* eslint-disable-next-line jsx-a11y-x/media-has-caption */}
       <video
         ref={videoRef}
         className={styles.video}

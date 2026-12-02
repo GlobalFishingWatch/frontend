@@ -94,7 +94,7 @@ export function useDatasetDrag() {
         }
       })
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [datasetModalOpen, isWorkspaceLocation])
 
   useEffect(() => {
@@ -116,6 +116,6 @@ export function useDatasetDrag() {
         })
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [isDragging])
 }

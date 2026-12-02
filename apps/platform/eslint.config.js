@@ -5,11 +5,11 @@ import rootConfig from '../../eslint.config.js'
 export default [
   ...rootConfig,
   // Detect circular imports in selector files — these cause undefined selectors in the SSR bundle.
-  // Scoped to selectors only because import/no-cycle is slow (full graph traversal per file).
+  // Scoped to selectors only because import-x/no-cycle is slow (full graph traversal per file).
   {
     files: ['**/*.selectors.ts', '**/selectors/*.ts'],
     rules: {
-      'import/no-cycle': ['error', { maxDepth: 10, ignoreExternal: true }],
+      'import-x/no-cycle': ['error', { maxDepth: 10, ignoreExternal: true }],
     },
   },
   {

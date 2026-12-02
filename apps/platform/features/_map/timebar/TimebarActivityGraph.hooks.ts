@@ -96,7 +96,7 @@ export const useHeatmapActivityGraph = () => {
     const ramp = lastLegendRampByLayer.get(id)
     const legendScale = ramp && getLegendColorScale(ramp.domain, ramp.colors)
     return (value: number) => layer?.getColorByValue?.(value) ?? legendScale?.(value)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [instance, layerInstances, id, colorDomainHash])
 
   const setFourwingsPositionsData = async (viewportData: FourwingsPositionFeature[]) => {

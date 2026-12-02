@@ -191,6 +191,7 @@ jobs:
           test-user-email: ${{ secrets.TEST_USER_EMAIL }}
           test-user-password: ${{ secrets.TEST_USER_PASSWORD }}
           test-user-name: ${{ secrets.TEST_USER_NAME }}
+          report-passphrase: ${{ secrets.PLAYWRIGHT_REPORT_PASSPHRASE }}
           use-local-domain-proxy: ${{ inputs.env-suffix == 'pro' }}
 
       - name: Push image

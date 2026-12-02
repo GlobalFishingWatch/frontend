@@ -151,7 +151,7 @@ const MapComponent = (): React.ReactElement<any> => {
       <div className={styles.legendContainer}>
         {legendLabels &&
           legendLabels.map((legend) => (
-            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
             <div
               key={legend.id}
               className={cx(styles.legend, {

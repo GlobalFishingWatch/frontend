@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import memoizeOne from 'memoize-one'
+import { memoizeOne } from 'memoize-one'
 
 import type { PortSource } from '@globalfishingwatch/api-types'
 

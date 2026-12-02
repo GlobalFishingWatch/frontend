@@ -135,7 +135,7 @@ export const useDataviewHistogram = (
       const features = layer.instance?.getViewportData?.() as FourwingsFeature[]
       updateHistogram(features)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [sourcesLoaded, deboncedBounds, updateHistogram])
 
   return { histogram, loading: !sourcesLoaded }

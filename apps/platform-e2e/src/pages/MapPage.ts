@@ -7,7 +7,7 @@ import {
   MAP_POPUP_TESTID,
 } from '@platform/config/selectors/map'
 
-import { MAP_VIEWPORT, waitForMapIdle } from '../helpers/map'
+import { MAP_VIEWPORT, waitForMapIdle, waitForMapLoadCycle } from '../helpers/map'
 import { TIMEOUTS } from '../helpers/timeouts'
 import { MAP_PATH } from '../paths'
 
@@ -82,8 +82,7 @@ export class MapPage {
       .getByTestId(`${ACTIVITY_VISUALIZATIONS_CHANGE_TESTID}-positions`)
     // disabled until the fourwings layer has loaded and allows positions at this zoom
     await expect(positionsButton).toBeEnabled({ timeout: TIMEOUTS.LONG })
-    await positionsButton.click()
-    await waitForMapIdle(this.page)
+    await waitForMapLoadCycle(this.page, () => positionsButton.click())
   }
 
   /**
