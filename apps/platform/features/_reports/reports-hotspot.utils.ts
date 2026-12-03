@@ -2,13 +2,13 @@ import type { Feature, Polygon } from 'geojson'
 import { around } from 'geokdbush'
 import KDBush from 'kdbush'
 
+import type { ReportDeckLayer } from '@globalfishingwatch/deck-layer-composer'
 import { FourwingsLayer } from '@globalfishingwatch/deck-layers'
 import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 
 import { REPORT_HOTSPOT_ID } from 'features/_map/map/map.config'
 import { NAUTICAL_MILES } from 'features/_reports/report-area/area-reports.config'
 import type { FilteredPolygons } from 'features/_reports/reports-geo.utils'
-import type { ReportDeckLayer } from 'features/_reports/reports-timeseries.utils'
 import type { BufferUnit } from 'types'
 
 export const NM2_TO_KM2 = 1.852 * 1.852
