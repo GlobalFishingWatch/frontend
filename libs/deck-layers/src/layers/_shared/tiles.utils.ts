@@ -129,3 +129,15 @@ export function transformTileCoordsToWGS84<T extends Feature>(
 
   return feature as T
 }
+
+/** Every feature of the tiles, from tile-local coordinates to WGS84, in tile order */
+export function getTilesFeaturesInWGS84<T extends Feature>(
+  tiles: Tile2DHeader[],
+  viewport: Viewport
+): T[] {
+  return tiles.flatMap((tile) =>
+    ((tile.content || []) as T[]).map((feature) =>
+      transformTileCoordsToWGS84(feature, tile.bbox as GeoBoundingBox, viewport)
+    )
+  )
+}

@@ -154,10 +154,7 @@ export class FourwingsFootprintTileLayer extends FourwingsBaseTileLayer<
     return this.props.sublayers
   }
 
-  getInterval = () => {
-    const { startTime, endTime, availableIntervals } = this.props
-    return getFourwingsInterval(startTime, endTime, availableIntervals)
-  }
+  getInterval = () => this.getChunk().interval
 
   getChunk = () => {
     const { startTime, endTime, availableIntervals } = this.props

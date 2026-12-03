@@ -79,9 +79,8 @@ describe('FourwingsLayer', () => {
           props: baseProps,
           onAfterUpdate: ({ subLayer, layer }) => {
             expect(subLayer).toBeInstanceOf(FourwingsHeatmapTileLayer)
-            // getMode() falls back to heatmap but isHeatmapVisualizationMode
-            // requires an explicit visualizationMode prop
-            expect((layer as FourwingsLayer).isHeatmapVisualizationMode).toBe(false)
+            // an undefined mode renders a heatmap, so it is a heatmap mode too
+            expect((layer as FourwingsLayer).isHeatmapVisualizationMode).toBe(true)
             expect((layer as FourwingsLayer).getMode()).toBe('heatmap')
             // the legends read getVisualizationMode, the reports read getMode
             expect((layer as FourwingsLayer).getVisualizationMode()).toBe('heatmap')

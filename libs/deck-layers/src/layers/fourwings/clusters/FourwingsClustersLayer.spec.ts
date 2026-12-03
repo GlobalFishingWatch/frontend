@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { parse } from '@loaders.gl/core'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { fetchFourwingsTileBuffers } from '../heatmap/fourwings-heatmap.fetch'
 
 import type { FourwingsPointFeature } from './fourwings-clusters.types'
 import { FourwingsClustersLayer } from './FourwingsClustersLayer'
@@ -43,8 +46,18 @@ const clusteredPoints: FourwingsPointFeature[] = [
   point('5', 12, -8, { value: 3 }),
 ]
 
-const makeLayer = (zoom = 3) => {
-  const layer = new FourwingsClustersLayer(baseProps)
+vi.mock('../heatmap/fourwings-heatmap.fetch', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchFourwingsTileBuffers: vi.fn(),
+}))
+
+vi.mock('@loaders.gl/core', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  parse: vi.fn(),
+}))
+
+const makeLayer = (zoom = 3, props: Record<string, unknown> = {}) => {
+  const layer = new FourwingsClustersLayer({ ...baseProps, ...props })
   layer.initializeState({ viewport: { zoom } } as any)
   ;(layer as any).context = { viewport: { zoom } }
   return layer
@@ -107,5 +120,81 @@ describe('FourwingsClustersLayer Supercluster contract', () => {
 
     expect(info.object?.expansionZoom).toEqual(expect.any(Number))
     expect(info.object?.expansionBounds).toHaveLength(4)
+  })
+})
+
+describe('FourwingsClustersLayer rendering', () => {
+  // zoom 3 clusters by the default geolocation, zoom 6 loads raw positions
+  const tileLayerOf = (zoom: number, props: Record<string, unknown> = {}) =>
+    (makeLayer(zoom, props).renderLayers() as any[])[0]
+
+  it('refetches the tiles when the cluster mode changes', () => {
+    expect(tileLayerOf(3).props.updateTriggers.getTileData).not.toEqual(
+      tileLayerOf(6).props.updateTriggers.getTileData
+    )
+  })
+
+  it('refetches the tiles when temporal aggregation toggles', () => {
+    expect(tileLayerOf(3).props.updateTriggers.getTileData).not.toEqual(
+      tileLayerOf(3, { temporalAggregation: true }).props.updateTriggers.getTileData
+    )
+  })
+
+  it('recolors the icons when the color changes', () => {
+    const icons = (makeLayer().renderLayers() as any[])[1]
+    expect(icons.props.updateTriggers.getColor).toContain(baseProps.color)
+  })
+
+  it('keeps the sublayer ids and forwards the parent opacity', () => {
+    const [, ...sublayers] = makeLayer(3, { opacity: 0.5 }).renderLayers() as any[]
+    expect(sublayers.map((layer) => layer.id)).toEqual([
+      'fourwings-clusters-test-points-icons',
+      'fourwings-clusters-test-clusters',
+      'fourwings-clusters-test-clusters-counts',
+    ])
+    expect(sublayers.map((layer) => layer.props.opacity)).toEqual([0.5, 0.5, 0.5])
+    expect(sublayers.map((layer) => layer.props.pickable)).toEqual([true, true, false])
+  })
+})
+
+describe('FourwingsClustersLayer tile data', () => {
+  const tile = {
+    index: { x: 1, y: 1, z: 3 },
+    url: 'https://example.com/3/1/1?{{type}}',
+    signal: { aborted: false },
+  } as any
+
+  beforeEach(() => {
+    vi.mocked(fetchFourwingsTileBuffers).mockResolvedValue({
+      buffers: [new ArrayBuffer(1)],
+      headers: {},
+    } as any)
+    vi.mocked(parse).mockResolvedValue([point('1', 0, 0)])
+  })
+
+  it('returns the parsed clusters', async () => {
+    await expect(makeLayer()._getTileData!(tile)).resolves.toHaveLength(1)
+  })
+
+  // the setState also marks the layer for update, which the app's loaded state depends on
+  it('resets viewportLoaded on every fetch, even when already false', async () => {
+    const layer = makeLayer()
+    const setState = vi.spyOn(layer, 'setState')
+    await layer._getTileData!(tile)
+    expect(setState).toHaveBeenCalledWith({ viewportLoaded: false })
+  })
+
+  it('drops a response that lands after the cluster mode changed', async () => {
+    const layer = makeLayer()
+    const pending = layer._getTileData!(tile)
+    ;(layer as any).context.viewport = { zoom: 6 }
+    await expect(pending).resolves.toBeNull()
+  })
+
+  it('drops a response that lands after temporal aggregation toggled', async () => {
+    const layer = makeLayer()
+    const pending = layer._getTileData!(tile)
+    ;(layer as any).props = { ...layer.props, temporalAggregation: true }
+    await expect(pending).resolves.toBeNull()
   })
 })

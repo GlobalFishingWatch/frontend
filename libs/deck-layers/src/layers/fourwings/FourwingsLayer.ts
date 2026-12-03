@@ -82,11 +82,8 @@ export class FourwingsLayer extends CompositeLayer<FourwingsLayerProps & TileLay
   }
 
   get isHeatmapVisualizationMode(): boolean {
-    return (
-      this.props.visualizationMode !== undefined &&
-      (this.props.visualizationMode?.includes(HEATMAP_ID) ||
-        this.props.visualizationMode?.includes(FOOTPRINT_ID))
-    )
+    const mode = this.getMode()
+    return mode.includes(HEATMAP_ID) || mode.includes(FOOTPRINT_ID)
   }
 
   get debounceTime() {

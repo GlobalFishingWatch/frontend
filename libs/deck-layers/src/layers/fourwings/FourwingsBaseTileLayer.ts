@@ -1,6 +1,11 @@
 import { CompositeLayer } from '@deck.gl/core'
 import type { _TileLoadProps as TileLoadProps, TileLayerProps } from '@deck.gl/geo-layers'
 
+import type {
+  FourwingsFeature,
+  FourwingsValuesAndStartFrameFeature,
+} from '@globalfishingwatch/deck-loaders'
+
 import type { GetViewportDataParams } from './fourwings.types'
 import { EMPTY_FOURWINGS_TILE_DATA, getViewportFeatures } from './fourwings-tile.utils'
 import type { FourwingsTileLayer } from './FourwingsTileLayer'
@@ -11,13 +16,16 @@ export type FourwingsBaseTileLayerState = {
 }
 
 /**
- * Shared by the fourwings layers that render a `FourwingsTileLayer`: heatmap, static heatmap,footprint and vectors.
- * Subclasses fetch the tile data and say what keys it; this class owns
+ * Shared by the fourwings layers that fetch their own tiles: heatmap, static heatmap, footprint,
+ * vectors and clusters. Subclasses fetch the tile data and say what keys it; this class owns
  * error and viewport-loaded state, stale-response handling and reading back the loaded data.
+ * Clusters keeps its data in state, so it overrides the readers.
  */
 export abstract class FourwingsBaseTileLayer<
   PropsT extends Partial<TileLayerProps> = Partial<TileLayerProps>,
   StateT extends FourwingsBaseTileLayerState = FourwingsBaseTileLayerState,
+  /** What the readers return: cells, or the clusters' points */
+  FeatureT = FourwingsFeature,
 > extends CompositeLayer<PropsT> {
   static layerName = 'FourwingsBaseTileLayer'
   declare state: StateT
@@ -71,11 +79,17 @@ export abstract class FourwingsBaseTileLayer<
     return this.getLayerInstance()?.getVisibleTilesData() ?? []
   }
 
-  getData() {
-    return this.getTilesData().flat()
+  getData(): FeatureT[] {
+    return this.getTilesData().flat() as FeatureT[]
   }
 
-  getViewportData(params = {} as GetViewportDataParams) {
-    return getViewportFeatures(this.context.viewport, this.getData(), params)
+  getViewportData(
+    params = {} as GetViewportDataParams
+  ): FeatureT[] | FourwingsValuesAndStartFrameFeature[] {
+    return getViewportFeatures(
+      this.context.viewport,
+      this.getData() as FourwingsFeature[],
+      params
+    ) as FeatureT[] | FourwingsValuesAndStartFrameFeature[]
   }
 }

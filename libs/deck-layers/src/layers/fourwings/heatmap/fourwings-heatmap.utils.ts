@@ -27,6 +27,7 @@ import {
 import { getSteps, removeOutliers } from '#layers/fourwings/fourwings.stats'
 import type {
   FourwingsColorDomainWithExtent,
+  FourwingsColorObject,
   FourwingsDeckSublayer,
   FourwingsDeckVectorSublayer,
   FourwingsRampFit,
@@ -405,6 +406,14 @@ export const filterCellsByBounds = (cells: TileCell[], bounds: Bounds) => {
 }
 
 export const EMPTY_CELL_COLOR: Color = [0, 0, 0, 0]
+
+export function setCellColor(target: number[], { r, g, b, a }: FourwingsColorObject): Color {
+  target[0] = r
+  target[1] = g
+  target[2] = b
+  target[3] = a * 255
+  return target as [number, number, number, number]
+}
 
 export function isSublayerValueVisible(
   value: number | undefined | null,
