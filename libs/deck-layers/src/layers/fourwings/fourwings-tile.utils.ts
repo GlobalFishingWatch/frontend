@@ -2,13 +2,11 @@ import type { PickingInfo, Viewport } from '@deck.gl/core'
 import type { _Tile2DHeader as Tile2DHeader } from '@deck.gl/geo-layers'
 
 import type { Bounds } from '@globalfishingwatch/data-transforms'
-import { filterFeaturesByBounds, isFeatureInBounds } from '@globalfishingwatch/data-transforms'
-import type {
-  FourwingsFeature,
-  FourwingsValuesAndStartFrameFeature,
-} from '@globalfishingwatch/deck-loaders'
+import { isFeatureInBounds } from '@globalfishingwatch/data-transforms'
+import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 import { assignFourwingsFeaturesByteLength } from '@globalfishingwatch/deck-loaders'
 
+import { getViewportBounds } from '#layers/_shared/tiles.utils'
 import type {
   FourwingsHeatmapLayerProps,
   FourwingsHeatmapPickingInfo,
@@ -25,11 +23,7 @@ import {
   MAX_POSITIONS_PER_TILE_SUPPORTED,
   MAX_POSITIONS_PER_TILE_VISUALIZED,
 } from './fourwings.config'
-import type {
-  FourwingsDeckSublayer,
-  FourwingsDeckVectorSublayer,
-  GetViewportDataParams,
-} from './fourwings.types'
+import type { FourwingsDeckSublayer, FourwingsDeckVectorSublayer } from './fourwings.types'
 import { getIntervalFrames } from './fourwings.utils'
 
 /** Reused for stale/aborted tile loads so Tileset2D always sees a finite byteLength. */
@@ -188,38 +182,6 @@ export function getAreTilePositionsAvailable({
       aggregationOperation,
     })
   )
-}
-
-export function getViewportBounds(viewport: Viewport): Bounds {
-  const [west, north] = viewport.unproject([0, 0])
-  const [east, south] = viewport.unproject([viewport.width, viewport.height])
-  return { north, south, west, east }
-}
-
-/** Whole cells, unless `onlyValuesAndStartFrame` asks for the slimmer shape */
-export function getViewportFeatures(
-  viewport: Viewport,
-  features: FourwingsFeature[] | undefined,
-  params?: { onlyValuesAndStartFrame?: false }
-): FourwingsFeature[]
-export function getViewportFeatures(
-  viewport: Viewport,
-  features: FourwingsFeature[] | undefined,
-  params?: GetViewportDataParams
-): FourwingsFeature[] | FourwingsValuesAndStartFrameFeature[]
-export function getViewportFeatures(
-  viewport: Viewport,
-  features: FourwingsFeature[] | undefined,
-  params: GetViewportDataParams = {}
-) {
-  if (!features?.length) {
-    return []
-  }
-  return filterFeaturesByBounds({
-    features,
-    bounds: getViewportBounds(viewport),
-    ...params,
-  }) as FourwingsFeature[] | FourwingsValuesAndStartFrameFeature[]
 }
 
 type CacheKeySublayer = Partial<

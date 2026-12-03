@@ -37,14 +37,13 @@ import {
 } from '#config/colors.config'
 import { IS_TEST_ENV, PATH_BASENAME } from '#config/layers.config'
 import { LayerGroup } from '#config/sort.config'
-import { getTilesFeaturesInWGS84 } from '#layers/_shared/tiles.utils'
+import { getTilesFeaturesInWGS84, getViewportBounds } from '#layers/_shared/tiles.utils'
 import {
   FOURWINGS_MAX_ZOOM,
   HEATMAP_API_TILES_URL,
   MAX_ZOOM_TO_CLUSTER_POINTS,
   POSITIONS_VISUALIZATION_MAX_ZOOM,
 } from '#layers/fourwings/fourwings.config'
-import { getViewportBounds } from '#layers/fourwings/fourwings-tile.utils'
 import { FourwingsBaseTileLayer } from '#layers/fourwings/FourwingsBaseTileLayer'
 import { fetchFourwingsTileBuffers } from '#layers/fourwings/heatmap/fourwings-heatmap.fetch'
 import { getURLFromTemplate } from '#layers/fourwings/heatmap/fourwings-heatmap.utils'

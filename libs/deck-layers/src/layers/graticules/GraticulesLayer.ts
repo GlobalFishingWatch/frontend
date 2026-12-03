@@ -20,7 +20,7 @@ import type {
   GraticulesLayerProps,
   GraticulesLayerState,
 } from './graticules.types'
-import { checkScaleRankByViewport } from './graticules.utils'
+import { checkScaleRankByBounds } from './graticules.utils'
 
 const defaultProps: DefaultProps<GraticulesLayerProps> = {
   color: '#fff',
@@ -29,7 +29,7 @@ const defaultProps: DefaultProps<GraticulesLayerProps> = {
 export class GraticulesLayer<PropsT = Record<string, unknown>> extends CompositeLayer<
   GraticulesLayerProps & PropsT
 > {
-  static layerName = 'ContextLayer'
+  static layerName = 'GraticulesLayer'
   static defaultProps = defaultProps
   declare state: GraticulesLayerState
 
@@ -37,6 +37,7 @@ export class GraticulesLayer<PropsT = Record<string, unknown>> extends Composite
     super.initializeState(context)
     this.state = {
       viewportHash: getViewportHash({ viewport: context.viewport }),
+      bounds: context.viewport.getBounds(),
       data: generateGraticulesFeatures(),
     }
   }
@@ -53,28 +54,29 @@ export class GraticulesLayer<PropsT = Record<string, unknown>> extends Composite
   updateState({ context }: UpdateParameters<this>) {
     this.setState({
       viewportHash: getViewportHash({ viewport: context.viewport }),
+      bounds: context.viewport.getBounds(),
     })
   }
 
   _getLineWidth: Accessor<GeoJsonProperties, number> = (d) => {
-    return checkScaleRankByViewport(d as GraticulesFeature, this.context.viewport)
+    return checkScaleRankByBounds(d as GraticulesFeature, this.state.bounds)
       ? this.props.thickness || 1
       : 0
   }
 
   _getLabel: AccessorFunction<GeoJsonProperties, string> = (d) => {
     if (d?.properties.label === '0') {
-      const bounds = this.context.viewport.getBounds()
+      const { bounds } = this.state
       const lonDelta = Math.abs(bounds[0] - bounds[2])
       return lonDelta >= 360 && d?.properties.type === 'lat' ? '' : d?.properties.label
     }
-    return checkScaleRankByViewport(d as GraticulesFeature, this.context.viewport)
+    return checkScaleRankByBounds(d as GraticulesFeature, this.state.bounds)
       ? d?.properties.label
       : ''
   }
 
   _getLabelPosition: AccessorFunction<GeoJsonProperties, Position> = (d) => {
-    const bounds = this.context.viewport.getBounds()
+    const { bounds } = this.state
     return d?.properties.type === 'lat'
       ? [bounds[0], d?.geometry.coordinates[0][1]]
       : [d?.geometry.coordinates[0][0], bounds[3]]

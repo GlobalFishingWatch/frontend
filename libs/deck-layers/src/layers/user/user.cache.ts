@@ -14,8 +14,11 @@ export function cloneArrayBuffer(buffer: ArrayBuffer): ArrayBuffer {
   }
 }
 
-export const responseCache = new Map<string, ResponseCacheEntry>()
+const responseCache = new Map<string, ResponseCacheEntry>()
 const CACHE_EXPIRY_MS = 20 * 60 * 1000 // 20 minutes
+
+const isExpired = (entry: ResponseCacheEntry, now = Date.now()) =>
+  now - entry.timestamp >= CACHE_EXPIRY_MS
 
 export function generateCacheKey(url: string): string {
   const urlObj = new URL(url)
@@ -23,41 +26,33 @@ export function generateCacheKey(url: string): string {
   return urlObj.toString()
 }
 
-export function isCacheValid(entry: ResponseCacheEntry): boolean {
-  return Date.now() - entry.timestamp < CACHE_EXPIRY_MS
-}
-
+/** A copy of the cached response, or null when missing or expired */
 export function getCachedResponse(cacheKey: string): ArrayBuffer | null {
-  const cachedEntry = responseCache.get(cacheKey)
-  if (cachedEntry && isCacheValid(cachedEntry)) {
-    return cloneArrayBuffer(cachedEntry.response)
+  const entry = responseCache.get(cacheKey)
+  if (!entry) {
+    return null
   }
-  return null
+  if (isExpired(entry)) {
+    responseCache.delete(cacheKey)
+    return null
+  }
+  return cloneArrayBuffer(entry.response)
 }
 
-export function clearExpiredCache(): void {
+/**
+ * Stores a copy, so the caller can hand the original to a parser that detaches it. Drops every
+ * expired entry on the way: no timer, so nothing runs at import time (SSR, tests).
+ */
+export function setCachedResponse(cacheKey: string, response: ArrayBuffer) {
   const now = Date.now()
-  for (const [key, entry] of responseCache.entries()) {
-    if (now - entry.timestamp >= CACHE_EXPIRY_MS) {
+  for (const [key, entry] of responseCache) {
+    if (isExpired(entry, now)) {
       responseCache.delete(key)
     }
   }
+  responseCache.set(cacheKey, { response: cloneArrayBuffer(response), timestamp: now })
 }
 
 export function clearCache(): void {
   responseCache.clear()
-}
-
-// Periodic cleanup of expired cache entries
-let cleanupInterval: NodeJS.Timeout | null = null
-export function startCacheCleanup(): void {
-  if (cleanupInterval) return
-  cleanupInterval = setInterval(clearExpiredCache, CACHE_EXPIRY_MS)
-}
-
-export function stopCacheCleanup(): void {
-  if (cleanupInterval) {
-    clearInterval(cleanupInterval)
-    cleanupInterval = null
-  }
 }

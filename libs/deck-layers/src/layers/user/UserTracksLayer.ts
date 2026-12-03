@@ -6,7 +6,6 @@ import { parse } from '@loaders.gl/core'
 
 import { GFWAPI } from '@globalfishingwatch/api-client'
 import type { TrackSegment } from '@globalfishingwatch/api-types'
-import type { Bbox } from '@globalfishingwatch/data-transforms'
 import {
   COORDINATE_PROPERTY_TIMESTAMP,
   geoJSONToSegments,
@@ -33,16 +32,10 @@ import { LayerGroup } from '#config/sort.config'
 import type { ContextFeature, ContextSublayerCallbackParams } from '#layers/context/context.types'
 import { getContextId } from '#layers/context/context.utils'
 import { DEFAULT_HIGHLIGHT_COLOR_VEC } from '#layers/vessel/vessel.config'
-import { getNarrowestLonSpan } from '#layers/vessel/VesselTrackPathLayer'
 import { getLayerGroupOffset, getUTCDateTime, hexToDeckColor } from '#utils'
+import { createLonLatBounds, extendLonLatBounds, lonLatBoundsToBbox } from '#utils/bounds'
 
-import {
-  cloneArrayBuffer,
-  generateCacheKey,
-  getCachedResponse,
-  responseCache,
-  startCacheCleanup,
-} from './user.cache'
+import { generateCacheKey, getCachedResponse, setCachedResponse } from './user.cache'
 import type {
   UserLayerPickingInfo,
   UserLayerPickingObject,
@@ -202,9 +195,6 @@ type UserTracksLayerState = {
 
 const emptyHighlightedFeatures = [] as UserLayerPickingObject[]
 
-// Start cleanup when module loads
-startCacheCleanup()
-
 export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerProps> {
   static layerName = 'UserTracksLayer'
   static defaultProps = defaultProps
@@ -303,7 +293,7 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
     if (!property || !feature) {
       return undefined
     }
-    const properties = feature.properties as any
+    const properties = feature.properties
     const featureValue = properties?.[property]
     if (featureValue !== undefined) {
       return featureValue
@@ -373,10 +363,12 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
       loadOptions?: any
     }
   ) => {
+    // What this request is for: a filter change while it is in flight makes its result stale
+    const dataKey = this.state.dataKey
     const cacheKey = generateCacheKey(url)
     const cachedResponse = getCachedResponse(cacheKey)
     if (cachedResponse) {
-      return await this._processResponse(cachedResponse, loadOptions)
+      return await this._processResponse(cachedResponse, loadOptions, dataKey)
     }
 
     const response = await GFWAPI.fetch<any>(url, {
@@ -384,17 +376,12 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
       method: 'GET',
       responseType: 'arrayBuffer',
     })
+    setCachedResponse(cacheKey, response)
 
-    // Clone and store the response in cache to avoid detached ArrayBuffer issues
-    responseCache.set(cacheKey, {
-      response: cloneArrayBuffer(response),
-      timestamp: Date.now(),
-    })
-
-    return await this._processResponse(response, loadOptions)
+    return await this._processResponse(response, loadOptions, dataKey)
   }
 
-  _processResponse = async (response: ArrayBuffer, loadOptions: any) => {
+  _processResponse = async (response: ArrayBuffer, loadOptions: any, dataKey?: string) => {
     // TODO: support multiple sublayers
     const filters = this.props.layers?.[0]?.sublayers?.[0]?.filters
     const filterOperators = this.props.layers?.[0]?.sublayers?.[0]?.filterOperators
@@ -429,9 +416,14 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
       }
     }
 
+    // updateState moved dataKey on since this request started: its sublayer is gone, and
+    // writing its data would replace the newer request's for good
+    if (dataKey !== this.state.dataKey) {
+      return lods[0].binary
+    }
     const lodIndex = this._getLodIndex()
     this.setState({
-      dataKey: this._getDataKey(),
+      dataKey,
       rawData: data,
       rawDataIndexes,
       pathFeatureIndexes,
@@ -489,13 +481,7 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
     const startDate = params?.startDate ? getUTCDateTime(params.startDate).toMillis() : undefined
     const endDate = params?.endDate ? getUTCDateTime(params.endDate).toMillis() : undefined
 
-    let minLon = Infinity
-    let maxLon = -Infinity
-    let minLat = Infinity
-    let maxLat = -Infinity
-    let minShiftedLon = Infinity
-    let maxShiftedLon = -Infinity
-
+    const bounds = createLonLatBounds()
     const addLine = (coordinates: number[][], timestamps?: number[]) => {
       for (let i = 0; i < coordinates.length; i++) {
         const timestamp = timestamps?.[i]
@@ -503,15 +489,7 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
           if (startDate && timestamp < startDate) continue
           if (endDate && timestamp > endDate) continue
         }
-        const longitude = coordinates[i][0]
-        const latitude = coordinates[i][1]
-        const shiftedLon = longitude < 0 ? longitude + 360 : longitude
-        if (longitude < minLon) minLon = longitude
-        if (longitude > maxLon) maxLon = longitude
-        if (latitude < minLat) minLat = latitude
-        if (latitude > maxLat) maxLat = latitude
-        if (shiftedLon < minShiftedLon) minShiftedLon = shiftedLon
-        if (shiftedLon > maxShiftedLon) maxShiftedLon = shiftedLon
+        extendLonLatBounds(bounds, coordinates[i][0], coordinates[i][1])
       }
     }
 
@@ -525,10 +503,7 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
       }
     }
 
-    if (minLon === Infinity) return null
-
-    const [west, east] = getNarrowestLonSpan(minLon, maxLon, minShiftedLon, maxShiftedLon)
-    return [west, minLat, east, maxLat] as Bbox
+    return lonLatBoundsToBbox(bounds)
   }
 
   _getColor = (

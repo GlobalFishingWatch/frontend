@@ -11,6 +11,7 @@ import type { FourwingsFeature, FourwingsInterval } from '@globalfishingwatch/de
 import { FourwingsVectorsLoader, getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
 
 import { IS_TEST_ENV } from '#config/layers.config'
+import { getViewportFeatures } from '#layers/_shared/tiles.utils'
 import {
   DYNAMIC_RAMP_VECTOR_CHANGE_THRESHOLD,
   HEATMAP_API_TILES_URL,
@@ -27,7 +28,6 @@ import { getFourwingsChunk, getIntervalFrames } from '#layers/fourwings/fourwing
 import {
   EMPTY_FOURWINGS_TILE_DATA,
   getSublayersCacheKey,
-  getViewportFeatures,
 } from '#layers/fourwings/fourwings-tile.utils'
 import { FourwingsBaseTileLayer } from '#layers/fourwings/FourwingsBaseTileLayer'
 import { FourwingsTileLayer } from '#layers/fourwings/FourwingsTileLayer'

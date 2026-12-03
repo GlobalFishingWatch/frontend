@@ -36,12 +36,13 @@ export const getRulerLengthLabel = (
   return `${lengthKmFormatted}km - ${lengthNmiFormatted}nm`
 }
 
+/** `line` is the ruler's `getGreatCircleMultiLine`, passed in so it is computed once */
 export const getRulerStartAndEndPoints = (
   ruler: RulerData,
+  line: Feature<LineString | MultiLineString>,
   unit?: RulerUnit
 ): Feature<Point, RulerPointProperties>[] => {
   const { start, end, id } = getRulerCoordsPairs(ruler)
-  const line = getGreatCircleMultiLine(ruler)
   const lengthLabel = getRulerLengthLabel(line, unit)
   return [
     point(start, { id, order: 'start', lengthLabel }),

@@ -9,7 +9,6 @@ import { LayerGroup } from '#config/sort.config'
 import { getLayerGroupOffset } from '#utils'
 
 import type {
-  RulerData,
   RulerPickingInfo,
   RulerPickingObject,
   RulerPointProperties,
@@ -28,12 +27,6 @@ const RULERS_COLOR = [255, 170, 0, 255] as Color
 const defaultProps: DefaultProps<RulersLayerProps> = {
   rulers: [],
   color: RULERS_COLOR,
-}
-
-const getRulersLines = (rulers: RulerData[]) => {
-  return rulers.flatMap((ruler: RulerData) => {
-    return getGreatCircleMultiLine(ruler)
-  })
 }
 
 const getRulersLinesLabels = (lines: Feature<LineString | MultiLineString>[], unit?: RulerUnit) => {
@@ -64,9 +57,11 @@ export class RulersLayer extends CompositeLayer<RulersLayerProps> {
 
     if (!hasRulerStartAndEnd(rulers)) return null
 
-    const rulersLines = getRulersLines(rulers)
+    const rulersLines = rulers.map(getGreatCircleMultiLine)
     const rulersLabels = getRulersLinesLabels(rulersLines, unit)
-    const rulersPoints = rulers.flatMap((ruler) => getRulerStartAndEndPoints(ruler, unit))
+    const rulersPoints = rulers.flatMap((ruler, index) =>
+      getRulerStartAndEndPoints(ruler, rulersLines[index], unit)
+    )
 
     const lineLayer = new GeoJsonLayer(
       this.getSubLayerProps({

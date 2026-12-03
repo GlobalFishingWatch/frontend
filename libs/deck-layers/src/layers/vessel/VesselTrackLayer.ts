@@ -49,28 +49,21 @@ export class VesselTrackLayer extends CompositeLayer<VesselTrackLayerProps> {
     }
     if (this.state.points?.length && info.coordinate) {
       let closestPoint: TrackPoint | undefined
-      let nextPoint: TrackPoint | undefined
       if (info.sourceLayer instanceof VesselTrackPositionLayer) {
         const pointIndex = (info.object?.properties as { pointIndex?: number })?.pointIndex
         closestPoint = pointIndex !== undefined ? this.state.points[pointIndex] : undefined
-        nextPoint = pointIndex !== undefined ? this.state.points[pointIndex + 1] : undefined
         object.interactionType = 'point'
       } else {
         const nearestIds = around(this.state.pointIndex, info.coordinate[0], info.coordinate[1], 1)
         closestPoint = this.state.points[nearestIds[0]]
-        nextPoint = this.state.points[nearestIds[0] + 1]
       }
       if (closestPoint) {
+        // updateState already computed the course within each segment, so it never bridges a
+        // gap or another track.
         object.timestamp = closestPoint.timestamp || undefined
-        if (nextPoint) {
-          const pointBearing =
-            (info.object?.properties as any)?.course ||
-            rhumbBearing(
-              [closestPoint.longitude, closestPoint.latitude] as Position,
-              [nextPoint.longitude, nextPoint.latitude] as Position
-            )
-          object.course = pointBearing
-        }
+        object.course = closestPoint.course ?? undefined
+        object.speed = closestPoint.speed ?? undefined
+        object.depth = closestPoint.elevation ?? undefined
       }
     }
     return { ...info, object }
@@ -89,56 +82,46 @@ export class VesselTrackLayer extends CompositeLayer<VesselTrackLayerProps> {
         endTime: this.props.endTime,
         gapSegmentThreshold: this.props.gapSegmentThreshold,
       })
-      if (segments?.length) {
-        // getSegments already splits the track at gaps, so compute the course per segment:
-        // it resets at every gap boundary and never bridges a hidden gap.
-        const pointsWithCourse = segments.flatMap((segment) => {
-          if (!segment.length) return []
-          return segment.flatMap((point, index) => {
-            if (index < segment.length - 1) {
-              const nextPoint = segment[index + 1]
-              if (
-                nextPoint.latitude === point.latitude &&
-                nextPoint.longitude === point.longitude
-              ) {
-                return []
-              }
-              if (
-                point.longitude &&
-                point.latitude &&
-                nextPoint?.longitude &&
-                nextPoint?.latitude
-              ) {
-                try {
-                  const course = rhumbBearing(
-                    [point.longitude, point.latitude] as Position,
-                    [nextPoint.longitude, nextPoint.latitude] as Position
-                  )
-                  return { ...point, course }
-                } catch {
-                  return []
-                }
-              }
+      // getSegments already splits the track at gaps, so compute the course per segment:
+      // it resets at every gap boundary and never bridges a hidden gap.
+      const pointsWithCourse = (segments || []).flatMap((segment) => {
+        if (!segment.length) return []
+        return segment.flatMap((point, index) => {
+          if (index < segment.length - 1) {
+            const nextPoint = segment[index + 1]
+            if (nextPoint.latitude === point.latitude && nextPoint.longitude === point.longitude) {
               return []
             }
-            return { ...point, course: 0 }
-          })
+            if (point.longitude && point.latitude && nextPoint?.longitude && nextPoint?.latitude) {
+              try {
+                const course = rhumbBearing(
+                  [point.longitude, point.latitude] as Position,
+                  [nextPoint.longitude, nextPoint.latitude] as Position
+                )
+                return { ...point, course }
+              } catch {
+                return []
+              }
+            }
+            return []
+          }
+          return { ...point, course: 0 }
         })
-        if (pointsWithCourse.length) {
-          this.setState({
-            points: pointsWithCourse,
-            pointIndex: new KDBush(pointsWithCourse.length),
-            positions: getPositions(pointsWithCourse, {
-              startTime: this.props.startTime,
-              endTime: this.props.endTime,
-            }),
-          })
-          pointsWithCourse.forEach(({ longitude, latitude }) => {
-            this.state.pointIndex.add(longitude!, latitude!)
-          })
-          this.state.pointIndex.finish()
-        }
-      }
+      })
+      // Always replace the state, so an empty range clears the previous positions.
+      const pointIndex = new KDBush(pointsWithCourse.length)
+      pointsWithCourse.forEach(({ longitude, latitude }) => {
+        pointIndex.add(longitude!, latitude!)
+      })
+      pointIndex.finish()
+      this.setState({
+        points: pointsWithCourse,
+        pointIndex,
+        positions: getPositions(pointsWithCourse, {
+          startTime: this.props.startTime,
+          endTime: this.props.endTime,
+        }),
+      })
     }
   }
 

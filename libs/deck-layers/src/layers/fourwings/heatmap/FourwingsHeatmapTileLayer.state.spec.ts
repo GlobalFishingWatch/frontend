@@ -5,6 +5,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { makeLayer as makeTestLayer, setProps } from '#test-utils/layers'
+
 import { FourwingsComparisonMode } from './fourwings-heatmap.types'
 import { FourwingsHeatmapTileLayer } from './FourwingsHeatmapTileLayer'
 
@@ -23,19 +25,11 @@ const baseProps = {
 } as any
 
 function makeLayer(props: Record<string, unknown> = {}, zoom = 3) {
-  const layer = new FourwingsHeatmapTileLayer({ ...baseProps, ...props }) as any
-  layer.context = { viewport: { zoom } }
-  layer.setState = (partial: object) => Object.assign(layer.state, partial)
-  layer.initializeState(layer.context)
-  return layer
-}
-
-function setProps(layer: any, partial: Record<string, unknown>) {
-  const next = Object.create(Object.getPrototypeOf(layer.props))
-  Object.assign(next, layer.props, partial)
-  const oldProps = layer.props
-  layer.props = next
-  return { props: next, oldProps }
+  return makeTestLayer(
+    FourwingsHeatmapTileLayer,
+    { ...baseProps, ...props },
+    { viewport: { zoom } }
+  )
 }
 
 function runUpdateColorDomain(layer: any, domain: object) {

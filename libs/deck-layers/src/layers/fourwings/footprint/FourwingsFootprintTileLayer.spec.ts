@@ -31,7 +31,7 @@ const viewport = {
   zoom: 3,
   width: 100,
   height: 100,
-  unproject: ([x]: number[]) => (x === 0 ? [-10, 10] : [10, -10]),
+  getBounds: () => [-10, -10, 10, 10],
 }
 
 function makeLayer(props: Record<string, unknown> = {}) {

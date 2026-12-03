@@ -8,6 +8,8 @@ import type {
   FourwingsPositionFeature,
 } from '@globalfishingwatch/deck-loaders'
 
+import { getViewportFeatures } from '#layers/_shared/tiles.utils'
+
 import type { FourwingsFootprintTileLayerProps } from './footprint/fourwings-footprint.types'
 import { FourwingsFootprintTileLayer } from './footprint/FourwingsFootprintTileLayer'
 import {
@@ -31,7 +33,6 @@ import type {
   FourwingsVisualizationMode,
   GetViewportDataParams,
 } from './fourwings.types'
-import { getViewportFeatures } from './fourwings-tile.utils'
 
 export type HighlightedTimeMillis = { start?: number; end?: number }
 

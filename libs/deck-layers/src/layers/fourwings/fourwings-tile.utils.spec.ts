@@ -8,8 +8,6 @@ import { FourwingsAggregationOperation } from './heatmap/fourwings-heatmap.types
 import {
   getAreTilePositionsAvailable,
   getSublayersCacheKey,
-  getViewportBounds,
-  getViewportFeatures,
   isTilePositionsOverLimit,
 } from './fourwings-tile.utils'
 
@@ -17,7 +15,7 @@ import {
 const viewport = {
   width: 100,
   height: 100,
-  unproject: ([x]: number[]) => (x === 0 ? [-180, 90] : [180, -90]),
+  getBounds: () => [-180, -90, 180, 90],
 } as unknown as Viewport
 
 // Only the cell's own bounds are checked, so a single coordinate pair is enough geometry.
@@ -135,7 +133,7 @@ describe('getAreTilePositionsAvailable', () => {
     const narrowViewport = {
       width: 100,
       height: 100,
-      unproject: ([x]: number[]) => (x === 0 ? [-10, 10] : [10, -10]),
+      getBounds: () => [-10, -10, 10, 10],
     } as unknown as Viewport
     const params = { tilesData, ...frames, maxPositions: 250, maxSupportedPositions: 500 }
     expect(
@@ -157,7 +155,7 @@ describe('getAreTilePositionsAvailable', () => {
     const narrowViewport = {
       width: 100,
       height: 100,
-      unproject: ([x]: number[]) => (x === 0 ? [-10, 10] : [10, -10]),
+      getBounds: () => [-10, -10, 10, 10],
     } as unknown as Viewport
     expect(
       getAreTilePositionsAvailable({
@@ -170,31 +168,6 @@ describe('getAreTilePositionsAvailable', () => {
     expect(
       getAreTilePositionsAvailable({ tilesData, viewport, ...frames, maxPositions: 250 })
     ).toBe(false)
-  })
-})
-
-describe('getViewportBounds', () => {
-  it('reads the bounds from the viewport corners', () => {
-    expect(getViewportBounds(viewport)).toEqual({ north: 90, south: -90, west: -180, east: 180 })
-  })
-})
-
-describe('getViewportFeatures', () => {
-  const smallViewport = {
-    width: 100,
-    height: 100,
-    unproject: ([x]: number[]) => (x === 0 ? [-10, 10] : [10, -10]),
-  } as unknown as Viewport
-
-  it('keeps only the cells inside the viewport', () => {
-    const inside = cell([[1]], { lon: 1, lat: 1 })
-    const outside = cell([[1]], { lon: 50, lat: 50 })
-    expect(getViewportFeatures(smallViewport, [inside, outside])).toEqual([inside])
-  })
-
-  it('is empty without features', () => {
-    expect(getViewportFeatures(smallViewport, undefined)).toEqual([])
-    expect(getViewportFeatures(smallViewport, [])).toEqual([])
   })
 })
 

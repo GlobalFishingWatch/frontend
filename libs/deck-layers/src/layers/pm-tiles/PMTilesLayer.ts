@@ -54,8 +54,9 @@ export class PMTilesLayer<DataT = any> extends TileLayer<DataT, PMTileLayerProps
     this.setState({ pmtiles: null })
   }
 
-  updateState({ props, changeFlags }: UpdateParameters<this>) {
-    super.updateState({ props, changeFlags } as any)
+  updateState(params: UpdateParameters<this>) {
+    super.updateState(params)
+    const { changeFlags } = params
 
     if (changeFlags.dataChanged && this.props.data) {
       this.setState({ pmtiles: new PMTiles(new HeadCachedSource(this.props.data)) })

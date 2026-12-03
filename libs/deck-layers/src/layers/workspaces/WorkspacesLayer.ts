@@ -12,7 +12,7 @@ import type {
 } from './workspaces.types'
 
 export class WorkspacesLayer extends CompositeLayer<WorkspacesLayerProps> {
-  static layerName = 'ContextLayer'
+  static layerName = 'WorkspacesLayer'
   static defaultProps = {}
 
   getPickingInfo({ info }: { info: PickingInfo<WorkspacesFeature> }): WorkspacesPickingInfo {

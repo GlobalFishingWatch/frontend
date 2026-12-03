@@ -206,7 +206,7 @@ export class LabelLayer<DataT = unknown> extends CompositeLayer<
       new SharedAtlasTextLayer(
         this.props,
         this.getSubLayerProps({
-          id: `${this.props.id}-text`,
+          id: 'text',
           updateTriggers: this.props.updateTriggers,
         }),
         {

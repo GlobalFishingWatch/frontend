@@ -6,8 +6,10 @@ import type {
   FourwingsValuesAndStartFrameFeature,
 } from '@globalfishingwatch/deck-loaders'
 
+import { getViewportFeatures } from '#layers/_shared/tiles.utils'
+
 import type { GetViewportDataParams } from './fourwings.types'
-import { EMPTY_FOURWINGS_TILE_DATA, getViewportFeatures } from './fourwings-tile.utils'
+import { EMPTY_FOURWINGS_TILE_DATA } from './fourwings-tile.utils'
 import type { FourwingsTileLayer } from './FourwingsTileLayer'
 
 export type FourwingsBaseTileLayerState = {

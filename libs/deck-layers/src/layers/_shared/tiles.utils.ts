@@ -5,8 +5,22 @@ import type {
   GeoBoundingBox,
   TileLayerProps,
 } from '@deck.gl/geo-layers'
+import { TileLayer } from '@deck.gl/geo-layers'
 import { lerp, Matrix4 } from '@math.gl/core'
 import type { Feature } from 'geojson'
+
+import type { Bounds } from '@globalfishingwatch/data-transforms'
+import {
+  filterFeaturesByBounds,
+  unwrapFeatureLongitudes,
+} from '@globalfishingwatch/data-transforms'
+import type {
+  FourwingsFeature,
+  FourwingsValuesAndStartFrameFeature,
+} from '@globalfishingwatch/deck-loaders'
+
+import { fetchWithGFWAPI, GFW_MVT_LOADERS } from '#layers/_shared/api'
+import { PMTilesLayer } from '#layers/pm-tiles/PMTilesLayer'
 
 const WORLD_SIZE = 512
 
@@ -98,6 +112,33 @@ export function getPMTilesSublayerProps({
   }
 }
 
+/**
+ * Tile layer class, sublayer placement and loading props for a tiles url: a PMTiles archive, or
+ * GFW API MVT tiles loaded from `mvtUrl` (the url with any extra query params).
+ */
+export function getTileSourceProps(
+  tilesUrl: string,
+  mvtUrl = tilesUrl
+): {
+  TilesLayer: typeof TileLayer
+  getSublayerProps: typeof getMVTSublayerProps | typeof getPMTilesSublayerProps
+  loaderProps: Pick<TileLayerProps, 'data' | 'loaders' | 'fetch'>
+} {
+  if (isPMTilesUrl(tilesUrl)) {
+    return {
+      TilesLayer: PMTilesLayer as typeof TileLayer,
+      getSublayerProps: getPMTilesSublayerProps,
+      loaderProps: { data: tilesUrl },
+    }
+  }
+  return {
+    TilesLayer: TileLayer,
+    getSublayerProps: getMVTSublayerProps,
+    // Through GFWAPI so a 401/403 (e.g. expired token on a private dataset) refreshes and retries
+    loaderProps: { data: mvtUrl, loaders: GFW_MVT_LOADERS, fetch: fetchWithGFWAPI },
+  }
+}
+
 // copied from deck.gl geo-layers/src/mvt-layer/coordinate-transform as it not exported
 export function transformCoordinates(geometry: any, bbox: GeoBoundingBox, viewport: Viewport) {
   const nw = viewport.projectFlat([bbox.west, bbox.north])
@@ -140,4 +181,81 @@ export function getTilesFeaturesInWGS84<T extends Feature>(
       transformTileCoordsToWGS84(feature, tile.bbox as GeoBoundingBox, viewport)
     )
   )
+}
+
+/**
+ * Bounding box of everything the viewport shows. `getBounds` unprojects every corner, so it stays
+ * right when the map is rotated or pitched, where the top-left and bottom-right corners are not
+ * the extremes.
+ */
+export function getViewportBounds(viewport: Viewport): Bounds {
+  const [west, south, east, north] = viewport.getBounds()
+  return { north, south, west, east }
+}
+
+/** Whole cells, unless `onlyValuesAndStartFrame` asks for the slimmer shape */
+export function getViewportFeatures(
+  viewport: Viewport,
+  features: FourwingsFeature[] | undefined,
+  params?: { onlyValuesAndStartFrame?: false }
+): FourwingsFeature[]
+export function getViewportFeatures(
+  viewport: Viewport,
+  features: FourwingsFeature[] | undefined,
+  params?: { onlyValuesAndStartFrame?: boolean }
+): FourwingsFeature[] | FourwingsValuesAndStartFrameFeature[]
+export function getViewportFeatures(
+  viewport: Viewport,
+  features: FourwingsFeature[] | undefined,
+  params: { onlyValuesAndStartFrame?: boolean } = {}
+) {
+  if (!features?.length) {
+    return []
+  }
+  return filterFeaturesByBounds({
+    features,
+    bounds: getViewportBounds(viewport),
+    ...params,
+  }) as FourwingsFeature[] | FourwingsValuesAndStartFrameFeature[]
+}
+
+/** Tiles the TileLayer selected for the current viewport */
+export function getSelectedTiles(tileLayer: unknown): Tile2DHeader[] {
+  return (
+    (tileLayer as { state?: { tileset?: { selectedTiles?: Tile2DHeader[] } } })?.state?.tileset
+      ?.selectedTiles || []
+  )
+}
+
+/**
+ * Reads the features of every tile the TileLayer selected for the current viewport, in WGS84.
+ *
+ * Deliberately not `deck.pickObjects`: GPU picking only sees a feature that rasterizes over a
+ * pixel center, so any polygon smaller than a screen pixel is invisible to it. At zoom 4 a pixel
+ * is ~10km, which silently dropped 6 of 11 features of a small-polygons dataset.
+ */
+export function getSelectedTilesFeatures<T extends Feature>(
+  tileLayer: unknown,
+  viewport: Viewport,
+  { wgs84 = false } = {}
+): T[] {
+  return getSelectedTiles(tileLayer).flatMap((tile) => {
+    // GFWMVTLoader emits a feature array in local tile coords, PMTilesSource a
+    // geojson-table (`{features}`) already in wgs84
+    const content = tile.content as T[] | { features?: T[] } | undefined
+    const features = Array.isArray(content) ? content : (content?.features ?? [])
+    if (!features.length) {
+      return []
+    }
+    if (wgs84) {
+      return features.filter(Boolean).map(unwrapFeatureLongitudes)
+    }
+    return features.flatMap((feature) =>
+      feature
+        ? unwrapFeatureLongitudes(
+            transformTileCoordsToWGS84(feature, tile.bbox as GeoBoundingBox, viewport)
+          )
+        : []
+    )
+  })
 }

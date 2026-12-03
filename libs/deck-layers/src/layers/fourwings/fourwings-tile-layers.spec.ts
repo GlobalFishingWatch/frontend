@@ -11,6 +11,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { filterFeaturesByBounds } from '@globalfishingwatch/data-transforms'
 
+import { makeLayer as makeTestLayer, setProps } from '#test-utils/layers'
+
 import { FourwingsFootprintTileLayer } from './footprint/FourwingsFootprintTileLayer'
 import {
   fetchFourwingsTileBuffers,
@@ -135,23 +137,11 @@ const viewport = {
   height: 100,
   latitude: 1,
   longitude: 1,
-  unproject: ([x]: number[]) => (x === 0 ? [-10, 10] : [10, -10]),
+  getBounds: () => [-10, -10, 10, 10],
 }
 
-/** Instance outside deck's lifecycle: enough for every method that reads props, state and context */
 function makeLayer(layerCase: LayerCase, props: Record<string, unknown> = {}) {
-  const layer = new layerCase.Layer({ id: 'test', ...layerCase.props, ...props })
-  layer.context = { viewport }
-  layer.setState = (partial: object) => Object.assign(layer.state, partial)
-  layer.initializeState(layer.context)
-  return layer
-}
-
-/** Swaps props the way a deck update would, keeping the class defaults */
-function setProps(layer: any, partial: Record<string, unknown>) {
-  const next = Object.create(Object.getPrototypeOf(layer.props))
-  Object.assign(next, layer.props, partial)
-  layer.props = next
+  return makeTestLayer(layerCase.Layer, { ...layerCase.props, ...props }, { viewport })
 }
 
 const withFirstSublayer = (layerCase: LayerCase, patch: Record<string, unknown>) => ({
