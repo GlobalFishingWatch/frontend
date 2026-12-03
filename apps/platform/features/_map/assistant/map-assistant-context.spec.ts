@@ -121,6 +121,7 @@ describe('getMapView', () => {
       features: [
         {
           ...cell(0, 0, [5]),
+          kind: 'fourwings-cell',
           category: 'activity',
           layerId: 'activity',
           startTime: 0,
