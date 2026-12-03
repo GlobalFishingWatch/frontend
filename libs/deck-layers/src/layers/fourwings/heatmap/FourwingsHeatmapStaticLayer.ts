@@ -85,7 +85,7 @@ export class FourwingsHeatmapStaticLayer extends FourwingsBaseTileLayer<
       return ''
     }
     const colorRamps = this.props.sublayers?.map(({ colorRamp }) => colorRamp).join(',')
-    return `${colorRamps}|${this.state.rampDirty}|${getSublayersRampFitHash(this.props.sublayers)}`
+    return `${colorRamps}|${this.state.rampDirty}|${this.state.viewportLoaded}|${getSublayersRampFitHash(this.props.sublayers)}`
   }
 
   _getState() {

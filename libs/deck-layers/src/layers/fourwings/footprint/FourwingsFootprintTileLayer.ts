@@ -52,7 +52,7 @@ export class FourwingsFootprintTileLayer extends FourwingsBaseTileLayer<
   }
 
   get cacheHash(): string {
-    return this._getTileDataCacheKey()
+    return `${this._getTileDataCacheKey()}|${this.viewportLoaded}`
   }
 
   _getTilesCache = () => {
