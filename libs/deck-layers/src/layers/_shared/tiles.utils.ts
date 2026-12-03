@@ -127,7 +127,7 @@ export function transformTileCoordsToWGS84<T extends Feature>(
     },
   }
 
-  return feature as T
+  return feature
 }
 
 /** Every feature of the tiles, from tile-local coordinates to WGS84, in tile order */

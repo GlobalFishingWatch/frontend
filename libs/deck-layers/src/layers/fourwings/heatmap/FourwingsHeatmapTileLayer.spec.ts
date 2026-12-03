@@ -47,7 +47,7 @@ const makeLayer = (props: Record<string, unknown> = {}) => {
     tilesCacheUpdateTimeout: null,
     tilesCache: getTileDataCache({ zoom: 0, startTime, endTime }),
     colorRanges: [],
-  } as any
+  }
   layer.state.colorRanges = layer._getColorRanges()
   return layer
 }
@@ -304,7 +304,7 @@ describe('FourwingsHeatmapTileLayer', () => {
             props: baseProps,
             onAfterUpdate: ({ layer, subLayer }) => {
               expect(subLayer).toBeInstanceOf(TileLayer)
-              const heatmapLayer = layer as FourwingsHeatmapTileLayer
+              const heatmapLayer = layer
               expect(heatmapLayer.state.tilesCache.interval).toBeDefined()
               expect(heatmapLayer.getColorRange()).toHaveLength(2)
               expect(heatmapLayer.getError()).toBe('')
@@ -318,7 +318,7 @@ describe('FourwingsHeatmapTileLayer', () => {
               compareEnd: Date.UTC(2022, 5, 1),
             },
             onAfterUpdate: ({ layer }) => {
-              const heatmapLayer = layer as FourwingsHeatmapTileLayer
+              const heatmapLayer = layer
               expect(heatmapLayer.getColorRange()).toHaveLength(1)
               expect(heatmapLayer.getFourwingsLayers()).toHaveLength(2)
             },

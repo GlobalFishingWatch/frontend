@@ -79,12 +79,13 @@ describe('FourwingsLayer', () => {
           props: baseProps,
           onAfterUpdate: ({ subLayer, layer }) => {
             expect(subLayer).toBeInstanceOf(FourwingsHeatmapTileLayer)
-            // an undefined mode renders a heatmap, so it is a heatmap mode too
-            expect((layer as FourwingsLayer).isHeatmapVisualizationMode).toBe(true)
-            expect((layer as FourwingsLayer).getMode()).toBe('heatmap')
+            // an undefined mode renders a heatmap, so it has the heatmap's chunk and interval
+            expect(layer.getChunk()?.interval).toBeDefined()
+            expect(layer.getInterval()).toBeDefined()
+            expect(layer.getMode()).toBe('heatmap')
             // the legends read getVisualizationMode, the reports read getMode
-            expect((layer as FourwingsLayer).getVisualizationMode()).toBe('heatmap')
-            expect((layer as FourwingsLayer).getResolution()).toBe('default')
+            expect(layer.getVisualizationMode()).toBe('heatmap')
+            expect(layer.getResolution()).toBe('default')
           },
         },
         {
@@ -92,9 +93,9 @@ describe('FourwingsLayer', () => {
           updateProps: { visualizationMode: HEATMAP_HIGH_RES_ID },
           onAfterUpdate: ({ subLayer, layer }) => {
             expect(subLayer).toBeInstanceOf(FourwingsHeatmapTileLayer)
-            expect((layer as FourwingsLayer).isHeatmapVisualizationMode).toBe(true)
-            expect((layer as FourwingsLayer).getResolution()).toBe('high')
-            expect((layer as FourwingsLayer).getZoomOffset()).toBe(1)
+            expect(layer.getInterval()).toBeDefined()
+            expect(layer.getResolution()).toBe('high')
+            expect(layer.getZoomOffset()).toBe(1)
           },
         },
       ],
@@ -111,8 +112,14 @@ describe('FourwingsLayer', () => {
         {
           title: 'static heatmap',
           props: { ...baseProps, static: true },
-          onAfterUpdate: ({ subLayer }) => {
+          onAfterUpdate: ({ subLayer, layer }) => {
             expect(subLayer).toBeInstanceOf(FourwingsHeatmapStaticLayer)
+            const fourwingsLayer = layer
+            // the static heatmap has no time chunks, and offers no positions
+            expect(fourwingsLayer.getChunk()).toBeUndefined()
+            expect(fourwingsLayer.getInterval()).toBeUndefined()
+            expect(fourwingsLayer.getIsPositionsAvailable()).toBe(false)
+            expect(fourwingsLayer.getViewportPositions()).toEqual([])
           },
         },
       ],
@@ -131,7 +138,7 @@ describe('FourwingsLayer', () => {
           title: 'highlight state',
           props: baseProps,
           onAfterUpdate: ({ layer }) => {
-            const fourwingsLayer = layer as FourwingsLayer
+            const fourwingsLayer = layer
             expect(fourwingsLayer._getHighlightedFeatures()).toEqual([])
             fourwingsLayer.setHighlightedFeatures([stateFeature])
             expect(fourwingsLayer._getHighlightedFeatures()).toEqual([stateFeature])

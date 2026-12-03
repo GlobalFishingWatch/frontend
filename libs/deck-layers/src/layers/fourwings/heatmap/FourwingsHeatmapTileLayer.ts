@@ -383,7 +383,7 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
           sublayer,
           tilesUrl,
           intervalCacheMode,
-        }) as string,
+        }),
     })
   }
 

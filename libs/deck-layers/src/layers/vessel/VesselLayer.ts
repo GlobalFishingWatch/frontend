@@ -182,7 +182,7 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
     // info.object.getDetail = async () => {
     //   return GFWAPI.fetch(`/events/${info.object?.properties.id}`)
     // }
-    return { ...info, object } as VesselEventPickingInfo
+    return { ...info, object }
   }
 
   onSublayerError = (type: EventTypes | 'track', error: any) => {
@@ -240,7 +240,7 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
     const thinningLevel = this._getTrackThinningLevel(zoom, trackThinningZoomConfig)
 
     Object.entries(THINNING_LEVELS[thinningLevel]).forEach(([key, value]) => {
-      trackUrlObject.searchParams.set(key, value?.toString() as string)
+      trackUrlObject.searchParams.set(key, value?.toString())
     })
     const format = trackUrlObject.searchParams.get('format') || 'DECKGL'
     if (format !== 'DECKGL' && !warnLogged) {
@@ -367,7 +367,7 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
           hoveredTime: hoveredFeature?.timestamp,
           getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Track, params),
           onError: (e: any) => this.onSublayerError('track', e),
-        } as VesselTrackLayerProps)
+        })
       )
     })
   }
@@ -390,7 +390,7 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
       }
       return chunks.flatMap(({ start, end }) => {
         const chunkId = `${this.props.id}-${EVENT_LAYER_TYPE}-${type}-${datasetId}-${start}-${end}${this._getReloadSuffix(type)}`
-        const eventUrl = new URL(url as string)
+        const eventUrl = new URL(url)
         eventUrl.searchParams.append('start-date', start as string)
         eventUrl.searchParams.append('end-date', end as string)
 

@@ -249,7 +249,7 @@ describe('aggregateCell matches the slicing implementation', () => {
           if (expected[index] === undefined) {
             expect(value).toBeUndefined()
           } else {
-            expect(value).toBeCloseTo(expected[index] as number, 9)
+            expect(value).toBeCloseTo(expected[index], 9)
           }
         })
       }

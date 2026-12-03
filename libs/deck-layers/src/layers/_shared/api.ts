@@ -115,7 +115,7 @@ export async function fetchWithGFWAPI(
     throw error
   })
 
-  const loaders = Array.isArray(layer?.props?.loaders) ? (layer.props.loaders as any[]) : []
+  const loaders = Array.isArray(layer?.props?.loaders) ? layer.props.loaders : []
   const loader = loaders[0]
 
   if (!loader) {

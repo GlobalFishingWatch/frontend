@@ -175,7 +175,7 @@ export abstract class UserBaseLayer<
     const sublayerDataviewId = info.sourceTileSubLayer?.props.dataviewId
     const sublayer =
       layer?.sublayers.find((sublayer) => sublayer.dataviewId === sublayerDataviewId) ||
-      (layer?.sublayers?.[0] as ContextSubLayerConfig)
+      layer?.sublayers?.[0]
     const idProperty = layer.idProperty || DEFAULT_ID_PROPERTY
     const valueProperties = layer.valueProperties || []
 
@@ -309,8 +309,7 @@ export abstract class UserBaseLayer<
     if (timeFilterType === 'date') {
       if (startTimeProperty) {
         return {
-          getFilterValue: (d: UserLayerFeature) =>
-            parseInt(d.properties[startTimeProperty as string]),
+          getFilterValue: (d: UserLayerFeature) => parseInt(d.properties[startTimeProperty]),
           filterRange: [startTime!, endTime! - offsetPrecision],
           extensions: [new DataFilterExtension({ filterSize: 1 })],
         }
@@ -319,8 +318,8 @@ export abstract class UserBaseLayer<
       if (startTimeProperty && endTimeProperty) {
         return {
           getFilterValue: (d: UserLayerFeature) => {
-            const start = d.properties[startTimeProperty as string]
-            const end = d.properties[endTimeProperty as string]
+            const start = d.properties[startTimeProperty]
+            const end = d.properties[endTimeProperty]
             return [
               start ? parseInt(start) : -INFINITY_TIMERANGE_LIMIT,
               end ? parseInt(end) : INFINITY_TIMERANGE_LIMIT,
@@ -331,15 +330,13 @@ export abstract class UserBaseLayer<
         }
       } else if (endTimeProperty) {
         return {
-          getFilterValue: (d: UserLayerFeature) =>
-            parseInt(d.properties[endTimeProperty as string]),
+          getFilterValue: (d: UserLayerFeature) => parseInt(d.properties[endTimeProperty]),
           filterRange: endMatchRange,
           extensions: [new DataFilterExtension({ filterSize: 1 })],
         }
       } else if (startTimeProperty) {
         return {
-          getFilterValue: (d: UserLayerFeature) =>
-            parseInt(d.properties[startTimeProperty as string]),
+          getFilterValue: (d: UserLayerFeature) => parseInt(d.properties[startTimeProperty]),
           filterRange: startMatchRange,
           extensions: [new DataFilterExtension({ filterSize: 1 })],
         }
@@ -441,7 +438,7 @@ export abstract class UserBaseLayer<
 
   _getExtensionFilterProps(
     sublayer: ContextSubLayerConfig,
-    { clip = true } = {} as { clip?: boolean }
+    { clip = true } = {}
   ): {
     extensionFilterProps: FilterExtensionProps
     updateTrigger: { getFilterValue?: (number | string)[] }

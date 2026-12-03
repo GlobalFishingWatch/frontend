@@ -41,7 +41,7 @@ export class TilesBoundariesLayer extends CompositeLayer<TilesBoundariesLayerPro
       debounceTime: 200,
       tileSize: FOURWINGS_TILE_SIZE,
       getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Label, params),
-      zoomOffset: getZoomOffsetByResolution(resolution!, this.context.viewport.zoom),
+      zoomOffset: getZoomOffsetByResolution(resolution, this.context.viewport.zoom),
       renderSubLayers: (props: any) => {
         const {
           bbox: { west, south, east, north },

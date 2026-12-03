@@ -19,11 +19,6 @@ import {
   UserTracksLayer,
   VesselLayer,
 } from '@globalfishingwatch/deck-layers'
-import type {
-  FourwingsFeature,
-  FourwingsPointFeature,
-  FourwingsPositionFeature,
-} from '@globalfishingwatch/deck-loaders'
 import { OceanAreaLocale } from '@globalfishingwatch/ocean-areas'
 import type { MiniglobeBounds } from '@globalfishingwatch/ui-components'
 
@@ -105,7 +100,7 @@ function getFourwingsSummary(layer: FourwingsLayer) {
   }
 
   if (layer.getMode() === POSITIONS_ID) {
-    const positions = (layer.getViewportData() || []) as FourwingsPositionFeature[]
+    const positions = layer.getViewportPositions()
     const vessels: Record<string, { id: string; name?: string; value: number }> = {}
     for (const { properties } of positions) {
       const id = properties.vessel_id || properties.id
@@ -122,7 +117,7 @@ function getFourwingsSummary(layer: FourwingsLayer) {
     }
   }
 
-  const cells = (layer.getViewportData() || []) as FourwingsFeature[]
+  const cells = layer.getViewportCells()
   const isAverage = layer.getAggregationOperation() === 'avg'
   return {
     ...base,
@@ -163,13 +158,14 @@ function getFourwingsSummary(layer: FourwingsLayer) {
 }
 
 function getClustersSummary(layer: FourwingsClustersLayer) {
-  const clusters = (layer.getViewportData() || []) as FourwingsPointFeature[]
+  const clusters = layer.getViewportData()
   return {
     category: layer.props.category,
     dataviewId: layer.id,
     eventType: layer.props.eventType,
     clustersInView: clusters.length,
-    eventsInView: clusters.reduce((acc, c) => acc + (c.properties.value || 0), 0),
+    // the clusters layer types point properties as unknown, see plan.md follow-ups
+    eventsInView: clusters.reduce((acc, c) => acc + (Number(c.properties.value) || 0), 0),
   }
 }
 

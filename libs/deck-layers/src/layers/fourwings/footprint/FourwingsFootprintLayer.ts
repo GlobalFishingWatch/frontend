@@ -113,6 +113,6 @@ export class FourwingsFootprintLayer extends CompositeLayer<FourwingsFootprintLa
   }
 
   getData(): FourwingsFeature[] {
-    return this.props.data as FourwingsFeature[]
+    return this.props.data
   }
 }

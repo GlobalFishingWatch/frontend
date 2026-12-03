@@ -6,7 +6,6 @@ import type { Feature, LineString, MultiLineString, Point } from 'geojson'
 
 import { COLOR_TRANSPARENT } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
-import type { DeckLayerCategory } from '#types'
 import { getLayerGroupOffset } from '#utils'
 
 import type {
@@ -52,7 +51,7 @@ export class RulersLayer extends CompositeLayer<RulersLayerProps> {
       ...info.object,
       id: this.props.id,
       layerId: 'ruler-layer',
-      category: 'rulers' as DeckLayerCategory,
+      category: 'rulers',
     } as RulerPickingObject
     return {
       ...info,

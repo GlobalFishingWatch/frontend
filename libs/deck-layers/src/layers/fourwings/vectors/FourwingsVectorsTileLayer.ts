@@ -7,11 +7,7 @@ import type {
 import { parse } from '@loaders.gl/core'
 import { debounce } from 'es-toolkit'
 
-import type {
-  FourwingsFeature,
-  FourwingsInterval,
-  ParseFourwingsVectorsOptions,
-} from '@globalfishingwatch/deck-loaders'
+import type { FourwingsFeature, FourwingsInterval } from '@globalfishingwatch/deck-loaders'
 import { FourwingsVectorsLoader, getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
 
 import { IS_TEST_ENV } from '#config/layers.config'
@@ -245,7 +241,7 @@ export class FourwingsVectorsTileLayer extends FourwingsBaseTileLayer<
       tilesUrl,
       extentStart,
       temporalAggregation,
-    }) as string
+    })
 
     // u and v ride in one request, so a single url covers both sublayers
     const { buffers, headers } = await fetchFourwingsTileBuffers({
@@ -265,7 +261,7 @@ export class FourwingsVectorsTileLayer extends FourwingsBaseTileLayer<
         interval,
         temporalAggregation,
         tile,
-      } as ParseFourwingsVectorsOptions,
+      },
     })
 
     return data

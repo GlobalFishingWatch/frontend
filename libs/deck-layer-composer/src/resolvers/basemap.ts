@@ -70,8 +70,8 @@ export const resolveDeckBasemapImageLayerProps: DeckResolverFunction<BaseMapImag
   return {
     id: dataview.id,
     visible: dataview.config?.visible ?? true,
-    tileSize: dataview.config?.tileSize as number,
-    tilesUrl: tilesUrl as string,
-    maxZoom: dataview.config?.maxZoom as number,
+    tileSize: dataview.config?.tileSize,
+    tilesUrl: tilesUrl,
+    maxZoom: dataview.config?.maxZoom,
   }
 }

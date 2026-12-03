@@ -45,7 +45,7 @@ function makeLayer(props: Record<string, unknown> = {}) {
 const tile = { index: { x: 1, y: 2, z: 3 }, id: '1-2-3', signal: { aborted: false } } as any
 
 beforeEach(() => {
-  vi.mocked(fetchFourwingsTileData).mockResolvedValue([] as any)
+  vi.mocked(fetchFourwingsTileData).mockResolvedValue([])
 })
 
 describe('FourwingsFootprintTileLayer', () => {

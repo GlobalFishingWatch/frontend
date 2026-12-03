@@ -316,9 +316,7 @@ export class FourwingsClustersLayer extends FourwingsBaseTileLayer<
       if (allClusters.length) {
         allClusters.forEach((f) => {
           // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-          f.properties.value > 1
-            ? clusters.push(f as FourwingsClusterFeature)
-            : points.push(f as FourwingsPointFeature)
+          f.properties.value > 1 ? clusters.push(f as FourwingsClusterFeature) : points.push(f)
         })
       }
 
@@ -405,10 +403,10 @@ export class FourwingsClustersLayer extends FourwingsBaseTileLayer<
     if (!tile.url) {
       return null
     }
-    let url = getURLFromTemplate(tile.url!, tile)
+    let url = getURLFromTemplate(tile.url, tile)
     if (this.clusterMode === 'positions') {
       url = url?.replace('{{type}}', 'position').concat(`&format=MVT`)
-      return fetchPositionsTile(url!, { signal: tile.signal })
+      return fetchPositionsTile(url, { signal: tile.signal })
     }
     url = url
       ?.replace('{{type}}', 'heatmap')
@@ -416,7 +414,7 @@ export class FourwingsClustersLayer extends FourwingsBaseTileLayer<
     if (this.props.temporalAggregation) {
       url = url?.concat(`&temporal-aggregation=true`)
     }
-    return this._fetchClusters(url!, { signal: tile.signal, tile })
+    return this._fetchClusters(url, { signal: tile.signal, tile })
   }
 
   _getPosition = (d: FourwingsClusterFeature) => {

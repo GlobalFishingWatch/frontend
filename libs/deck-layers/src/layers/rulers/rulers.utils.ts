@@ -1,4 +1,3 @@
-import type { Coord } from '@turf/turf'
 import { greatCircle, length, point, rhumbBearing } from '@turf/turf'
 import type { Feature, LineString, MultiLineString, Point, Position } from 'geojson'
 
@@ -19,7 +18,7 @@ export const hasRulerStartAndEnd = (rulers: RulerData[]) =>
 
 export const getGreatCircleMultiLine = (ruler: RulerData) => {
   const { start, end } = getRulerCoordsPairs(ruler)
-  return greatCircle(start as Coord, end as Coord, { properties: { id: ruler.id }, npoints: 200 })
+  return greatCircle(start, end, { properties: { id: ruler.id }, npoints: 200 })
 }
 
 export const getRulerLengthLabel = (
@@ -57,9 +56,9 @@ export const getRulerCenterPointWithLabel = (
   const lineGeomCoords =
     line.geometry.type === 'LineString' ? line.geometry.coordinates : line.geometry.coordinates[0]
   const centerIndex = Math.floor(lineGeomCoords.length / 2)
-  const centerPoint = lineGeomCoords[centerIndex] as Position
+  const centerPoint = lineGeomCoords[centerIndex]
   const anchorPoints = lineGeomCoords.slice(centerIndex, centerIndex + 2)
-  const bearing = rhumbBearing(anchorPoints[0] as Coord, anchorPoints[1] as Coord)
+  const bearing = rhumbBearing(anchorPoints[0], anchorPoints[1])
   return point(centerPoint, {
     order: 'center',
     id: line.properties?.id,

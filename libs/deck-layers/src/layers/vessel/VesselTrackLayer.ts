@@ -56,12 +56,7 @@ export class VesselTrackLayer extends CompositeLayer<VesselTrackLayerProps> {
         nextPoint = pointIndex !== undefined ? this.state.points[pointIndex + 1] : undefined
         object.interactionType = 'point'
       } else {
-        const nearestIds = around(
-          this.state.pointIndex,
-          info.coordinate[0]!,
-          info.coordinate[1]!,
-          1
-        ) as number[]
+        const nearestIds = around(this.state.pointIndex, info.coordinate[0], info.coordinate[1], 1)
         closestPoint = this.state.points[nearestIds[0]]
         nextPoint = this.state.points[nearestIds[0] + 1]
       }

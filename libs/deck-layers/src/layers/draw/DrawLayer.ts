@@ -16,7 +16,6 @@ import type { Feature, Point, Polygon, Position } from 'geojson'
 
 import { COLOR_HIGHLIGHT_LINE } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
-import type { DeckLayerCategory } from '#types'
 import { getLayerGroupOffset } from '#utils'
 
 import type { DrawLayerMode } from './draw.modes'
@@ -103,7 +102,7 @@ export class DrawLayer extends CompositeLayer<DrawLayerProps> {
 
   _getModifyMode = () => {
     // return new CustomModifyMode()
-    return new CompositeMode([new CustomModifyMode() as any, new CustomTranslateMode()])
+    return new CompositeMode([new CustomModifyMode(), new CustomTranslateMode()])
   }
 
   _getDrawingMode = () => {
@@ -294,7 +293,7 @@ export class DrawLayer extends CompositeLayer<DrawLayerProps> {
       ...info.object,
       id: this.props.id,
       layerId: 'draw-layer',
-      category: 'draw' as DeckLayerCategory,
+      category: 'draw',
       index: info.index,
     } as DrawPickingObject
 

@@ -96,7 +96,7 @@ export const resolveDeckFourwingsLayerProps: DeckResolverFunction<
   })
 
   const maxZoomLevels = (dataview.config?.sublayers || [])?.flatMap(({ maxZoom }) =>
-    maxZoom !== undefined ? (maxZoom as number) : []
+    maxZoom !== undefined ? maxZoom : []
   )
   if (dataview.config?.maxZoom !== undefined) {
     maxZoomLevels.push(dataview.config?.maxZoom)

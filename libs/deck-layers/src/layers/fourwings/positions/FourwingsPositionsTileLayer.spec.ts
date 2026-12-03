@@ -100,7 +100,7 @@ describe('FourwingsPositionsTileLayer', () => {
   it('colors the lowest positions with the bottom of the ramp', () => {
     const layer = makeLayer()
     const ramp = [1, 2, 3].map((v) => ({ r: v, g: v, b: v, a: 1 }))
-    layer.state.colorScale = { colorDomain: [10, 20, 30], colorRange: [ramp] } as any
+    layer.state.colorScale = { colorDomain: [10, 20, 30], colorRange: [ramp] }
     const colorOf = (value: number) =>
       layer._getFillColor({ properties: { layer: 0, value } } as any)
     expect(colorOf(5)).toEqual([1, 1, 1, 255])

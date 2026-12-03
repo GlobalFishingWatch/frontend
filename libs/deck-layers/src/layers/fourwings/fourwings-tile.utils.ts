@@ -196,6 +196,17 @@ export function getViewportBounds(viewport: Viewport): Bounds {
   return { north, south, west, east }
 }
 
+/** Whole cells, unless `onlyValuesAndStartFrame` asks for the slimmer shape */
+export function getViewportFeatures(
+  viewport: Viewport,
+  features: FourwingsFeature[] | undefined,
+  params?: { onlyValuesAndStartFrame?: false }
+): FourwingsFeature[]
+export function getViewportFeatures(
+  viewport: Viewport,
+  features: FourwingsFeature[] | undefined,
+  params?: GetViewportDataParams
+): FourwingsFeature[] | FourwingsValuesAndStartFrameFeature[]
 export function getViewportFeatures(
   viewport: Viewport,
   features: FourwingsFeature[] | undefined,

@@ -21,12 +21,11 @@ const pos = (
   lat: number,
   stime: number,
   layer = 0
-): FourwingsPositionFeature =>
-  ({
-    type: 'Feature',
-    geometry: { type: 'Point', coordinates: [lon, lat] },
-    properties: { id, stime, layer, value: 1 },
-  }) as FourwingsPositionFeature
+): FourwingsPositionFeature => ({
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates: [lon, lat] },
+  properties: { id, stime, layer, value: 1 },
+})
 
 describe('getVesselTracks', () => {
   it('builds one track per vessel, newest ping last', () => {

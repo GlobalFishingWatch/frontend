@@ -24,7 +24,7 @@ const heatmapLayer = (loaded: boolean) => {
       { id: 'ais', unit: 'hours', datasets: ['ais-effort'], filter: "flag IN ('FRA')" },
       { id: 'vms', unit: 'hours', datasets: ['vms-effort'] },
     ],
-    getViewportData: () => [cell(0, 0, [2, undefined]), cell(10, 5, [8, undefined])],
+    getViewportCells: () => [cell(0, 0, [2, undefined]), cell(10, 5, [8, undefined])],
   })
   return { id: 'activity', instance, loaded, ready: true } as unknown as DeckLayerAtom
 }

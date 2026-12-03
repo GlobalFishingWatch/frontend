@@ -130,7 +130,7 @@ export function getIntervalFrames({
   const startFrame = Math.ceil(intervalConfig.getIntervalFrame(startTime) - tileStartFrame)
   const endFrame = Math.ceil(intervalConfig.getIntervalFrame(endTime) - tileStartFrame)
 
-  const result = { interval, tileStartFrame, startFrame, endFrame } as FourwingsIntervalFrames
+  const result = { interval, tileStartFrame, startFrame, endFrame }
   if (intervalFramesCache.size >= INTERVAL_FRAMES_CACHE_MAX_SIZE) {
     intervalFramesCache.delete(intervalFramesCache.keys().next().value as string)
   }

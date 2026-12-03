@@ -179,7 +179,7 @@ export const getContextLink = (feature: ContextPickingObject) => {
 export function getSelectedTilesFeatures<T extends Feature>(
   tileLayer: unknown,
   viewport: Viewport,
-  { wgs84 = false } = {} as { wgs84?: boolean }
+  { wgs84 = false } = {}
 ): T[] {
   const tiles = (tileLayer as { state?: { tileset?: { selectedTiles?: Tile2DHeader[] } } })?.state
     ?.tileset?.selectedTiles

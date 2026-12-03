@@ -33,7 +33,6 @@ import { LayerGroup } from '#config/sort.config'
 import type { ContextFeature, ContextSublayerCallbackParams } from '#layers/context/context.types'
 import { getContextId } from '#layers/context/context.utils'
 import { DEFAULT_HIGHLIGHT_COLOR_VEC } from '#layers/vessel/vessel.config'
-import type { GetSegmentsFromDataParams } from '#layers/vessel/vessel.utils'
 import { getNarrowestLonSpan } from '#layers/vessel/VesselTrackPathLayer'
 import { getLayerGroupOffset, getUTCDateTime, hexToDeckColor } from '#utils'
 
@@ -471,9 +470,7 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
     return this.props.layers?.[0]?.sublayers?.[0]?.color
   }
 
-  getSegments(
-    { includeMiddlePoints = false } = {} as Omit<GetSegmentsFromDataParams, 'properties'>
-  ): TrackSegment[] {
+  getSegments({ includeMiddlePoints = false } = {}): TrackSegment[] {
     if (!this.state?.rawData) {
       return []
     }

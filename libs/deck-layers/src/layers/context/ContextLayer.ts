@@ -147,9 +147,9 @@ export class ContextLayer<PropsT = Record<string, unknown>> extends CompositeLay
     // TODO-ANTIMERIDIAN: Review if this is needed and why
     const feature = unwrapFeatureLongitudes(
       isPMTilesUrl(this.props.layers[0].tilesUrl)
-        ? (info.object as ContextFeature)
+        ? info.object
         : transformTileCoordsToWGS84(
-            info.object as ContextFeature,
+            info.object,
             info.tile!.bbox as GeoBoundingBox,
             this.context.viewport
           )
@@ -161,7 +161,7 @@ export class ContextLayer<PropsT = Record<string, unknown>> extends CompositeLay
       datasetId: this.props.layers[0].datasetId,
       dataviewId: sublayer.dataviewId,
       category: this.props.category,
-      id: getContextId(info.object as ContextFeature, idProperty),
+      id: getContextId(info.object, idProperty),
       value: info.object?.properties?.value,
       valueProperties,
       link: getContextLink({

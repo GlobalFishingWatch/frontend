@@ -139,7 +139,7 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       }
     } else {
       // first step at or above the value, the last one past the top of the domain
-      const stepIndex = (colorDomain as number[]).findIndex((d) => (chosenValue as number) <= d)
+      const stepIndex = (colorDomain as number[]).findIndex((d) => chosenValue <= d)
       const colorIndex = stepIndex === -1 ? colorDomain.length - 1 : stepIndex
       const color = colorRanges[chosenValueIndex]?.[colorIndex]
       if (color) {
@@ -264,6 +264,6 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
   }
 
   getData(): FourwingsFeature[] {
-    return this.props.data as FourwingsFeature[]
+    return this.props.data
   }
 }

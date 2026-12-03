@@ -226,6 +226,6 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
   }
 
   getData(): FourwingsFeature[] {
-    return this.props.data as FourwingsFeature[]
+    return this.props.data
   }
 }

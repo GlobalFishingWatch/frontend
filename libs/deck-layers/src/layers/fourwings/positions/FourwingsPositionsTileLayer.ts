@@ -464,10 +464,7 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
     }
     const isHighlighted = this._getIsHighlightedTrack(d)
     const opacity = isHighlighted ? POSITIONS_TRACK_HIGHLIGHT_OPACITY : POSITIONS_TRACK_OPACITY
-    return hexToDeckColor(
-      sublayer?.color as string,
-      isHighlighted ? opacity : opacity * this.dimOpacity
-    )
+    return hexToDeckColor(sublayer?.color, isHighlighted ? opacity : opacity * this.dimOpacity)
   }
 
   _onViewportLoad = (tiles: Tile2DHeader[]) => {
@@ -505,7 +502,7 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
         lastPositionsData: this.showVesselTracks ? [...lastPositionFeatures] : [],
         vesselTracks: tracks,
         colorScale,
-      } as FourwingsPositionsTileLayerState)
+      })
     })
     if (this.props.onViewportLoad) {
       return this.props.onViewportLoad(tiles)

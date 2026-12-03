@@ -39,7 +39,7 @@ export class BaseMapLabelsLayer extends CompositeLayer<BaseMapLabelsLayerProps> 
       return []
     }
     const labelSizeScale = this.props.labelSizeScale ?? 1
-    const Layer = (this.props.tilesUrl as string)?.includes('.pmtile')
+    const Layer = this.props.tilesUrl?.includes('.pmtile')
       ? this.getSubLayerClass('pmTiles', PMTilesLayer)
       : this.getSubLayerClass('tile', TileLayer)
 

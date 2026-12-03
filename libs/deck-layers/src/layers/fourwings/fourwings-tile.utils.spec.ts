@@ -218,7 +218,7 @@ describe('getSublayersCacheKey', () => {
     ['vesselGroups', ['vg-2']],
     ['vesselGroupsLength', 3],
   ])('changes when %s changes', (field, value) => {
-    expect(getSublayersCacheKey([{ ...sublayer, [field as string]: value }])).not.toBe(
+    expect(getSublayersCacheKey([{ ...sublayer, [field]: value }])).not.toBe(
       getSublayersCacheKey([sublayer])
     )
   })

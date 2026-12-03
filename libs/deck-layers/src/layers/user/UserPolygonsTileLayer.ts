@@ -69,7 +69,7 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
     const colorRange = getColorRampByOpacitySteps(color)
     if (this.props.steps && this.props.steps?.length > 0 && colorRange) {
       this.state = {
-        scale: scaleLinear(this.props.steps as number[], colorRange).clamp(true),
+        scale: scaleLinear(this.props.steps, colorRange).clamp(true),
         viewportLoaded: false,
         error: '',
       }
@@ -125,7 +125,7 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
     if (newColor || newSteps) {
       if (steps && steps.length > 0) {
         const colorRange = getColorRampByOpacitySteps(color)
-        const scale = scaleLinear(steps as number[], colorRange)
+        const scale = scaleLinear(steps, colorRange)
         deferredStateUpdates.scale = scale
       } else {
         deferredStateUpdates.scale = undefined
