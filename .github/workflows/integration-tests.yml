@@ -69,6 +69,11 @@ jobs:
           TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
         run: apps/platform/scripts/check-recordings.sh
 
+      # Release QA features list: 🧪 marks must match the platform-e2e feature() annotations, and
+      # every apps/platform/features folder must map to a list section. Plain node, under a second.
+      - name: Check release QA features list
+        run: pnpm exec nx features-list platform-e2e
+
       # Only the platform suite needs a browser (lib tests run in jsdom/node). Task-based affected
       # (`-t`) selects a target only when its inputs changed, so a PR that does not touch what
       # platform's specs read skips it.

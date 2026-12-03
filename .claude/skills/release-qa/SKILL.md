@@ -1,6 +1,6 @@
 ---
 name: release-qa
-description: Build the shared release QA board for apps/platform — diff develop against the last deployed @gfw/platform@X.Y.Z tag, map the changes onto apps/platform/platform-features-list.md, and publish a ranked pass/fail checklist artifact the team ticks together. Use when someone is about to release / deploy platform, asks "what do we need to test", "release checklist", "QA board", "changelog for the release", or names a platform tag to compare against.
+description: Build the shared release QA board for apps/platform — diff develop against the last deployed @gfw/platform@X.Y.Z tag, map the changes onto platform-features-list.md (next to this skill), and publish a ranked pass/fail checklist artifact the team ticks together. Use when someone is about to release / deploy platform, asks "what do we need to test", "release checklist", "QA board", "changelog for the release", or names a platform tag to compare against.
 ---
 
 # Platform release QA board
@@ -43,12 +43,16 @@ Also run `git log --oneline $HEAD..origin/main`. If main has release-only commit
 
 ## 3. Map onto the features list
 
-Open `apps/platform/platform-features-list.md`. For each cluster:
+Run `pnpm nx features-list platform-e2e` first; if it fails, fix the list (or run `-c write` for the 🧪
+marks) before mapping. Then open `platform-features-list.md`, next to this file. It is the Features section of the product team's
+pre-release template, plus lines found in the code (marked 🆕). Lines marked 🧪 are covered by a `platform-e2e` test, so rank them lower. Each section's
+`<!-- code: … -->` comment names the `apps/platform/features` folders it covers: use it to map a
+commit's paths onto sections. For each cluster:
 
 - If it maps onto a list line, use the user-visible behaviour in `text`. Put the list path in `why`, for example
   `Sidebar → Vessels → Filter by speed / depth`.
-- If it is a new area with no list section, add the `new` badge and say in the group note that the list needs a
-  section.
+- If it is a new area with no list section, add the `new` badge, add the line to `platform-features-list.md`
+  (marked 🆕, and its folder to the section's `code` comment), and tell the user so it is reviewed with the PR.
 - A feature-list area with ≤2 trivial file touches goes in the "Barely touched" box. Verify this with
   `git diff --name-only $BASE $HEAD | grep -i <area>`.
 
