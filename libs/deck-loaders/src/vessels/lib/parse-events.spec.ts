@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vitest } from 'vitest'
 
-import { parseEvents } from './parse-events'
+import { parseEvents, parseEventTimestamp } from './parse-events'
 
 const toArrayBuffer = (str: string): ArrayBuffer => {
   const encoded = new TextEncoder().encode(str)
@@ -137,6 +137,18 @@ describe('parseEvents', () => {
     expect(result[0]).toMatchObject({
       vesselId: 'vessel-123',
       customField: 'custom-value',
+    })
+  })
+
+  describe('parseEventTimestamp', () => {
+    it('reads every ISO shape as UTC and passes epoch ms through', () => {
+      const ms = Date.UTC(2024, 0, 1, 10)
+      expect(parseEventTimestamp('2024-01-01T10:00:00.000Z')).toBe(ms)
+      expect(parseEventTimestamp('2024-01-01T10:00:00')).toBe(ms)
+      expect(parseEventTimestamp('2024-01-01T12:00:00+02:00')).toBe(ms)
+      expect(parseEventTimestamp('2024-01-01')).toBe(Date.UTC(2024, 0, 1))
+      expect(parseEventTimestamp(ms)).toBe(ms)
+      expect(parseEventTimestamp('not a date')).toBeNaN()
     })
   })
 })
