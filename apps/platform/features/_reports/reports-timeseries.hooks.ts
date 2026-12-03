@@ -8,7 +8,7 @@ import { memoizeOne } from 'memoize-one'
 
 import { getUTCDateTime, unwrapFeatureLongitudes } from '@globalfishingwatch/data-transforms'
 import { getMergedDataviewId } from '@globalfishingwatch/dataviews-client'
-import type { DeckLayerAtom } from '@globalfishingwatch/deck-layer-composer'
+import type { DeckLayerAtom, ReportDeckLayer } from '@globalfishingwatch/deck-layer-composer'
 import {
   getLayersStateHashAtom,
   groupContextDataviews,
@@ -63,7 +63,6 @@ import {
   filterTimeseriesByTimerange,
   getTimeseries,
   getTimeseriesStats,
-  type ReportDeckLayer,
 } from 'features/_reports/reports-timeseries.utils'
 
 export interface EvolutionGraphData {
@@ -310,7 +309,9 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
   const area = useSelector(selectReportArea)
   const { start, end } = useSelector(selectTimeRange)
   const availableIntervals = uniq(
-    reportLayers.flatMap((layer) => layer.instance.props.availableIntervals as FourwingsInterval[])
+    reportLayers.flatMap(({ instance }) =>
+      'availableIntervals' in instance.props ? (instance.props.availableIntervals ?? []) : []
+    )
   )
   const interval = getFourwingsInterval(start, end, availableIntervals)
   const isAreaInViewport = useReportAreaInViewport()

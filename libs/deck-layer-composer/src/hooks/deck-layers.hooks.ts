@@ -104,6 +104,8 @@ const REPORT = [
   UserContextTileLayer,
   ContextLayer,
 ] as const
+/** Context layers reach reports through the "others" category; only their features are read */
+export type ReportDeckLayer = InstanceOf<typeof REPORT>
 const ERROR_LAYERS = [
   FourwingsLayer,
   FourwingsClustersLayer,
