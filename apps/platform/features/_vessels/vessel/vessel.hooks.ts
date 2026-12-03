@@ -10,8 +10,7 @@ import {
   selectResourceByUrl,
   type UrlDataviewInstance,
 } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { VesselLayer } from '@globalfishingwatch/deck-layers'
+import { useVesselLayer } from '@globalfishingwatch/deck-layer-composer'
 
 import { getHasVesselProfileInstance } from 'features/_map/dataviews/dataviews.utils'
 import {
@@ -31,7 +30,7 @@ import { selectVesselId } from 'router/routes.selectors'
 
 export const useVesselProfileLayer = () => {
   const vesselId = useSelector(selectVesselId)
-  const vesselLayer = useGetDeckLayer<VesselLayer>(getVesselDataviewInstanceId(vesselId))
+  const vesselLayer = useVesselLayer(getVesselDataviewInstanceId(vesselId))
   return vesselLayer
 }
 
@@ -47,7 +46,7 @@ export const useVesselProfileEncounterLayer = () => {
   const vesselLayerId = isEncounterInstanceInWorkspace
     ? getVesselDataviewInstanceId(encounteredVesselId)
     : getEncounteredVesselDataviewInstanceId(encounteredVesselId)
-  const vesselLayer = useGetDeckLayer<VesselLayer>(vesselLayerId)
+  const vesselLayer = useVesselLayer(vesselLayerId)
   return vesselLayer
 }
 
@@ -87,7 +86,7 @@ export function useGetVesselInfoByDataviewId(dataviewId: string) {
     selectResourceByUrl<IdentityVessel>(infoUrl)
   )
 
-  const vesselLayer = useGetDeckLayer<VesselLayer>(dataviewId)
+  const vesselLayer = useVesselLayer(dataviewId)
 
   return useMemo(
     () => ({ dataview, vesselInfoResource, vesselLayer }),

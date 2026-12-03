@@ -83,12 +83,6 @@ export abstract class FourwingsBaseTileLayer<
     return this.getTilesData().flat() as FeatureT[]
   }
 
-  /** Only for layers whose features are cells: the `this` type rejects the clusters layer */
-  // props and state do not matter here, only the feature type
-  getViewportCells(this: FourwingsBaseTileLayer<any, any, FourwingsFeature>) {
-    return getViewportFeatures(this.context.viewport, this.getData())
-  }
-
   getViewportData(
     params = {} as GetViewportDataParams
   ): FeatureT[] | FourwingsValuesAndStartFrameFeature[] {

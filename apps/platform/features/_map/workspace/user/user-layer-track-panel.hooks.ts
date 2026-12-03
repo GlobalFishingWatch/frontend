@@ -7,15 +7,15 @@ import {
   getUserDataviewDataset,
 } from '@globalfishingwatch/datasets-client'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import { type AnyUserLayer, UserTracksLayer } from '@globalfishingwatch/deck-layers'
+import { useUserLayer } from '@globalfishingwatch/deck-layer-composer'
+import { UserTracksLayer } from '@globalfishingwatch/deck-layers'
 
 import { selectActiveUserTrackDataviews } from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
 
 export function useUserLayerMetadata(dataview: UrlDataviewInstance, mergedDataviewId?: string) {
   const dataset = getUserDataviewDataset(dataview)
   const allTracksActive = useSelector(selectActiveUserTrackDataviews)
-  const userLayer = useGetDeckLayer<AnyUserLayer>(mergedDataviewId || dataview?.id)
+  const userLayer = useUserLayer(mergedDataviewId || dataview?.id)
 
   const data = useMemo(() => {
     if (userLayer?.instance instanceof UserTracksLayer) {

@@ -27,6 +27,7 @@ import { getFourwingsChunk, getIntervalFrames } from '#layers/fourwings/fourwing
 import {
   EMPTY_FOURWINGS_TILE_DATA,
   getSublayersCacheKey,
+  getViewportFeatures,
 } from '#layers/fourwings/fourwings-tile.utils'
 import { FourwingsBaseTileLayer } from '#layers/fourwings/FourwingsBaseTileLayer'
 import { FourwingsTileLayer } from '#layers/fourwings/FourwingsTileLayer'
@@ -388,6 +389,10 @@ export class FourwingsVectorsTileLayer extends FourwingsBaseTileLayer<
       availableIntervals,
       chunksBuffer: VECTORS_CHUNKS_BUFFER,
     })
+  }
+
+  getViewportCells() {
+    return getViewportFeatures(this.context.viewport, this.getData())
   }
 
   getMaxVelocity = () => {

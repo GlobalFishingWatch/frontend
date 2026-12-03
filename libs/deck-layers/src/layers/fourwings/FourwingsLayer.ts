@@ -31,7 +31,7 @@ import type {
   FourwingsVisualizationMode,
   GetViewportDataParams,
 } from './fourwings.types'
-import { FourwingsBaseTileLayer } from './FourwingsBaseTileLayer'
+import { getViewportFeatures } from './fourwings-tile.utils'
 
 export type HighlightedTimeMillis = { start?: number; end?: number }
 
@@ -232,7 +232,10 @@ export class FourwingsLayer extends CompositeLayer<FourwingsLayerProps & TileLay
   /** The cells in the viewport, or none when the layer renders positions */
   getViewportCells(): FourwingsFeature[] {
     const layer = this.getLayer()
-    return layer instanceof FourwingsBaseTileLayer ? layer.getViewportCells() : []
+    return layer instanceof FourwingsHeatmapTileLayer ||
+      layer instanceof FourwingsFootprintTileLayer
+      ? getViewportFeatures(this.context.viewport, layer.getData())
+      : []
   }
 
   getMode() {

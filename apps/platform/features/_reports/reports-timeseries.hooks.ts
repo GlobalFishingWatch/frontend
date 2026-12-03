@@ -12,7 +12,7 @@ import type { DeckLayerAtom } from '@globalfishingwatch/deck-layer-composer'
 import {
   getLayersStateHashAtom,
   groupContextDataviews,
-  useGetDeckLayers,
+  useReportLayers,
 } from '@globalfishingwatch/deck-layer-composer'
 import type { ContextPickingObject, UserLayerPickingObject } from '@globalfishingwatch/deck-layers'
 import {
@@ -186,8 +186,7 @@ export const useReportInstances = () => {
       ids.push(...reportComparisonDataviews.map((dataview) => dataview.id))
     }
   }
-  const reportLayerInstances = useGetDeckLayers<FourwingsLayer>(ids)
-  return reportLayerInstances
+  return useReportLayers(ids)
 }
 
 export const useReportFeaturesLoading = () => {
@@ -243,7 +242,7 @@ export async function getFeaturesFilteredByArea({
     if (instance instanceof UserContextTileLayer || instance instanceof ContextLayer) {
       // Merging the tile parts is a polygon union per feature, so it happens in the worker
       const featureGroups = instance.getRenderedFeatureGroups()
-      const error = instance.getError?.()
+      const error = instance instanceof UserContextTileLayer ? instance.getError() : undefined
       if (error || !featureGroups.length) {
         featuresFiltered.push([{ contained: [], overlapping: [], error, instanceId: instance.id }])
         continue

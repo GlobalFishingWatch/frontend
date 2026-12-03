@@ -22,7 +22,7 @@ import type { Bbox } from 'types'
 
 type FitBoundsProps = {
   hasError?: boolean
-  layer: VesselLayer | UserTracksLayer | UserContextTileLayer | UserPointsTileLayer
+  layer: VesselLayer | UserTracksLayer | UserContextTileLayer | UserPointsTileLayer | undefined
   infoResource?: Resource<IdentityVessel>
   className?: string
   disabled?: boolean
@@ -44,7 +44,7 @@ const useLayerFitBounds = () => {
       dataviewId,
       bbox,
     }: {
-      layer: VesselLayer | UserTracksLayer | UserPointsTileLayer | UserContextTileLayer
+      layer: VesselLayer | UserTracksLayer | UserPointsTileLayer | UserContextTileLayer | undefined
       infoResource?: Resource<IdentityVessel>
       dataviewId?: string
       bbox?: Bbox

@@ -1,14 +1,14 @@
 ---
 name: deck-layer-subscription-rerenders
-description: useGetDeckLayer re-renders its component on every timebar frame; subscribe to a selected value with useDeckLayerValue instead
+description: the named layer hooks (useFourwingsLayer, useVesselLayer, …) re-render their component on every timebar frame; subscribe to a selected value with useDeckLayerValue instead
 ---
 
-# `useGetDeckLayer` re-renders on every timebar frame
+# Layer instance hooks re-render on every timebar frame
 
 `deckLayersAtom` (`libs/deck-layer-composer`) holds `{ id, instance, loaded, ready }` per layer,
 and the instances are recreated whenever a layer prop changes, the time range included. Every
-component calling `useGetDeckLayer` / `useDeckLayers` therefore re-renders on every playback frame,
-whatever it reads from the layer.
+component calling a named layer hook (`useFourwingsLayer`, `useVesselLayer`, …) or `useDeckLayers`
+therefore re-renders on every playback frame, whatever it reads from the layer.
 
 **Why:** found 2026-12-02 profiling 1-year playback on a production build. The activity and
 detections sections (through `useVisualizationsOptions`) and every layer panel re-rendered each
@@ -24,8 +24,14 @@ now uses the write-only `useSetTimerange`. After both fixes: i18n garbage 77 MB,
   `useDeckLayerValue(id, select)` with a **module-level** `select` that returns a primitive or a
   stable object. It re-renders only when that value changes (`Object.is`).
 - Need only to set the time range? `useSetTimerange`, not `useTimerangeConnect`.
-- About 20 other `useGetDeckLayer` callers were left as they are (legends, popups, reports). Convert one
-  when a profile shows it rendering during playback.
+- Need the instance (to call a method, or to read viewport data in an effect)? Use the named hook
+  for the layer kind. `useGetDeckLayer` was replaced by these on 2026-12-03: each hook checks the
+  class with `instanceof`, so its type is real, and no component passes a class list.
+- Common selectors live next to the hooks in the composer (`selectDeckLayerError`,
+  `selectIsPositionsAvailable`, `selectDeckLayerInstanceLoaded`). They narrow with `instanceof`
+  too; `useDeckLayerValue` no longer takes a layer type argument.
+- About 15 instance-hook callers are left as they are (timebar graphs, histogram, popups,
+  reports). Convert one when a profile shows it rendering during playback.
 - To find why a component renders, a jotai `useAtomValue` wrapper on the dev server (patch
   `node_modules/.vite/deps/jotai.js` via `page.route` and log `new Error().stack`) names the
   subscriber exactly. Comparing a fiber's hooks with its `alternate` does **not** work: a fiber

@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { DatasetTypes } from '@globalfishingwatch/api-types'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import { resolveDataviewDatasetResource } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
+import {
+  selectDeckLayerInstanceLoaded,
+  useDeckLayerValue,
+} from '@globalfishingwatch/deck-layer-composer'
 import { AUXILIAR_DATAVIEW_SUFIX } from '@globalfishingwatch/deck-layer-composer/constants'
-import type { AnyDeckLayer } from '@globalfishingwatch/deck-layers'
 import { Spinner, Switch } from '@globalfishingwatch/ui-components'
 
 import Title from 'features/_map/workspace/shared/Title'
@@ -22,8 +24,10 @@ function ActivityAuxiliaryLayer({ dataview }: LayerPanelProps) {
   const { upsertDataviewInstance } = useDataviewInstancesConnect()
   const auxiliarLayerActive = dataview?.config?.auxiliarLayerActive ?? true
   const { dataset } = resolveDataviewDatasetResource(dataview, DatasetTypes.TemporalContext)
-  const layer = useGetDeckLayer<AnyDeckLayer>(`${dataview.id}-${AUXILIAR_DATAVIEW_SUFIX}`)
-  const isLayerLoaded = layer?.instance?.isLoaded
+  const isLayerLoaded = useDeckLayerValue(
+    `${dataview.id}-${AUXILIAR_DATAVIEW_SUFIX}`,
+    selectDeckLayerInstanceLoaded
+  )
 
   if (!dataset) {
     return null

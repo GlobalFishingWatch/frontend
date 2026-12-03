@@ -9,9 +9,7 @@ import {
   getMergedDataviewId,
   getVesselIdFromInstanceId,
 } from '@globalfishingwatch/dataviews-client'
-import { useDeckLayerLoadedState, useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { FourwingsLayer } from '@globalfishingwatch/deck-layers'
-import type { FourwingsPositionFeature } from '@globalfishingwatch/deck-loaders'
+import { useDeckLayerLoadedState, useFourwingsLayer } from '@globalfishingwatch/deck-layer-composer'
 import { Collapsable } from '@globalfishingwatch/ui-components'
 
 import { selectAllDatasets } from 'features/_map/datasets/datasets.slice'
@@ -52,8 +50,8 @@ function VesselsFromPositions() {
   const isRealTime = activityDataviews?.some(isRealTimeDataview)
   const activityId = activityDataviews?.length ? getMergedDataviewId(activityDataviews) : ''
   const detectionsId = detectionsDataviews?.length ? getMergedDataviewId(detectionsDataviews) : ''
-  const fourwingsActivityLayer = useGetDeckLayer<FourwingsLayer>(activityId)
-  const fourwingsDetectionsLayer = useGetDeckLayer<FourwingsLayer>(detectionsId)
+  const fourwingsActivityLayer = useFourwingsLayer(activityId)
+  const fourwingsDetectionsLayer = useFourwingsLayer(detectionsId)
 
   const setHighlightVessel = (vessel: VesselFromPosition | undefined) => {
     if (fourwingsActivityLayer?.instance) {
@@ -89,10 +87,8 @@ function VesselsFromPositions() {
         fourwingsDetectionsLayer?.instance?.props.visualizationMode === 'positions')
     ) {
       const positions = [
-        ...((fourwingsActivityLayer?.instance.getViewportData() as FourwingsPositionFeature[]) ||
-          []),
-        ...((fourwingsDetectionsLayer?.instance.getViewportData() as FourwingsPositionFeature[]) ||
-          []),
+        ...(fourwingsActivityLayer?.instance.getViewportPositions() ?? []),
+        ...(fourwingsDetectionsLayer?.instance.getViewportPositions() ?? []),
       ]
       const sublayers = fourwingsActivityLayer?.instance.getFourwingsLayers()
       const activityDatasets = uniq(sublayers?.flatMap((sublayer) => sublayer.datasets || []) || [])

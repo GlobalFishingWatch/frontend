@@ -3,8 +3,7 @@ import { useSelector } from 'react-redux'
 
 import { GFWAPI } from '@globalfishingwatch/api-client'
 import { useRateLimitChallengeState } from '@globalfishingwatch/api-client/hooks'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { VesselLayer } from '@globalfishingwatch/deck-layers'
+import { useVesselLayer } from '@globalfishingwatch/deck-layer-composer'
 
 import { selectVesselProfileDataview } from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
 import { useAppDispatch } from 'features/app/app.hooks'
@@ -14,7 +13,7 @@ import { setVesselEvents } from './vessel.slice'
 
 const useVesselProfileLayer = () => {
   const vesselDataview = useSelector(selectVesselProfileDataview)
-  return useGetDeckLayer<VesselLayer>(vesselDataview?.id as string)
+  return useVesselLayer(vesselDataview?.id)
 }
 
 const useVesselProfileEvents = () => {

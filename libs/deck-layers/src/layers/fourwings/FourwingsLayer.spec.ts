@@ -126,6 +126,36 @@ describe('FourwingsLayer', () => {
     })
   })
 
+  // The platform keeps closures over an older instance (the timebar colour scale,
+  // getColorScaleHash) and relies on them reaching the current sublayers
+  it('lets a replaced instance reach the current sublayers', () => {
+    let firstInstance: FourwingsLayer | undefined
+    testLayer({
+      Layer: FourwingsLayer,
+      onError: (error) => {
+        throw error
+      },
+      testCases: [
+        {
+          title: 'first instance',
+          props: baseProps,
+          onAfterUpdate: ({ layer }) => {
+            firstInstance = layer
+          },
+        },
+        {
+          title: 'new instance, as on every timebar frame',
+          updateProps: { endTime: Date.UTC(2023, 6, 1) },
+          onAfterUpdate: ({ layer }) => {
+            expect(layer).not.toBe(firstInstance)
+            expect(firstInstance!.getLayer()).toBe(layer.getLayer())
+            expect(firstInstance!.getLayer().props.endTime).toBe(Date.UTC(2023, 6, 1))
+          },
+        },
+      ],
+    })
+  })
+
   it('exposes highlighted features and time range from state', () => {
     const stateFeature = { id: 'highlighted' } as any
     testLayer({

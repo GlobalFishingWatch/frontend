@@ -7,9 +7,11 @@ import { DatasetStatus, DatasetTypes, DataviewType } from '@globalfishingwatch/a
 import type { SupportedEnvDatasetFilter } from '@globalfishingwatch/datasets-client'
 import { getEnvironmentalDatasetRange } from '@globalfishingwatch/datasets-client'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import type { DeckLayerAtom } from '@globalfishingwatch/deck-layer-composer'
-import { useDeckLayerLoaded, useDeckLayerValue } from '@globalfishingwatch/deck-layer-composer'
-import type { FourwingsLayer } from '@globalfishingwatch/deck-layers'
+import {
+  selectDeckLayerError,
+  useDeckLayerLoaded,
+  useDeckLayerValue,
+} from '@globalfishingwatch/deck-layer-composer'
 import { MULTI_HUE_COLOR_RAMPS } from '@globalfishingwatch/deck-layers/config'
 import { isMultiHueColorRampId } from '@globalfishingwatch/deck-layers/utils'
 import type { ColorBarOption } from '@globalfishingwatch/ui-components'
@@ -45,8 +47,6 @@ type LayerPanelProps = {
   onToggle?: () => void
 }
 
-const selectLayerError = (layer?: DeckLayerAtom<FourwingsLayer>) => layer?.instance?.getError?.()
-
 function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React.ReactElement<any> {
   const [isPending, startTransition] = useTransition()
   const [filterOpen, setFiltersOpen] = useState(false)
@@ -66,7 +66,7 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
     activeIndex,
   } = useLayerPanelDataviewSort(dataview.id)
   const dataviewId = useActivityDataviewId(dataview)
-  const layerError = useDeckLayerValue(dataviewId, selectLayerError)
+  const layerError = useDeckLayerValue(dataviewId, selectDeckLayerError)
 
   const datasetFields: { field: SupportedEnvDatasetFilter; label: string }[] = useMemo(
     () => [

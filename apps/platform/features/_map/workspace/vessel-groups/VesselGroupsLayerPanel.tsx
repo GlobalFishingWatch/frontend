@@ -4,8 +4,11 @@ import { useSelector } from 'react-redux'
 import cx from 'classnames'
 
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { FourwingsLayer } from '@globalfishingwatch/deck-layers'
+import {
+  selectDeckLayerError,
+  useDeckLayerLoaded,
+  useDeckLayerValue,
+} from '@globalfishingwatch/deck-layer-composer'
 import type { ColorBarOption } from '@globalfishingwatch/ui-components'
 import { IconButton, Tooltip } from '@globalfishingwatch/ui-components'
 
@@ -66,9 +69,8 @@ function VesselGroupLayerPanel({
   const { vesselGroup } = dataview
   const { upsertDataviewInstance } = useDataviewInstancesConnect()
   const { isLoading, migrateToLatestVesselGroupByDataview } = useMigrateToLatestVesselGroup()
-  const activityLayer = useGetDeckLayer<FourwingsLayer>(dataview?.id)
-  const layerLoaded = activityLayer?.loaded && !vesselGroupLoading
-  const layerError = activityLayer?.instance?.getError?.()
+  const layerLoaded = useDeckLayerLoaded(dataview.id) && !vesselGroupLoading
+  const layerError = useDeckLayerValue(dataview.id, selectDeckLayerError)
   const { items, attributes, listeners, setNodeRef, setActivatorNodeRef, style } =
     useLayerPanelDataviewSort(dataview.id)
   const [colorOpen, setColorOpen] = useState(false)
