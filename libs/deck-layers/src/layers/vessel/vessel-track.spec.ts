@@ -39,28 +39,42 @@ function makeTrackLayer(data: any, patch: Record<string, unknown> = {}) {
     endTime: 1000,
     ...patch,
   } as any)
-  layer.updateState({ changeFlags: { dataChanged: true }, oldProps: {} } as any)
   return layer
 }
 
 describe('VesselTrackLayer positions', () => {
+  const data = trackData([
+    [
+      [0, 0, 10],
+      [1, 1, 20],
+      [2, 2, 30],
+    ],
+  ])
+
   it('clears the positions when the time range leaves no points', () => {
-    const layer = makeTrackLayer(
-      trackData([
-        [
-          [0, 0, 10],
-          [1, 1, 20],
-          [2, 2, 30],
-        ],
-      ])
-    )
-    expect(layer.state.positions.length).toBeGreaterThan(0)
+    const layer = makeTrackLayer(data)
+    expect(layer._getPoints().positions.length).toBeGreaterThan(0)
 
-    const { oldProps } = setProps(layer, { startTime: 5000, endTime: 6000 })
-    layer.updateState({ changeFlags: {}, oldProps } as any)
+    setProps(layer, { startTime: 5000, endTime: 6000 })
 
-    expect(layer.state.points).toEqual([])
-    expect(layer.state.positions).toEqual([])
+    expect(layer._getPoints().points).toEqual([])
+    expect(layer._getPoints().positions).toEqual([])
+  })
+
+  it('builds no points while only the track line is drawn', () => {
+    const layer = makeTrackLayer(data, { visualizationMode: 'track' })
+    layer.renderLayers()
+    setProps(layer, { startTime: 5, endTime: 25 })
+    layer.renderLayers()
+    expect(layer.state.pointsCache).toBeUndefined()
+  })
+
+  it('reuses the points until the time range changes', () => {
+    const layer = makeTrackLayer(data, { visualizationMode: 'positions' })
+    const first = layer._getPoints()
+    expect(layer._getPoints()).toBe(first)
+    setProps(layer, { startTime: 5 })
+    expect(layer._getPoints()).not.toBe(first)
   })
 })
 
