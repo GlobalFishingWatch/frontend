@@ -1,7 +1,7 @@
 import { test } from '../fixtures'
 import { waitForHydration } from '../helpers/hydration'
 import { BASIC_INPUT_SELECTOR, SEARCH_PATH } from '../pages/SearchPage'
-import { TAGS } from '../tags'
+import { feature, TAGS } from '../tags'
 
 const SEARCH_TERM = 'GABU REEFER'
 const VESSEL_IDENTIFIERS = [
@@ -12,7 +12,12 @@ const VESSEL_IDENTIFIERS = [
 
 test(
   'Search - basic search returns rendered results (guest)',
-  { tag: [TAGS.SMOKE] },
+  {
+    tag: [TAGS.SMOKE],
+    annotation: feature(
+      'Vessel Search → Basic → Search by name, MMSI, IMO or call sign finds the vessel'
+    ),
+  },
   async ({ searchPage }) => {
     await searchPage.gotoWithQuery(SEARCH_TERM)
     await searchPage.expectResultsVisible()
@@ -23,7 +28,12 @@ test.describe('Vessel search by parameters (MMSI, IMO, call sign)', () => {
   for (const { searchParam, value } of VESSEL_IDENTIFIERS) {
     test(
       `Search - basic search by ${searchParam} finds the vessel (guest)`,
-      { tag: [TAGS.EXTENDED] },
+      {
+        tag: [TAGS.EXTENDED],
+        annotation: feature(
+          'Vessel Search → Basic → Search by name, MMSI, IMO or call sign finds the vessel'
+        ),
+      },
       async ({ searchPage }) => {
         await searchPage.gotoWithQuery(value)
         await searchPage.expectResultWithIdentifier(value)

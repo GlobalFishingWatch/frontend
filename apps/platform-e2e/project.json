@@ -77,7 +77,13 @@
     "screenshots:local": {
       "executor": "nx:run-commands",
       "cache": false,
-      "dependsOn": [{ "projects": ["platform"], "target": "serve", "waitFor": "ready" }],
+      "dependsOn": [
+        {
+          "projects": ["platform"],
+          "target": "serve",
+          "waitFor": "ready"
+        }
+      ],
       "options": {
         "command": "playwright test",
         "cwd": "{projectRoot}",
@@ -115,6 +121,18 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "npx playwright show-report apps/platform-e2e/playwright-report"
+      }
+    },
+    "features-list": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node .claude/skills/release-qa/scripts/features-list.mjs"
+      },
+      "configurations": {
+        "write": {
+          "args": "--write"
+        }
       }
     }
   }
