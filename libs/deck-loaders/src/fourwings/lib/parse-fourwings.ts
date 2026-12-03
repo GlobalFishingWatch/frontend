@@ -70,9 +70,10 @@ function createFeature({
   tileStartFrame: number
   withNonZeroCounts: boolean
 }): FourwingsFeature {
-  const { col, row } = getCellProperties(tileBBox, cellNum, cols)
+  const cellProperties = getCellProperties(tileBBox, cellNum, cols)
+  const { col, row } = cellProperties
   return {
-    coordinates: getCellCoordinates({ cellIndex: cellNum, cols, rows, tileBBox }),
+    coordinates: getCellCoordinates({ cellIndex: cellNum, cols, rows, tileBBox, cellProperties }),
     properties: {
       col,
       row,
