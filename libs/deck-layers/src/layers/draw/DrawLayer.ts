@@ -16,7 +16,6 @@ import type { Feature, Point, Polygon, Position } from 'geojson'
 
 import { COLOR_HIGHLIGHT_LINE } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
-import type { DeckLayerCategory } from '#types'
 import { getLayerGroupOffset } from '#utils'
 
 import type { DrawLayerMode } from './draw.modes'
@@ -32,7 +31,7 @@ import type { DrawPickingInfo, DrawPickingObject } from './draw.types'
 type Color = [number, number, number, number]
 const FILL_COLOR: Color = [189, 189, 189, 25]
 const LINE_COLOR: Color = [38, 181, 242, 255]
-const ERROR_COLOR: Color = [360, 62, 98, 255]
+const ERROR_COLOR: Color = [255, 62, 98, 255]
 const HANDLE_COLOR: Color = [122, 202, 67, 255]
 
 const POLYGON_STYLES = {
@@ -76,6 +75,12 @@ function getDrawDataParsed(data: SimpleFeatureCollection): SimpleFeatureCollecti
   }
 }
 
+/**
+ * Each index once, highest first: deleting a feature shifts every later index down, so the
+ * remaining ones must be deleted before it
+ */
+const getDescendingIndexes = (indexes: number[] = []) => [...new Set(indexes)].sort((a, b) => b - a)
+
 const INITIAL_FEATURE_COLLECTION: SimpleFeatureCollection = {
   type: 'FeatureCollection',
   features: [],
@@ -103,7 +108,7 @@ export class DrawLayer extends CompositeLayer<DrawLayerProps> {
 
   _getModifyMode = () => {
     // return new CustomModifyMode()
-    return new CompositeMode([new CustomModifyMode() as any, new CustomTranslateMode()])
+    return new CompositeMode([new CustomModifyMode(), new CustomTranslateMode()])
   }
 
   _getDrawingMode = () => {
@@ -248,9 +253,9 @@ export class DrawLayer extends CompositeLayer<DrawLayerProps> {
   deleteSelectedFeature = () => {
     const { data, selectedFeatureIndexes } = this.state
     let updatedData = new ImmutableFeatureCollection(data)
-    selectedFeatureIndexes?.forEach((featureIndex) => {
+    for (const featureIndex of getDescendingIndexes(selectedFeatureIndexes)) {
       updatedData = updatedData.deleteFeature(featureIndex)
-    })
+    }
     if (this.state) {
       this._setState({
         data: getDrawDataParsed(updatedData.getObject()),
@@ -264,22 +269,20 @@ export class DrawLayer extends CompositeLayer<DrawLayerProps> {
 
   deleteSelectedPosition = () => {
     const { data, selectedFeatureIndexes, selectedPositionIndexes } = this.state
-    let updatedData: ImmutableFeatureCollection | undefined
-    selectedFeatureIndexes?.forEach((featureIndex) => {
+    let updatedData = new ImmutableFeatureCollection(data)
+    let changed = false
+    for (const featureIndex of getDescendingIndexes(selectedFeatureIndexes)) {
       try {
-        if (this.props.featureType === 'points') {
-          updatedData = new ImmutableFeatureCollection(data).deleteFeature(featureIndex)
-        } else {
-          updatedData = new ImmutableFeatureCollection(data).removePosition(
-            featureIndex,
-            selectedPositionIndexes
-          )
-        }
+        updatedData =
+          this.props.featureType === 'points'
+            ? updatedData.deleteFeature(featureIndex)
+            : updatedData.removePosition(featureIndex, selectedPositionIndexes!)
+        changed = true
       } catch {
-        // ignore
+        // removePosition refuses to leave a feature with too few positions
       }
-    })
-    if (updatedData && this.state) {
+    }
+    if (changed && this.state) {
       this._setState({
         data: getDrawDataParsed(updatedData.getObject()),
         selectedPositionIndexes: undefined,
@@ -292,9 +295,10 @@ export class DrawLayer extends CompositeLayer<DrawLayerProps> {
   getPickingInfo({ info }: { info: PickingInfo }): DrawPickingInfo {
     const object = {
       ...info.object,
+      kind: 'draw',
       id: this.props.id,
       layerId: 'draw-layer',
-      category: 'draw' as DeckLayerCategory,
+      category: 'draw',
       index: info.index,
     } as DrawPickingObject
 

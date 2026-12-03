@@ -5,9 +5,8 @@ import { DatasetStatus } from '@globalfishingwatch/api-types'
 import { getUTCDate } from '@globalfishingwatch/data-transforms'
 import {
   getAvailableIntervalsInDataviews,
-  useGetDeckLayers,
+  useUserPointsLayers,
 } from '@globalfishingwatch/deck-layer-composer'
-import type { UserPointsTileLayer } from '@globalfishingwatch/deck-layers'
 import { getFourwingsChunk } from '@globalfishingwatch/deck-layers'
 import type { FourwingsPointFeature } from '@globalfishingwatch/deck-loaders'
 import { FOURWINGS_REAL_TIME_INTERVALS } from '@globalfishingwatch/deck-loaders'
@@ -34,7 +33,7 @@ export const useTimebarPoints = () => {
   const realTimeTimerange = useSelector(selectRealTimeTimerange)
   const { start: rangeStart, end: rangeEnd } = useTimebar()
   const dataviewIds = useMemo(() => dataviews?.map(({ id }) => id), [dataviews])
-  const userPointsLayers = useGetDeckLayers<UserPointsTileLayer>(dataviewIds)
+  const userPointsLayers = useUserPointsLayers(dataviewIds)
   const start = getUTCDate(rangeStart).getTime()
   const end = getUTCDate(rangeEnd).getTime()
 

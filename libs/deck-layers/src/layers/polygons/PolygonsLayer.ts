@@ -2,7 +2,6 @@ import type {
   Color,
   DefaultProps,
   LayerContext,
-  LayerProps,
   PickingInfo,
   UpdateParameters,
 } from '@deck.gl/core'
@@ -12,14 +11,10 @@ import type { FeatureCollection, GeoJsonProperties, Geometry } from 'geojson'
 
 import { GFWAPI } from '@globalfishingwatch/api-client'
 
-import {
-  COLOR_HIGHLIGHT_FILL,
-  COLOR_HIGHLIGHT_LINE,
-  COLOR_TRANSPARENT,
-  DEFAULT_BACKGROUND_COLOR,
-} from '#config/colors.config'
+import { COLOR_HIGHLIGHT_FILL, COLOR_TRANSPARENT } from '#config/colors.config'
 import { PREVIEW_BUFFER_GENERATOR_ID } from '#config/layers.config'
 import { LayerGroup } from '#config/sort.config'
+import { getHighlightLineLayers } from '#layers/_shared/highlight.utils'
 import { getPickedFeatureToHighlight } from '#layers/_shared/picking.utils'
 import { getLayerGroupOffset, hexToDeckColor } from '#utils'
 
@@ -43,8 +38,12 @@ type PolygonsLayerState = {
   // Single request shared by every sublayer: deck skips its resourceManager dedup
   // when loadOptions are set, so passing the url to each sublayer fetched it once per sublayer
   dataPromise?: Promise<FeatureCollection>
+  /** What `dataPromise` resolved to, to read the `highlighted` flags from */
+  loadedData?: FeatureCollection
   _dataDebounceId?: ReturnType<typeof setTimeout>
 }
+
+const EMPTY_HIGHLIGHTED_FEATURES: PolygonPickingObject[] = []
 
 export class PolygonsLayer<PropsT = Record<string, unknown>> extends CompositeLayer<
   PolygonsLayerProps & PropsT
@@ -53,19 +52,11 @@ export class PolygonsLayer<PropsT = Record<string, unknown>> extends CompositeLa
   static defaultProps = defaultProps
   declare state: PolygonsLayerState
 
-  constructor(props: PolygonsLayerProps & PropsT) {
-    ;(props as LayerProps).onDataLoad = () => {
-      this.setState({ error: '' })
-    }
-    ;(props as LayerProps).onError = (error: Error) => {
-      this.setState({ error: error.message })
-    }
-    super(props as any)
-    this.state = { error: '', highlightedFeatures: [] }
-  }
-
+  // No constructor: deck wipes constructor-set state, and writing callbacks onto the props made
+  // the composer see new props, so it created a new instance on every recompute
   initializeState(context: LayerContext): void {
     super.initializeState(context)
+    this.setState({ error: '', highlightedFeatures: EMPTY_HIGHLIGHTED_FEATURES })
     const { dataUrl } = this.props
     if (dataUrl && typeof dataUrl === 'string') {
       this._loadDataUrl(dataUrl)
@@ -101,10 +92,19 @@ export class PolygonsLayer<PropsT = Record<string, unknown>> extends CompositeLa
   }
 
   _loadDataUrl(dataUrl: string) {
-    this.setState({
-      debouncedDataUrl: dataUrl,
-      dataPromise: GFWAPI.fetch<FeatureCollection>(dataUrl),
-    })
+    // a newer url may have replaced this request by the time it settles
+    const isCurrent = () => this.state.debouncedDataUrl === dataUrl
+    const dataPromise: Promise<FeatureCollection> = GFWAPI.fetch<FeatureCollection>(dataUrl).then(
+      (loadedData) => {
+        if (isCurrent()) this.setState({ error: '', loadedData })
+        return loadedData
+      },
+      (error: Error) => {
+        if (isCurrent()) this.setState({ error: error.message, loadedData: undefined })
+        throw error
+      }
+    )
+    this.setState({ debouncedDataUrl: dataUrl, dataPromise })
   }
 
   finalizeState(context: LayerContext): void {
@@ -124,6 +124,7 @@ export class PolygonsLayer<PropsT = Record<string, unknown>> extends CompositeLa
 
     const object = {
       ...info.object,
+      kind: 'polygon',
       color: this.props.color,
       layerId: this.props.id,
       category: this.props.category,
@@ -154,7 +155,7 @@ export class PolygonsLayer<PropsT = Record<string, unknown>> extends CompositeLa
   }
 
   _getHighlightedFeatures() {
-    return this.state.highlightedFeatures || []
+    return this.state.highlightedFeatures || EMPTY_HIGHLIGHTED_FEATURES
   }
 
   renderLayers() {
@@ -173,11 +174,12 @@ export class PolygonsLayer<PropsT = Record<string, unknown>> extends CompositeLa
         ? this.state.dataPromise
         : (data as FeatureCollection<Geometry, GeoJsonProperties>)
 
+    const loadedData =
+      dataUrl && typeof dataUrl === 'string'
+        ? this.state.loadedData
+        : (dataToRender as FeatureCollection)
     const showHighlight =
-      (dataToRender as FeatureCollection<Geometry, GeoJsonProperties>)?.features?.some(
-        (d) => d.properties?.highlighted
-      ) ||
-      (highlightedFeatures && highlightedFeatures?.length > 0)
+      loadedData?.features?.some((d) => d.properties?.highlighted) || highlightedFeatures.length > 0
 
     const baseLineWidth = id === PREVIEW_BUFFER_GENERATOR_ID ? 2 : 1
 
@@ -202,43 +204,19 @@ export class PolygonsLayer<PropsT = Record<string, unknown>> extends CompositeLa
         getPolygonOffset: (params) => getLayerGroupOffset(group, params),
         getFillColor: (d) => this.getFillColor(d as PolygonFeature),
         updateTriggers: {
-          getFillColor: [highlightedFeatures],
+          getFillColor: [highlightedFeatures, pickable],
         },
       }),
-      new GeoJsonLayer<GeoJsonProperties, { data: any }>({
-        id: `${id}-highlight-lines-bg`,
-        data: dataToRender,
-        lineWidthMinPixels: 0,
-        lineWidthUnits: 'pixels',
-        filled: false,
-        lineJointRounded: true,
-        lineCapRounded: true,
-        visible: showHighlight,
-        getPolygonOffset: (params) =>
-          getLayerGroupOffset(LayerGroup.OutlinePolygonsHighlighted, params),
-        getLineWidth: (d) => this.getHighlightLineWidth(d as PolygonFeature, 4),
-        getLineColor: DEFAULT_BACKGROUND_COLOR,
-        updateTriggers: {
-          getLineWidth: [highlightedFeatures],
-        },
-      }),
-      new GeoJsonLayer<GeoJsonProperties, { data: any }>({
-        id: `${id}-highlight-lines-fg`,
-        data: dataToRender,
-        lineWidthMinPixels: 0,
-        lineWidthUnits: 'pixels',
-        filled: false,
-        lineJointRounded: true,
-        lineCapRounded: true,
-        visible: showHighlight,
-        getPolygonOffset: (params) =>
-          getLayerGroupOffset(LayerGroup.OutlinePolygonsHighlighted, params),
-        getLineWidth: (d) => this.getHighlightLineWidth(d as PolygonFeature, 2),
-        getLineColor: COLOR_HIGHLIGHT_LINE,
-        updateTriggers: {
-          getLineWidth: [highlightedFeatures],
-        },
-      }),
+      ...getHighlightLineLayers(
+        { data: dataToRender },
+        {
+          idPrefix: id,
+          visible: showHighlight,
+          getLineWidth: (d, lineWidth) =>
+            this.getHighlightLineWidth(d as PolygonFeature, lineWidth),
+          lineWidthTriggers: [highlightedFeatures, pickable],
+        }
+      ),
     ]
   }
 

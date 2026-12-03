@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 
 import { DataviewCategory } from '@globalfishingwatch/api-types'
-import type { DeckLayerAtom } from '@globalfishingwatch/deck-layer-composer'
-import { useDeckLayerValue } from '@globalfishingwatch/deck-layer-composer'
-import type { FourwingsLayer, FourwingsVisualizationMode } from '@globalfishingwatch/deck-layers'
+import {
+  selectIsPositionsAvailable,
+  useDeckLayerValue,
+} from '@globalfishingwatch/deck-layer-composer'
+import type { FourwingsVisualizationMode } from '@globalfishingwatch/deck-layers'
 import {
   HEATMAP_HIGH_RES_ID,
   HEATMAP_ID,
@@ -59,9 +61,6 @@ export const useSetFourwingsVisualizationMode = () => {
     [replaceQueryParams]
   )
 }
-
-const selectIsPositionsAvailable = (layer?: DeckLayerAtom<FourwingsLayer>) =>
-  !!layer?.ready && !!layer.instance?.getIsPositionsAvailable()
 
 export const useVisualizationsOptions = (
   category: DataviewCategory.Activity | DataviewCategory.Detections | DataviewCategory.Environment

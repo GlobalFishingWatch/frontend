@@ -33,7 +33,7 @@ const makeLayer = (props: Record<string, unknown> = {}) => {
     rampDirty: false,
     viewportLoaded: false,
     tilesCacheUpdateTimeout: null,
-  } as any
+  }
   return layer
 }
 

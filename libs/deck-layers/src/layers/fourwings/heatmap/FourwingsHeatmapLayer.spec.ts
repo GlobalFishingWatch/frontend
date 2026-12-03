@@ -42,6 +42,9 @@ const makeLayer = (props: Record<string, unknown> = {}) => {
   return layer
 }
 
+// what deck passes as the accessor's second argument
+const ctx = () => ({ index: 0, data: [], target: [] as number[] })
+
 const feature = (values: number[][]) =>
   ({
     properties: {
@@ -49,8 +52,6 @@ const feature = (values: number[][]) =>
       startOffsets: values.map(() => 0),
     },
   }) as any
-
-const target = { target: [0, 0, 0, 0] as any }
 
 describe('FourwingsHeatmapLayer', () => {
   describe('getCompareFillColor', () => {
@@ -60,7 +61,7 @@ describe('FourwingsHeatmapLayer', () => {
         [30, 30],
       ])
       // sublayer aggregations: [20, 60] → chosen 60 → scale(60) = 153
-      expect(makeLayer().getCompareFillColor(f, target)).toEqual([153, 153, 153, 255])
+      expect(makeLayer().getCompareFillColor(f, ctx())).toEqual([153, 153, 153, 255])
       expect(f.aggregatedValues).toEqual([20, 60])
     })
 
@@ -69,22 +70,16 @@ describe('FourwingsHeatmapLayer', () => {
       // The range lives on the sublayer, not on the layer: several dataviews merge into one
       // heatmap and each keeps its own range
       expect(
-        makeLayer({ sublayers: [{ id: 'ais', minVisibleValue: 30 }] }).getCompareFillColor(
-          f,
-          target
-        )
+        makeLayer({ sublayers: [{ id: 'ais', minVisibleValue: 30 }] }).getCompareFillColor(f, ctx())
       ).toEqual(EMPTY_CELL_COLOR)
       expect(
-        makeLayer({ sublayers: [{ id: 'ais', maxVisibleValue: 10 }] }).getCompareFillColor(
-          f,
-          target
-        )
+        makeLayer({ sublayers: [{ id: 'ais', maxVisibleValue: 10 }] }).getCompareFillColor(f, ctx())
       ).toEqual(EMPTY_CELL_COLOR)
     })
 
     it('ignores the layer level range, which only carries the first merged dataview', () => {
       const f = feature([[10, 10]])
-      expect(makeLayer({ minVisibleValue: 30 }).getCompareFillColor(f, target)).not.toEqual(
+      expect(makeLayer({ minVisibleValue: 30 }).getCompareFillColor(f, ctx())).not.toEqual(
         EMPTY_CELL_COLOR
       )
     })
@@ -99,7 +94,7 @@ describe('FourwingsHeatmapLayer', () => {
       const layer = makeLayer({
         sublayers: [{ id: 'ais', maxVisibleValue: 50 }, { id: 'vms' }],
       })
-      expect(layer.getCompareFillColor(f, target)).toEqual([51, 51, 51, 255])
+      expect(layer.getCompareFillColor(f, ctx())).toEqual([51, 51, 51, 255])
     })
 
     it('hides the cell when every sublayer is outside its own visible range', () => {
@@ -113,13 +108,46 @@ describe('FourwingsHeatmapLayer', () => {
           { id: 'vms', minVisibleValue: 30 },
         ],
       })
-      expect(layer.getCompareFillColor(f, target)).toEqual(EMPTY_CELL_COLOR)
+      expect(layer.getCompareFillColor(f, ctx())).toEqual(EMPTY_CELL_COLOR)
     })
 
     it('returns empty color without a color domain', () => {
-      expect(makeLayer({ colorDomain: [] }).getCompareFillColor(feature([[10]]), target)).toEqual(
+      expect(makeLayer({ colorDomain: [] }).getCompareFillColor(feature([[10]]), ctx())).toEqual(
         EMPTY_CELL_COLOR
       )
+    })
+
+    describe('without a scale for the chosen sublayer', () => {
+      // The static heatmap builds one scale but one ramp per sublayer, so a second sublayer
+      // winning the cell colors it from its own ramp by domain step
+      const ramp = [colorObj(10), colorObj(20), colorObj(30)]
+      const colorOf = (vmsValue: number) =>
+        makeLayer({
+          scales: [scale],
+          colorDomain: [10, 50, 100],
+          colorRanges: [[colorObj(0), colorObj(0), colorObj(0)], ramp],
+        }).getCompareFillColor(
+          feature([
+            [0, 0],
+            [vmsValue, 0],
+          ]),
+          ctx()
+        )
+
+      it('gives values at or below the first step the first color', () => {
+        expect(colorOf(4)).toEqual([10, 10, 10, 255])
+        expect(colorOf(10)).toEqual([10, 10, 10, 255])
+      })
+
+      it('gives a value the first step at or above it', () => {
+        expect(colorOf(30)).toEqual([20, 20, 20, 255])
+        expect(colorOf(50)).toEqual([20, 20, 20, 255])
+        expect(colorOf(80)).toEqual([30, 30, 30, 255])
+      })
+
+      it('gives values above the last step the last color', () => {
+        expect(colorOf(500)).toEqual([30, 30, 30, 255])
+      })
     })
   })
 
@@ -135,7 +163,7 @@ describe('FourwingsHeatmapLayer', () => {
     it('colors the cell by the difference between periods', () => {
       const f = feature([[10], [30]])
       // compared - initial = 20 → scale(20) = 153
-      expect(makeLayer(compareProps).getTimeCompareFillColor(f, target)).toEqual([
+      expect(makeLayer(compareProps).getTimeCompareFillColor(f, ctx())).toEqual([
         153, 153, 153, 255,
       ])
       expect(f.aggregatedValues).toEqual([20])
@@ -145,13 +173,13 @@ describe('FourwingsHeatmapLayer', () => {
       expect(
         makeLayer({ ...compareProps, compareStart: undefined }).getTimeCompareFillColor(
           feature([[10], [30]]),
-          target
+          ctx()
         )
       ).toEqual(EMPTY_CELL_COLOR)
     })
 
     it('returns empty color when both periods have no data', () => {
-      expect(makeLayer(compareProps).getTimeCompareFillColor(feature([[], []]), target)).toEqual(
+      expect(makeLayer(compareProps).getTimeCompareFillColor(feature([[], []]), ctx())).toEqual(
         EMPTY_CELL_COLOR
       )
     })
@@ -165,15 +193,46 @@ describe('FourwingsHeatmapLayer', () => {
       ])
       const color = makeLayer({
         comparisonMode: FourwingsComparisonMode.Bivariate,
-      }).getBivariateFillColor(f, target)
+      }).getBivariateFillColor(f, ctx())
       expect(color).toHaveLength(4)
       expect(color).not.toEqual(EMPTY_CELL_COLOR)
     })
 
     it('returns empty color without scales', () => {
-      expect(
-        makeLayer({ scales: [] }).getBivariateFillColor(feature([[10], [10]]), target)
-      ).toEqual(EMPTY_CELL_COLOR)
+      expect(makeLayer({ scales: [] }).getBivariateFillColor(feature([[10], [10]]), ctx())).toEqual(
+        EMPTY_CELL_COLOR
+      )
+    })
+  })
+
+  describe('accessor target', () => {
+    // deck reuses one target array for a whole update, so filling it avoids one array per cell
+    type Case = [
+      'getCompareFillColor' | 'getTimeCompareFillColor' | 'getBivariateFillColor',
+      Record<string, unknown>,
+      number[][],
+    ]
+    it.each<Case>([
+      ['getCompareFillColor', {}, [[10, 10]]],
+      [
+        'getTimeCompareFillColor',
+        {
+          comparisonMode: FourwingsComparisonMode.TimeCompare,
+          compareStart: Date.UTC(2022, 0, 1),
+          compareEnd: Date.UTC(2022, 5, 1),
+        },
+        [[10], [30]],
+      ],
+      [
+        'getBivariateFillColor',
+        { comparisonMode: FourwingsComparisonMode.Bivariate },
+        [[50], [80]],
+      ],
+    ])('%s fills and returns the target', (accessor, props, values) => {
+      const context = ctx()
+      const color = makeLayer(props)[accessor](feature(values), context)
+      expect(color).toBe(context.target)
+      expect(context.target).toHaveLength(4)
     })
   })
 
@@ -185,6 +244,7 @@ describe('FourwingsHeatmapLayer', () => {
       expect(info.object?.sublayers?.map((s: any) => s.value)).toEqual([42, 7])
       expect(info.object?.interval).toBeDefined()
       expect(info.object?.visualizationMode).toBe('heatmap')
+      expect(info.object?.kind).toBe('fourwings-cell')
     })
 
     it('drops the object when no sublayer value is within visible limits', () => {

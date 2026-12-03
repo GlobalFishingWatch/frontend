@@ -1,13 +1,7 @@
-import type { PickingInfo, Viewport } from '@deck.gl/core'
-import type { _Tile2DHeader as Tile2DHeader, GeoBoundingBox } from '@deck.gl/geo-layers'
+import type { PickingInfo } from '@deck.gl/core'
 import type { Feature } from 'geojson'
 
-import { unwrapFeatureLongitudes } from '@globalfishingwatch/data-transforms'
-
 import { DEFAULT_ID_PROPERTY } from '#config/layers.config'
-import { transformTileCoordsToWGS84 } from '#layers/_shared/tiles.utils'
-import type { FilterExtensionProps } from '#layers/user/user.types'
-import { getFilterExtensionSize } from '#layers/user/user.utils'
 
 import { HIDDEN_RFMO_IDS } from './context.config'
 import type {
@@ -46,6 +40,15 @@ export const getContextFilterOperatorsHash = (
     .join('-')
 }
 
+/** Everything about the sublayers a `renderSubLayers` closure draws with */
+export const getContextSublayersHash = (sublayers: ContextSubLayerConfig[] = []) =>
+  sublayers
+    .map(
+      (s) =>
+        `${s.id}:${s.dataviewId}:${s.color}:${s.thickness}:${getContextFiltersHash(s.filters)}:${getContextFilterOperatorsHash(s.filterOperators)}`
+    )
+    .join(',')
+
 export function getValidSublayerFilters(sublayer: ContextSubLayerConfig) {
   const filters: ContextLayerConfigFilter = {}
   Object.entries(sublayer.filters || {}).forEach(([key, value]) => {
@@ -58,22 +61,6 @@ export function getValidSublayerFilters(sublayer: ContextSubLayerConfig) {
 
 export function hasSublayerFilters(sublayer: ContextSubLayerConfig) {
   return sublayer?.filters ? Object.keys(getValidSublayerFilters(sublayer)).length > 0 : false
-}
-
-// https://deck.gl/docs/api-reference/extensions/data-filter-extension#filtercategories
-// The maximum number of supported is determined by the categorySize:
-// If categorySize is 1: 128 categories
-// If categorySize is 2: 64 categories per dimension
-// If categorySize is 3 or 4: 32 categories per dimension
-export function supportDataFilterExtension(
-  sublayer: ContextSubLayerConfig,
-  timeFilterExtensionProps?: FilterExtensionProps
-) {
-  const timeFilterSize = timeFilterExtensionProps
-    ? getFilterExtensionSize(timeFilterExtensionProps)
-    : 0
-  const sublayerFilterSize = hasSublayerFilters(sublayer) ? 1 : 0
-  return sublayerFilterSize + timeFilterSize <= 4
 }
 
 const HIDDEN_FEATURE_IDS: Partial<Record<string, string[]>> = {
@@ -167,42 +154,6 @@ export const getContextLink = (feature: ContextPickingObject) => {
     default:
       return undefined
   }
-}
-
-/**
- * Reads the features of every tile the TileLayer selected for the current viewport, in WGS84.
- *
- * Deliberately not `deck.pickObjects`: GPU picking only sees a feature that rasterizes over a
- * pixel center, so any polygon smaller than a screen pixel is invisible to it. At zoom 4 a pixel
- * is ~10km, which silently dropped 6 of 11 features of a small-polygons dataset.
- */
-export function getSelectedTilesFeatures<T extends Feature>(
-  tileLayer: unknown,
-  viewport: Viewport,
-  { wgs84 = false } = {} as { wgs84?: boolean }
-): T[] {
-  const tiles = (tileLayer as { state?: { tileset?: { selectedTiles?: Tile2DHeader[] } } })?.state
-    ?.tileset?.selectedTiles
-  if (!tiles?.length) return []
-  return tiles.flatMap((tile) => {
-    // GFWMVTLoader emits a feature array in local tile coords, PMTilesSource a
-    // geojson-table (`{features}`) already in wgs84
-    const content = tile.content as T[] | { features?: T[] } | undefined
-    const features = Array.isArray(content) ? content : (content?.features ?? [])
-    if (!features.length) {
-      return []
-    }
-    if (wgs84) {
-      return features.filter(Boolean).map(unwrapFeatureLongitudes)
-    }
-    return features.flatMap((feature) =>
-      feature
-        ? unwrapFeatureLongitudes(
-            transformTileCoordsToWGS84(feature, tile.bbox as GeoBoundingBox, viewport)
-          )
-        : []
-    )
-  })
 }
 
 /**

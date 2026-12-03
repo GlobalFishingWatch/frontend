@@ -8,14 +8,9 @@ import type {
   UpdateParameters,
 } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
-import type {
-  _Tile2DHeader as Tile2DHeader,
-  GeoBoundingBox,
-  MVTLayerProps,
-} from '@deck.gl/geo-layers'
+import type { _Tile2DHeader as Tile2DHeader, MVTLayerProps } from '@deck.gl/geo-layers'
 import { MVTLayer } from '@deck.gl/geo-layers'
 import { PathLayer } from '@deck.gl/layers'
-import { parse } from '@loaders.gl/core'
 import { DateTime } from 'luxon'
 import { stringify } from 'qs'
 import { mean, sample, standardDeviation } from 'simple-statistics'
@@ -30,7 +25,7 @@ import { COLOR_TRANSPARENT } from '#config/colors.config'
 import { PATH_BASENAME } from '#config/layers.config'
 import { LayerGroup } from '#config/sort.config'
 import { GFWMVTLoader } from '#layers/_shared/api'
-import { transformTileCoordsToWGS84 } from '#layers/_shared/tiles.utils'
+import { getTilesFeaturesInWGS84 } from '#layers/_shared/tiles.utils'
 import {
   MAX_POSITIONS_PER_TILE_SUPPORTED,
   POSITIONS_API_TILES_URL,
@@ -67,6 +62,7 @@ import type {
 import type { FourwingsPositionsVesselTrack } from './fourwings-positions.utils'
 import {
   cleanVesselShipname,
+  fetchPositionsTile,
   filteredPositionsByViewport,
   getIsActivityPositionMatched,
   getIsDetectionInScene,
@@ -74,6 +70,7 @@ import {
   getIsFeatureInFilterIds,
   getIsIdInFilterIds,
   getPositionBearing,
+  getPositionColorIndex,
   getVesselTracks,
 } from './fourwings-positions.utils'
 import { FourwingsPositionsIconLayer } from './FourwingsPositionsIconLayer'
@@ -93,6 +90,9 @@ type FourwingsPositionsTileLayerState = {
   highlightedFeatureIds: Set<string>
   /** `${id}-${stime}` of the hovered positions themselves, not their whole vessel */
   highlightedPositionKeys: Set<string>
+  /** Parsed content of the last loaded tiles, to skip loads where the tileset frame did not change */
+  lastTileContents: unknown[]
+  viewportDirtyTimeout?: ReturnType<typeof setTimeout>
 }
 
 const getPositionKey = (d: FourwingsPositionFeature) => `${d.properties?.id}-${d.properties?.stime}`
@@ -116,11 +116,6 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
   static layerName = 'FourwingsPositionsTileLayer'
   static defaultProps = defaultProps
   declare state: FourwingsPositionsTileLayerState
-  viewportDirtyTimeout!: NodeJS.Timeout
-  /**
-   * Avoid unnecessary state updates when the tileset frame did not change.
-   */
-  lastTileContents: unknown[] = []
 
   get cacheHash(): string {
     if (!this.state) {
@@ -140,7 +135,7 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
   }
 
   get debounceTime(): number {
-    return this.props.debounceTime || 0
+    return this.props.debounceTime ?? 0
   }
 
   get viewportLoaded(): boolean {
@@ -193,7 +188,13 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
       highlightedFeatureIds: new Set<string>(),
       highlightedPositionKeys: new Set<string>(),
       highlightedVesselIds: new Set<string>(),
+      lastTileContents: [],
     }
+  }
+
+  finalizeState(context: LayerContext) {
+    clearTimeout(this.state.viewportDirtyTimeout)
+    super.finalizeState(context)
   }
 
   getIsPositionMatched = (f: FourwingsPositionFeature) => {
@@ -206,10 +207,9 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
     if (!this.state.viewportDirty) {
       this.setState({ viewportDirty: true })
     }
-    if (this.viewportDirtyTimeout) {
-      clearTimeout(this.viewportDirtyTimeout)
-    }
-    this.viewportDirtyTimeout = setTimeout(() => {
+    clearTimeout(this.state.viewportDirtyTimeout)
+    // not render input, so assigned without setState to avoid a redraw
+    this.state.viewportDirtyTimeout = setTimeout(() => {
       this.setState({ viewportDirty: false })
     }, 500)
   }
@@ -257,6 +257,7 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
   }): FourwingsPositionsPickingInfo => {
     const object: FourwingsPositionsPickingObject = {
       ...(info.object || ({} as FourwingsPositionFeature)),
+      kind: 'fourwings-position',
       id: (info.object?.id || info.object?.properties?.id)?.toString() || '',
       layerId: this.root.id,
       title: info.object?.properties?.shipname,
@@ -270,11 +271,6 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
       visualizationMode: 'positions',
     }
     return { ...info, object }
-  }
-
-  getLayerInstance() {
-    const layer = this.getSubLayers()[0] as MVTLayer
-    return layer
   }
 
   _getColorRamp(positions: FourwingsPositionFeature[]) {
@@ -311,19 +307,11 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
     }
 
     const sublayerColorRange = colorRange[d.properties.layer] as FourwingsColorObject[]
-    const colorIndex =
-      colorDomain.length === 1
-        ? sublayerColorRange.length - 1
-        : colorDomain.findIndex((domain: any, i: number) => {
-            if (colorDomain[i + 1]) {
-              return (
-                d.properties?.value > domain &&
-                d.properties?.value <= (colorDomain[i + 1] as number)
-              )
-            }
-            return i
-          })
-
+    const colorIndex = getPositionColorIndex(
+      colorDomain as number[],
+      sublayerColorRange.length,
+      d.properties?.value
+    )
     const color = sublayerColorRange[colorIndex]
     return color ? ([color.r, color.g, color.b, color.a * 255] as Color) : COLOR_TRANSPARENT
   }
@@ -477,32 +465,25 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
     }
     const isHighlighted = this._getIsHighlightedTrack(d)
     const opacity = isHighlighted ? POSITIONS_TRACK_HIGHLIGHT_OPACITY : POSITIONS_TRACK_OPACITY
-    return hexToDeckColor(
-      sublayer?.color as string,
-      isHighlighted ? opacity : opacity * this.dimOpacity
-    )
+    return hexToDeckColor(sublayer?.color, isHighlighted ? opacity : opacity * this.dimOpacity)
   }
 
   _onViewportLoad = (tiles: Tile2DHeader[]) => {
-    if (hasSameTileContents(tiles, this.lastTileContents)) {
+    if (hasSameTileContents(tiles, this.state.lastTileContents)) {
       if (!this.state.viewportLoaded) {
         this.setState({ viewportLoaded: true })
       }
       return this.props.onViewportLoad?.(tiles)
     }
 
-    this.lastTileContents = tiles.map((tile) => tile.content)
+    this.state.lastTileContents = tiles.map((tile) => tile.content)
 
-    const data = tiles.flatMap((tile) => {
-      return tile.content
-        ? tile.content.map((feature: any) =>
-            transformTileCoordsToWGS84(feature, tile.bbox as GeoBoundingBox, this.context.viewport)
-          )
-        : []
-    })
     // sorted in place with a numeric comparator: getVesselTracks relies on this order instead of
     // re-sorting every vessel group, and the icons draw newest last
-    const positions: FourwingsPositionFeature[] = data.filter(Boolean)
+    const positions = getTilesFeaturesInWGS84<FourwingsPositionFeature>(
+      tiles,
+      this.context.viewport
+    )
     positions.sort((a, b) => a.properties.stime - b.properties.stime)
 
     const { tracks, lastPositions: lastPositionFeatures } = getVesselTracks(positions, {
@@ -522,7 +503,7 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
         lastPositionsData: this.showVesselTracks ? [...lastPositionFeatures] : [],
         vesselTracks: tracks,
         colorScale,
-      } as FourwingsPositionsTileLayerState)
+      })
     })
     if (this.props.onViewportLoad) {
       return this.props.onViewportLoad(tiles)
@@ -543,16 +524,9 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
   ) => {
     this.setState({ viewportLoaded: false })
     try {
-      const response = await GFWAPI.fetch<any>(url, {
-        signal,
-        method: 'GET',
-        responseType: 'arrayBuffer',
-      })
-      return await parse(response, GFWMVTLoader, loadOptions)
+      return await fetchPositionsTile(url, { signal, loadOptions })
     } catch (error: any) {
-      if ((error as ParsedAPIError).status === 404) {
-        return null
-      } else if (
+      if (
         (error as ParsedAPIError).status === 422 &&
         (error as ParsedAPIError).message?.includes('Maximum points exceeded by tile') &&
         this.props.onPositionsMaxPointsError
@@ -692,7 +666,6 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
         getAngle: getIconAngle,
         getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
         pickable: true,
-        getPickingInfo: this.getPickingInfo,
         updateTriggers: {
           getColor: [sublayers],
           getSize: [sublayers, lastPositionFeatures],
@@ -814,30 +787,32 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
       }),
       ...(lastPositions?.length < 100
         ? [
-            new LabelLayer<FourwingsPositionFeature>({
-              id: `${this.props.id}-lastPositionsNames`,
-              data: lastPositions,
-              getText: this._getVesselLabel,
-              getPosition: (d) => d.geometry.coordinates as [number, number, number],
-              getColor: this._getLabelColor,
-              avoidOverlap: true,
-              // LabelLayer defaults to a 50ms getPosition transition, which TextLayer forwards down
-              // to the per-character instances. `lastPositions` has no stable index -> vessel
-              // mapping between loads, so character n animates from one vessel's glyph to another's
-              // while the text swaps instantly: labels smear across the map on every tile load.
-              transitions: {},
-              pickable: true,
-              getPickingInfo: this.getPickingInfo,
-              updateTriggers: {
-                getColor: [highlightedFeatureIds, highlightedVesselIds, highlightedScenesHash],
-                getText: [
-                  sublayers,
-                  highlightedFeatureIds,
-                  highlightedVesselIds,
-                  highlightedScenesHash,
-                ],
-              },
-            }),
+            new LabelLayer<FourwingsPositionFeature>(
+              this.getSubLayerProps({
+                id: 'lastPositionsNames',
+                data: lastPositions,
+                getText: this._getVesselLabel,
+                getPosition: (d: FourwingsPositionFeature) =>
+                  d.geometry.coordinates as [number, number, number],
+                getColor: this._getLabelColor,
+                avoidOverlap: true,
+                // LabelLayer defaults to a 50ms getPosition transition, which TextLayer forwards down
+                // to the per-character instances. `lastPositions` has no stable index -> vessel
+                // mapping between loads, so character n animates from one vessel's glyph to another's
+                // while the text swaps instantly: labels smear across the map on every tile load.
+                transitions: {},
+                pickable: true,
+                updateTriggers: {
+                  getColor: [highlightedFeatureIds, highlightedVesselIds, highlightedScenesHash],
+                  getText: [
+                    sublayers,
+                    highlightedFeatureIds,
+                    highlightedVesselIds,
+                    highlightedScenesHash,
+                  ],
+                },
+              })
+            ),
           ]
         : []),
     ]

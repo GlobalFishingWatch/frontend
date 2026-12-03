@@ -188,6 +188,15 @@ const EMPTY_VISIBLE_DATA = {
   labels: [] as BathymetryLabelFeature[],
 }
 
+/**
+ * Per tile data, so a stable reference spares deck the re-tessellation. Module level: the composer
+ * creates a new layer instance on every recompute, and a per-instance cache started empty each time.
+ */
+const visibleDataCache = new WeakMap<
+  object,
+  { depthsKey: string; paths: BathymetryPathFeature[]; labels: BathymetryLabelFeature[] }
+>()
+
 export class BathymetryContourLayer<PropsT = Record<string, unknown>> extends CompositeLayer<
   _ContextLayerProps & PropsT
 > {
@@ -209,14 +218,6 @@ export class BathymetryContourLayer<PropsT = Record<string, unknown>> extends Co
     this.setState({ zoomBucket: this._getZoomBucket() })
   }
 
-  _visibleCache = new WeakMap<
-    object,
-    {
-      depthsKey: string
-      paths: BathymetryPathFeature[]
-      labels: BathymetryLabelFeature[]
-    }
-  >()
   _getVisibleData = (
     features: BathymetryTileFeature[] | undefined,
     depthsKey: string,
@@ -225,7 +226,7 @@ export class BathymetryContourLayer<PropsT = Record<string, unknown>> extends Co
     if (!features?.length) {
       return EMPTY_VISIBLE_DATA
     }
-    const cached = this._visibleCache.get(features)
+    const cached = visibleDataCache.get(features)
     if (cached?.depthsKey === depthsKey) {
       return cached
     }
@@ -246,7 +247,7 @@ export class BathymetryContourLayer<PropsT = Record<string, unknown>> extends Co
       }
     }
     const entry = { depthsKey, paths, labels }
-    this._visibleCache.set(features, entry)
+    visibleDataCache.set(features, entry)
     return entry
   }
 
@@ -280,6 +281,7 @@ export class BathymetryContourLayer<PropsT = Record<string, unknown>> extends Co
     return {
       ...info,
       object: {
+        kind: 'bathymetry-contour',
         id: `${this.props.id}-${elevation}`,
         layerId: this.props.id,
         category: this.props.category,

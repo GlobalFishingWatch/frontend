@@ -35,3 +35,66 @@ describe('FourwingsTileLayer.getSubLayerPropsByTile', () => {
     expect(props).toHaveProperty('compareEnd', undefined)
   })
 })
+
+describe('FourwingsTileLayer deferredProps', () => {
+  const scalesA = [() => 'a']
+  const scalesB = [() => 'b']
+  const layerWith = (scales: unknown) =>
+    new FourwingsTileLayer({
+      id: 'tiles',
+      startTime: 1,
+      endTime: 2,
+      scales,
+      deferredProps: ['scales'],
+    } as any)
+
+  // a ramp update must not recolour every cached tile
+  it('keeps a hidden tile on the deferred props it last rendered with', () => {
+    const tile = { isVisible: true } as any
+    expect(layerWith(scalesA).getSubLayerPropsByTile(tile)).toMatchObject({ scales: scalesA })
+    tile.isVisible = false
+    expect(layerWith(scalesB).getSubLayerPropsByTile(tile)).toMatchObject({ scales: scalesA })
+    tile.isVisible = true
+    expect(layerWith(scalesB).getSubLayerPropsByTile(tile)).toMatchObject({ scales: scalesB })
+  })
+
+  it('defers only the time props by default', () => {
+    const tile = { isVisible: true } as any
+    const props = new FourwingsTileLayer({
+      id: 'tiles',
+      scales: scalesA,
+    } as any).getSubLayerPropsByTile(tile) as Record<string, unknown>
+    expect(props).not.toHaveProperty('scales')
+  })
+})
+
+describe('FourwingsTileLayer.getVisibleTilesData', () => {
+  const tileWith = (data: unknown[], overrides: Record<string, boolean> = {}) => ({
+    isSelected: true,
+    isVisible: true,
+    isLoaded: true,
+    layers: [{ getData: () => data }],
+    ...overrides,
+  })
+
+  it('returns one array per selected, visible and loaded tile with data', () => {
+    const layer = new FourwingsTileLayer({ id: 'tiles' } as any)
+    ;(layer as any).state = {
+      tileset: {
+        selectedTiles: [
+          tileWith([1, 2]),
+          tileWith([3], { isVisible: false }),
+          tileWith([4], { isLoaded: false }),
+          tileWith([5], { isSelected: false }),
+          tileWith([]),
+          tileWith([6]),
+        ],
+      },
+    }
+    expect(layer.getVisibleTilesData()).toEqual([[1, 2], [6]])
+  })
+
+  it('returns no tiles before the tileset exists', () => {
+    expect(new FourwingsTileLayer({ id: 'tiles' } as any).getVisibleTilesData()).toEqual([])
+  })
+})

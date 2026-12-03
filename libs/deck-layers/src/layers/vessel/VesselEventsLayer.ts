@@ -41,6 +41,8 @@ export class VesselEventsLayer extends CompositeLayer<_VesselEventsLayerProps> {
 
   renderLayers() {
     const { id, type, singleTrack, highlightEventIds, color, startTime, endTime } = this.props
+    // VesselLayer builds a new highlight array on every render, so trigger on its content.
+    const highlightHash = highlightEventIds?.join(',')
 
     const getFillColor = (d: any): Color => {
       if (highlightEventIds?.includes(d.id)) return DEFAULT_FISHING_EVENT_COLOR
@@ -81,7 +83,7 @@ export class VesselEventsLayer extends CompositeLayer<_VesselEventsLayerProps> {
       filterRange: [
         [Number.MIN_SAFE_INTEGER, endTime],
         [startTime, Number.MAX_SAFE_INTEGER],
-      ] as any,
+      ] as [number, number][],
     }
     const timeFilterExtension = new DataFilterExtension({ filterSize: 2 })
 
@@ -92,45 +94,14 @@ export class VesselEventsLayer extends CompositeLayer<_VesselEventsLayerProps> {
         ...timeFilterProps,
         extensions: [timeFilterExtension],
         updateTriggers: {
-          getFillColor: [color, highlightEventIds],
-          getLineColor: [color, highlightEventIds],
+          getFillColor: [color, singleTrack, highlightHash],
+          getLineColor: [color, singleTrack, highlightHash],
           getFilterValue: [endTime, startTime],
-          getRadius: [highlightEventIds],
+          getRadius: [highlightHash],
         },
       }),
     ]
     if (type === EventTypes.Gap || type === EventTypes.Gaps) {
-      // chunkLayers.push(
-      //   new VesselEventIconLayer({
-      //     ...baseLayerProps,
-      //     id: `${id}-gap`,
-      //     pickable: false,
-      //     getShape: SHAPES_ORDINALS.plus,
-      //     getFilterCategory: (d: VesselDeckLayersEventData): string => {
-      //       return d.id ?? ''
-      //     },
-      //     filterCategories: highlightEventIds,
-      //     extensions: [
-      //       new DataFilterExtension({
-      //         categorySize: 1,
-      //       }),
-      //     ],
-      //     getPosition: (d: VesselDeckLayersEventData) => {
-      //       return d.gaps ? [d.gaps.lonMax, d.gaps.latMax] : (undefined as any)
-      //     },
-      //     getFillColor: (d: VesselDeckLayersEventData) => {
-      //       if (highlightEventIds?.includes(d.id ?? '')) {
-      //         return hexToDeckColor(EVENTS_COLORS.gaps)
-      //       }
-      //       return COLOR_TRANSPARENT
-      //     },
-      //     updateTriggers: {
-      //       getFillColor: [color, highlightEventIds],
-      //       getFilterCategory: [highlightEventIds],
-      //       getRadius: [highlightEventIds],
-      //     },
-      //   })
-      // )
       chunkLayers.push(
         new PathLayer({
           id: `${id}-line-bg`,

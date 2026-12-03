@@ -9,7 +9,7 @@ export type DrawFeatureProperties = {
 
 export type DrawFeature = Feature<Polygon | MultiPolygon | Point, DrawFeatureProperties>
 
-export type DrawPickingObject = DeckPickingObject<DrawFeature & DrawFeatureProperties>
+export type DrawPickingObject = DeckPickingObject<DrawFeature & DrawFeatureProperties, 'draw'>
 export type DrawPickingInfo = PickingInfo<DrawPickingObject>
 
 // Copied from 👇 to fix build

@@ -169,9 +169,8 @@ describe('Map', () => {
       start: '2012-01-01T00:00:00.000Z',
       end: '2027-01-01T00:00:00.000Z',
     })
-    expect(deckLayersState['ais,vms'].cacheHash).toMatch(
-      /1325376000000,1798761600000,1325376000000,YEAR/
-    )
+    // The heatmap tile key holds the buffered start and the interval, not the requested range.
+    expect(deckLayersState['ais,vms'].cacheHash).toMatch(/1325376000000,YEAR/)
     expect(fetchSpy.mock.calls.some((call) => (call[0] as string).includes('&interval=YEAR'))).toBe(
       true
     )

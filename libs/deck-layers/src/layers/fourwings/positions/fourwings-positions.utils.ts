@@ -1,8 +1,13 @@
 import type { Viewport } from '@deck.gl/core'
+import type { LoaderOptions } from '@loaders.gl/core'
+import { parse } from '@loaders.gl/core'
 import type { Feature, Point } from 'geojson'
 
+import type { ParsedAPIError } from '@globalfishingwatch/api-client'
+import { GFWAPI } from '@globalfishingwatch/api-client'
 import type { FourwingsPositionFeature } from '@globalfishingwatch/deck-loaders'
 
+import { GFWMVTLoader } from '#layers/_shared/api'
 import { POSITIONS_TRACK_MAX_GAP_SECONDS } from '#layers/fourwings/fourwings.config'
 
 export const upperFirst = (text: string) => {
@@ -154,4 +159,37 @@ export function filteredPositionsByViewport<T extends FourwingsPositionFeature |
     }
   }
   return positionsInViewport
+}
+
+/**
+ * Ramp index for a position value: step `i` covers `(colorDomain[i], colorDomain[i + 1]]`.
+ * Values at or below the first step take the first color, values above the last step the last.
+ * A single-step domain has no buckets, so every value takes the top of the ramp.
+ */
+export function getPositionColorIndex(colorDomain: number[], rampLength: number, value: number) {
+  if (colorDomain.length === 1) {
+    return rampLength - 1
+  }
+  // the domain is ascending, so the steps below the value are a prefix
+  return Math.max(colorDomain.filter((step) => value > step).length - 1, 0)
+}
+
+/** Fetches and parses one positions MVT tile. A tile with no positions answers 404: no data */
+export async function fetchPositionsTile(
+  url: string,
+  { signal, loadOptions }: { signal?: AbortSignal; loadOptions?: LoaderOptions }
+) {
+  try {
+    const response = await GFWAPI.fetch<any>(url, {
+      signal,
+      method: 'GET',
+      responseType: 'arrayBuffer',
+    })
+    return await parse(response, GFWMVTLoader, loadOptions)
+  } catch (error) {
+    if ((error as ParsedAPIError).status === 404) {
+      return null
+    }
+    throw error
+  }
 }

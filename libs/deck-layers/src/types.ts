@@ -16,7 +16,6 @@ import type {
   FourwingsPickingObject,
 } from './layers/fourwings'
 import type { FourwingsLayer } from './layers/fourwings/FourwingsLayer'
-import type { PMTilePickingInfo, PMTilePickingObject } from './layers/pm-tiles/pm-tiles.types'
 import type { PMTilesLayer } from './layers/pm-tiles/PMTilesLayer'
 import type { PolygonPickingObject } from './layers/polygons'
 import type { RulerPickingInfo, RulerPickingObject } from './layers/rulers'
@@ -25,10 +24,10 @@ import type { UserLayerPickingObject } from './layers/user'
 import type {
   VesselEventPickingInfo,
   VesselEventPickingObject,
-  VesselPositionPickingObject,
   VesselTrackPickingObject,
 } from './layers/vessel'
 import type { VesselLayer } from './layers/vessel/VesselLayer'
+import type { WorkspacesPickingObject } from './layers/workspaces'
 
 export type DeckLayerCategory = `${DataviewCategory}` | 'rulers' | 'draw'
 export type DeckLayerSubcategory = `${DataviewType}` | 'draw-polygons' | 'draw-points'
@@ -39,7 +38,23 @@ export type DeckLayerProps<G> = {
   subcategory?: DeckLayerSubcategory
 } & G
 
-export type DeckPickingObject<G> = {
+/** `kind` is the discriminant of `DeckLayerPickingObject`: narrow with `switch (object.kind)` */
+export type PickingObjectKind =
+  | 'fourwings-cell'
+  | 'fourwings-position'
+  | 'fourwings-cluster'
+  | 'context'
+  | 'user'
+  | 'vessel-track'
+  | 'vessel-event'
+  | 'ruler'
+  | 'draw'
+  | 'polygon'
+  | 'bathymetry-contour'
+  | 'workspace'
+
+export type DeckPickingObject<G, K extends PickingObjectKind> = {
+  kind: K
   id: string
   title?: string
   count?: number
@@ -71,11 +86,10 @@ export type DeckLayerPickingObject =
   | RulerPickingObject
   | VesselTrackPickingObject
   | VesselEventPickingObject
-  | VesselPositionPickingObject
   | DrawPickingObject
   | PolygonPickingObject
-  | PMTilePickingObject
   | BathymetryContourPickingObject
+  | WorkspacesPickingObject
 
 export type DeckLayerInteractionPickingInfo =
   | (FourwingsPickingInfo & { layer: FourwingsLayer })
@@ -84,4 +98,3 @@ export type DeckLayerInteractionPickingInfo =
   | (RulerPickingInfo & { layer: RulersLayer })
   | (VesselEventPickingInfo & { layer: VesselLayer })
   | (DrawPickingInfo & { layer: DrawLayer })
-  | (PMTilePickingInfo & { layer: PMTilesLayer })

@@ -8,14 +8,10 @@ import { DatasetTypes } from '@globalfishingwatch/api-types'
 import { getMergedDataviewId } from '@globalfishingwatch/dataviews-client'
 import {
   getLayersStateHashAtom,
-  useGetDeckLayer,
-  useGetDeckLayers,
+  useEnvironmentLayers,
+  useUserTracksLayer,
 } from '@globalfishingwatch/deck-layer-composer'
-import type {
-  ContextPickingObject,
-  FourwingsLayer,
-  UserLayerPickingObject,
-} from '@globalfishingwatch/deck-layers'
+import type { ContextPickingObject, UserLayerPickingObject } from '@globalfishingwatch/deck-layers'
 import { UserTracksLayer } from '@globalfishingwatch/deck-layers'
 
 import { getDatasetLabel } from 'features/_map/datasets/datasets.utils'
@@ -187,7 +183,7 @@ export function useFitAreaBounds(feature: ContextPickingObject | UserLayerPickin
   const fitBounds = useMapFitBounds()
   const dispatch = useAppDispatch()
   const { start, end } = useSelector(selectTimeRange)
-  const trackLayer = useGetDeckLayer<UserTracksLayer>(feature.layerId)?.instance
+  const trackLayer = useUserTracksLayer(feature.layerId)?.instance
   const { datasetId, areaId, areaName, simplify, areaDetail, areaStatus } = useAreaDetail(feature)
 
   const fitAreaBounds = useCallback(async () => {
@@ -246,7 +242,7 @@ export function useAreaTooltipTimeseries(
     const dataviews = option?.category === 'detections' ? detectionsDataviews : activityDataviews
     return dataviews?.length ? [getMergedDataviewId(dataviews)] : ['']
   }, [option, activityDataviews, detectionsDataviews])
-  const reportLayers = useGetDeckLayers<FourwingsLayer>(ids)
+  const reportLayers = useEnvironmentLayers(ids)
   const filterCellsByPolygon = useFilterCellsByPolygonWorker()
 
   const { datasetId, areaId, areaDetail, areaStatus } = useAreaDetail(feature)
