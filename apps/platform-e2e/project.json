@@ -117,6 +117,14 @@
         "command": "bash {projectRoot}/scripts/ci-report.sh {args.run}"
       }
     },
+    "compare-envs": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node scripts/compare-envs.ts",
+        "cwd": "{projectRoot}"
+      }
+    },
     "screenshots:report": {
       "executor": "nx:run-commands",
       "options": {
