@@ -1,11 +1,7 @@
 import { PbfWriter as Pbf } from 'pbf'
 import { afterEach, beforeEach, describe, expect, it, vitest } from 'vitest'
 
-import {
-  getPoints,
-  getPointsTemporalAggregated,
-  parseFourwingsClusters,
-} from './parse-fourwings-clusters'
+import { parseFourwingsClusters } from './parse-fourwings-clusters'
 import type { FourwingsClustersLoaderOptions } from './types'
 
 const createMockTileBBox = () => ({
@@ -32,6 +28,22 @@ const createClustersOptions = (
     ...overrides,
   },
 })
+
+const toBuffer = (...fields: number[][]): ArrayBuffer => {
+  const pbf = new Pbf()
+  fields.forEach((values, i) => pbf.writePackedVarint(i + 1, values))
+  const bytes = pbf.finish()
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+}
+
+const getPointsTemporalAggregated = (intArray: number[], options: FourwingsClustersLoaderOptions) =>
+  parseFourwingsClusters(toBuffer(intArray), {
+    ...options,
+    fourwingsClusters: { ...options.fourwingsClusters!, temporalAggregation: true },
+  })
+
+const getPoints = (intArray: number[], options: FourwingsClustersLoaderOptions) =>
+  parseFourwingsClusters(toBuffer(intArray), options)
 
 describe('parse-fourwings-clusters', () => {
   beforeEach(() => {
@@ -162,6 +174,32 @@ describe('parse-fourwings-clusters', () => {
       })
 
       expect(result.length).toBeGreaterThanOrEqual(0)
+    })
+
+    it('should return no points for an empty buffer', () => {
+      expect(parseFourwingsClusters(new ArrayBuffer(0), createClustersOptions())).toEqual([])
+    })
+
+    it('should read only the first field, as the cells are all in it', () => {
+      const result = getPointsTemporalAggregated([0, 100], createClustersOptions())
+      const twoFields = parseFourwingsClusters(toBuffer([0, 100], [1, 200]), {
+        fourwingsClusters: {
+          ...createClustersOptions().fourwingsClusters!,
+          temporalAggregation: true,
+        },
+      })
+      expect(twoFields).toEqual(result)
+    })
+
+    it('should match every frame value of every cell in timeseries mode', () => {
+      // cell 3 frames 10..12, cell 7 frame 5
+      const result = getPoints([3, 10, 12, 4, 0, 6, 7, 5, 5, 9], createClustersOptions())
+      expect(result.map((f) => [f.properties.cellNum, f.properties.value])).toEqual([
+        [3, 4],
+        [3, 6],
+        [7, 9],
+      ])
+      expect(result.map((f) => f.properties.stime)).toEqual([36000, 43200, 18000])
     })
   })
 })

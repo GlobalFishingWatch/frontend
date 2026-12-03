@@ -106,9 +106,12 @@ describe('FourwingsFootprintTileLayer', () => {
     })
   })
 
-  it('cacheHash is the tile data cache key', () => {
+  it('cacheHash is the tile data cache key plus whether the viewport loaded', () => {
     const layer = makeLayer()
-    expect(layer.cacheHash).toBe(layer._getTileDataCacheKey())
+    const key = layer._getTileDataCacheKey()
+    expect(layer.cacheHash).toBe(`${key}|false`)
+    layer._onViewportLoad([tile])
+    expect(layer.cacheHash).toBe(`${key}|true`)
   })
 
   it('getChunk and getInterval follow the time range', () => {

@@ -2,8 +2,6 @@ import type { _TileLoadProps as TileLoadProps } from '@deck.gl/geo-layers'
 import type { StrictLoaderOptions } from '@loaders.gl/loader-utils'
 import type { Feature, Point } from 'geojson'
 
-export type FourwingsRawData = number[]
-
 export type FourwingsTileData = {
   cols: number
   rows: number
