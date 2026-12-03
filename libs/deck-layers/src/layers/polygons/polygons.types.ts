@@ -9,7 +9,7 @@ export type PolygonFeature = Feature<
   Record<string, any> & { highlighted: boolean }
 >
 
-export type PolygonPickingObject = DeckPickingObject<PolygonFeature>
+export type PolygonPickingObject = DeckPickingObject<PolygonFeature, 'polygon'>
 
 export type PolygonPickingInfo = PickingInfo<PolygonPickingObject>
 

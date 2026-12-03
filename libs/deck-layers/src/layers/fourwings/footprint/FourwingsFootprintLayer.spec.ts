@@ -58,6 +58,7 @@ describe('FourwingsFootprintLayer', () => {
         info: { object: { ...feature([1]), aggregatedValues: [2] } } as any,
       })
       expect(object).toMatchObject({
+        kind: 'fourwings-cell',
         layerId: 'footprint-cell-test',
         id: 'footprint-cell-test',
         title: 'my-group',

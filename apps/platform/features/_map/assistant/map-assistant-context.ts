@@ -7,7 +7,6 @@ import type {
   ContextFeature,
   ContextPickingObject,
   FourwingsDeckSublayer,
-  UserLayerPickingObject,
   VesselEventPickingObject,
 } from '@globalfishingwatch/deck-layers'
 import {
@@ -27,9 +26,7 @@ import { mapInstanceAtom } from 'features/_map/map/map.atoms'
 import type {
   ExtendedFeatureByVesselEvent,
   ExtendedFeatureEvent,
-  SliceExtendedClusterPickingObject,
   SliceExtendedFeature,
-  SliceExtendedFourwingsPickingObject,
   SliceInteractionEvent,
 } from 'features/_map/map/map.slice'
 import { selectClickedEvent } from 'features/_map/map/map.slice'
@@ -346,64 +343,60 @@ function getEventSummary(apiEvent: ExtendedFeatureEvent | VesselEventPickingObje
 
 function getClickedFeatureSummary(feature: SliceExtendedFeature, datasets: Dataset[]) {
   const base = { category: feature.category, layerId: feature.layerId }
-  if ('clusterMode' in feature) {
-    const cluster = feature as SliceExtendedClusterPickingObject
-    return {
-      ...base,
-      eventType: cluster.eventType,
-      eventsInCluster: cluster.count ?? cluster.properties?.value,
-      ...(cluster.event && { event: getEventSummary(cluster.event) }),
+  switch (feature.kind) {
+    case 'fourwings-cluster':
+      return {
+        ...base,
+        eventType: feature.eventType,
+        eventsInCluster: feature.count ?? feature.properties?.value,
+        ...('event' in feature && feature.event && { event: getEventSummary(feature.event) }),
+      }
+    case 'vessel-event':
+      return { ...base, event: getEventSummary(feature) }
+    case 'fourwings-cell': {
+      // activity / detections / environment cell, with the vessels the API returned for it
+      return {
+        ...base,
+        cellCenter: getCellCenter(feature.coordinates).map(round),
+        startTime: toISO(feature.startTime),
+        endTime: toISO(feature.endTime),
+        interval: feature.interval,
+        sublayers: feature.sublayers.map((sublayer) => ({
+          ...getSublayerInfo(sublayer),
+          value: sublayer.value === undefined ? undefined : roundValue(sublayer.value),
+          ...(sublayer.vessels && {
+            totalVessels: sublayer.vessels.length,
+            vessels: sublayer.vessels.slice(0, MAX_ITEMS).map((v) => ({
+              ...pickVessel(v),
+              hours: v.hours,
+              detections: v.detections,
+              events: v.events,
+            })),
+          }),
+        })),
+      }
     }
-  }
-  if ('vesselId' in feature && 'start' in feature) {
-    return { ...base, event: getEventSummary(feature) }
-  }
-  if ('sublayers' in feature && 'coordinates' in feature) {
-    // activity / detections / environment cell, with the vessels the API returned for it
-    const cell = feature as SliceExtendedFourwingsPickingObject
-    return {
-      ...base,
-      cellCenter: getCellCenter(cell.coordinates).map(round),
-      startTime: toISO(cell.startTime),
-      endTime: toISO(cell.endTime),
-      interval: cell.interval,
-      sublayers: cell.sublayers.map((sublayer) => ({
-        ...getSublayerInfo(sublayer),
-        value: sublayer.value === undefined ? undefined : roundValue(sublayer.value),
-        ...(sublayer.vessels && {
-          totalVessels: sublayer.vessels.length,
-          vessels: sublayer.vessels.slice(0, MAX_ITEMS).map((v) => ({
-            ...pickVessel(v),
-            hours: v.hours,
-            detections: v.detections,
-            events: v.events,
-          })),
-        }),
-      })),
+    case 'fourwings-position': {
+      // positions mode: one vessel position
+      const { properties } = feature
+      return {
+        ...base,
+        vessel: { id: properties.vessel_id || properties.id, name: properties.shipname },
+        value: properties.value,
+      }
     }
-  }
-  if (
-    'geometry' in feature &&
-    feature.geometry?.type === 'Point' &&
-    'stime' in feature.properties
-  ) {
-    // positions mode: one vessel position
-    const { properties } = feature
-    return {
-      ...base,
-      vessel: { id: properties.vessel_id || properties.id, name: properties.shipname },
-      value: properties.value,
-    }
-  }
-  // context or user area
-  const area = feature as ContextPickingObject | UserLayerPickingObject
-  return {
-    ...base,
-    id: area.id,
-    label: getContextValue(
-      area,
-      datasets.find((d) => d.id === area.datasetId)
-    ),
+    case 'context':
+    case 'user':
+      return {
+        ...base,
+        id: feature.id,
+        label: getContextValue(
+          feature,
+          datasets.find((d) => d.id === feature.datasetId)
+        ),
+      }
+    default:
+      return { ...base, id: feature.id }
   }
 }
 

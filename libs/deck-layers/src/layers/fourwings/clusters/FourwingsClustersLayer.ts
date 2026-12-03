@@ -277,6 +277,7 @@ export class FourwingsClustersLayer extends FourwingsBaseTileLayer<
     }
     const object = {
       ...(info.object || ({} as FourwingsClusterFeature)),
+      kind: 'fourwings-cluster' as const,
       id: this.getClusterId(info.object),
       ...(this.clusterMode === 'positions' &&
         info.object?.properties.id &&

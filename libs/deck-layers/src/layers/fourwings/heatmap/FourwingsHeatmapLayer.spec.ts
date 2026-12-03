@@ -244,6 +244,7 @@ describe('FourwingsHeatmapLayer', () => {
       expect(info.object?.sublayers?.map((s: any) => s.value)).toEqual([42, 7])
       expect(info.object?.interval).toBeDefined()
       expect(info.object?.visualizationMode).toBe('heatmap')
+      expect(info.object?.kind).toBe('fourwings-cell')
     })
 
     it('drops the object when no sublayer value is within visible limits', () => {

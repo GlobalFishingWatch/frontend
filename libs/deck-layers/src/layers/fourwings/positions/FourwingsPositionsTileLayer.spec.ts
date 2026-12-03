@@ -97,6 +97,19 @@ describe('FourwingsPositionsTileLayer', () => {
     expect(layer.state.viewportLoaded).toBe(true)
   })
 
+  it('picks a position as a fourwings-position with its sublayer', () => {
+    const { object } = makeLayer().getPickingInfo({
+      info: { object: position('a', startTime, 0.5) } as any,
+    })
+    expect(object).toMatchObject({
+      kind: 'fourwings-position',
+      id: 'a',
+      layerId: 'fourwings-positions-test',
+      title: 'VESSEL a',
+      sublayers: [{ id: 'ais' }],
+    })
+  })
+
   it('colors the lowest positions with the bottom of the ramp', () => {
     const layer = makeLayer()
     const ramp = [1, 2, 3].map((v) => ({ r: v, g: v, b: v, a: 1 }))

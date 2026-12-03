@@ -288,6 +288,7 @@ export function getCellPickingInfo({
   const { id, tile, startTime, endTime, category, subcategory, sublayers } = props
   const object: FourwingsHeatmapPickingObject = {
     ...(info.object || ({} as FourwingsFeature)),
+    kind: 'fourwings-cell',
     layerId,
     id,
     title: id,

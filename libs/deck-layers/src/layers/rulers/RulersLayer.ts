@@ -49,6 +49,7 @@ export class RulersLayer extends CompositeLayer<RulersLayerProps> {
   getPickingInfo({ info }: { info: PickingInfo }): RulerPickingInfo {
     const object = {
       ...info.object,
+      kind: 'ruler',
       id: this.props.id,
       layerId: 'ruler-layer',
       category: 'rulers',

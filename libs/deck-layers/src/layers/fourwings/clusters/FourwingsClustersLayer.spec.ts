@@ -118,6 +118,7 @@ describe('FourwingsClustersLayer Supercluster contract', () => {
       info: { object: cluster, x: 0, y: 0, coordinate: [0, 0] } as any,
     })
 
+    expect(info.object?.kind).toBe('fourwings-cluster')
     expect(info.object?.expansionZoom).toEqual(expect.any(Number))
     expect(info.object?.expansionBounds).toHaveLength(4)
   })

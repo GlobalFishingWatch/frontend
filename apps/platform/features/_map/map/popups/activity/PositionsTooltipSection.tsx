@@ -9,7 +9,6 @@ import type { IconType } from '@globalfishingwatch/ui-components'
 import { getDatasetTitleByDataview } from 'features/_map/datasets/datasets.utils'
 import { selectAllDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
 
-import type { SliceExtendedFourwingsPickingObject } from '../../map.slice'
 import { getPositionsDataviewInstanceId } from '../map-popups.utils'
 import PopupSectionLayout from '../shared/PopupSectionLayout'
 
@@ -18,7 +17,7 @@ import PositionsTooltipRow from './PositionsTooltipRow'
 import styles from '../Popup.module.css'
 
 type PositionsTooltipSectionProps = {
-  features: SliceExtendedFourwingsPickingObject[]
+  features: FourwingsPositionsPickingObject[]
   showFeaturesDetails: boolean
   loading: boolean
   error: string
@@ -38,8 +37,8 @@ function PositionsTooltipSection({
   }
 
   // the vessel arrow points along the position's course, like the icon drawn on the map
-  const getIconProps = (feature: SliceExtendedFourwingsPickingObject) => {
-    const bearing = getPositionBearing(feature as any as FourwingsPositionsPickingObject)
+  const getIconProps = (feature: FourwingsPositionsPickingObject) => {
+    const bearing = getPositionBearing(feature)
     return {
       icon: (bearing !== undefined ? 'vessel' : 'circle') as IconType,
       iconColor: feature.sublayers?.[0]?.color,
@@ -48,7 +47,7 @@ function PositionsTooltipSection({
   }
 
   if (showFeaturesDetails) {
-    const getTitle = (feature: SliceExtendedFourwingsPickingObject) => {
+    const getTitle = (feature: FourwingsPositionsPickingObject) => {
       const dataview = dataviewInstances?.find(
         (instance) => instance.id === getPositionsDataviewInstanceId(feature)
       )
@@ -73,7 +72,7 @@ function PositionsTooltipSection({
               <PositionsTooltipRow
                 loading={loading}
                 error={(expandable ? isExpanded : i === 0) ? error : ''}
-                feature={feature as any as FourwingsPositionsPickingObject}
+                feature={feature}
                 showFeaturesDetails={true}
                 {...(expandable && {
                   expanded: isExpanded,
@@ -94,7 +93,7 @@ function PositionsTooltipSection({
         <PositionsTooltipRow
           loading={loading}
           error={error}
-          feature={feature as any as FourwingsPositionsPickingObject}
+          feature={feature}
           showFeaturesDetails={false}
         />
       </PopupSectionLayout>

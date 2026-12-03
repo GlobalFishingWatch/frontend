@@ -291,6 +291,7 @@ export class DrawLayer extends CompositeLayer<DrawLayerProps> {
   getPickingInfo({ info }: { info: PickingInfo }): DrawPickingInfo {
     const object = {
       ...info.object,
+      kind: 'draw',
       id: this.props.id,
       layerId: 'draw-layer',
       category: 'draw',

@@ -124,6 +124,7 @@ export class PolygonsLayer<PropsT = Record<string, unknown>> extends CompositeLa
 
     const object = {
       ...info.object,
+      kind: 'polygon',
       color: this.props.color,
       layerId: this.props.id,
       category: this.props.category,

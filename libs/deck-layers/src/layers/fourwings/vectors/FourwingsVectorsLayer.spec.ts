@@ -71,6 +71,7 @@ describe('FourwingsVectorsLayer', () => {
       const feature = { ...cell([2, 4, 6], [0, 0, 0]), aggregatedValues: [3, 90] }
       const { object } = makeLayer().getPickingInfo({ info: { object: feature } as any })
       expect(object).toMatchObject({
+        kind: 'fourwings-cell',
         layerId: 'vectors-cell-test',
         id: 'vectors-cell-test',
         title: 'vectors-cell-test',

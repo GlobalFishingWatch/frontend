@@ -257,6 +257,7 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
   }): FourwingsPositionsPickingInfo => {
     const object: FourwingsPositionsPickingObject = {
       ...(info.object || ({} as FourwingsPositionFeature)),
+      kind: 'fourwings-position',
       id: (info.object?.id || info.object?.properties?.id)?.toString() || '',
       layerId: this.root.id,
       title: info.object?.properties?.shipname,

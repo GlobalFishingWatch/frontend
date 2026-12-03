@@ -70,7 +70,7 @@ function ContextTooltipSection({
                 getDatasetTitleByDataview(dataview as UrlDataviewInstance) ||
                 feature.layerId
               if (!label) return null
-              const linkHref = (feature as ContextPickingObject).link
+              const linkHref = feature.kind === 'context' ? feature.link : undefined
               const rowId = String(feature.id)
               return (
                 <ContextTooltipRow

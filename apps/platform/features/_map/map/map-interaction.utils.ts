@@ -1,23 +1,14 @@
 import { DataviewCategory, DataviewType } from '@globalfishingwatch/api-types'
 import type { InteractionEvent } from '@globalfishingwatch/deck-layer-composer'
 import type {
-  ContextPickingObject,
   DeckLayerPickingObject,
   FourwingsClusterPickingObject,
-  FourwingsPositionsPickingObject,
-  RulerPickingObject,
-  VesselEventPickingObject,
-  VesselTrackPickingObject,
 } from '@globalfishingwatch/deck-layers'
 
 import { getContextValue } from 'features/_map/map/popups/map-popups.utils'
 import { TrackCategory } from 'features/app/analytics.hooks'
 
-import type {
-  SliceExtendedFeature,
-  SliceExtendedFourwingsPickingObject,
-  SliceInteractionEvent,
-} from './map.slice'
+import type { SliceExtendedFeature, SliceInteractionEvent } from './map.slice'
 
 export const getSliceInteractionEvent = (deckEvent: InteractionEvent): SliceInteractionEvent =>
   ({
@@ -58,7 +49,9 @@ export const getClickedCoordinatesParam = (
 
 const getClickedFeatureKey = (feature: SliceExtendedFeature) =>
   `${feature.layerId}-${feature.id}-${
-    (feature as SliceExtendedFourwingsPickingObject).sublayers?.map(({ id }) => id).join(',') || ''
+    ((feature.kind === 'fourwings-cell' || feature.kind === 'fourwings-position') &&
+      feature.sublayers?.map(({ id }) => id).join(',')) ||
+    ''
   }`
 
 export const getNewClickedFeatures = (
@@ -85,19 +78,13 @@ export const isTilesClusterLayerCluster = (pickingObject: FourwingsClusterPickin
   pickingObject?.properties?.value > 1 && pickingObject?.properties?.cluster_id !== undefined
 
 export const isRulerLayerPoint = (pickingObject: DeckLayerPickingObject) =>
-  pickingObject.category === 'rulers' &&
-  (pickingObject as RulerPickingObject).properties?.order !== 'center'
+  pickingObject.kind === 'ruler' && pickingObject.properties?.order !== 'center'
 
 export const isRulerLayerLabel = (pickingObject: DeckLayerPickingObject) =>
-  pickingObject.category === 'rulers' &&
-  (pickingObject as RulerPickingObject).properties?.order === 'center'
-
-export const isBathymetryContour = (pickingObject: DeckLayerPickingObject) =>
-  pickingObject.subcategory === DataviewType.Bathymetry
+  pickingObject.kind === 'ruler' && pickingObject.properties?.order === 'center'
 
 export const isTrackSegment = (pickingObject: DeckLayerPickingObject) =>
-  pickingObject.subcategory === DataviewType.Track &&
-  (pickingObject as VesselTrackPickingObject).interactionType === 'segment'
+  pickingObject.kind === 'vessel-track' && pickingObject.interactionType === 'segment'
 
 export const getAnalyticsEvent = (feature: DeckLayerPickingObject) => {
   const category = feature.category
@@ -105,32 +92,33 @@ export const getAnalyticsEvent = (feature: DeckLayerPickingObject) => {
   switch (category) {
     case DataviewCategory.Activity:
     case DataviewCategory.Detections:
-      if ((feature as SliceExtendedFourwingsPickingObject).visualizationMode === 'positions') {
-        eventLabel = `visualization_mode: positions | vessel_name: ${feature.title} | vessel_id: ${
-          (feature as FourwingsPositionsPickingObject).properties.id
-        }`
-      } else {
-        eventLabel = `visualization_mode: ${
-          (feature as SliceExtendedFourwingsPickingObject).visualizationMode
-        } | time_interval: ${(feature as SliceExtendedFourwingsPickingObject).interval}`
+      if (feature.kind === 'fourwings-position') {
+        eventLabel = `visualization_mode: positions | vessel_name: ${feature.title} | vessel_id: ${feature.properties.id}`
+      } else if (feature.kind === 'fourwings-cell') {
+        eventLabel = `visualization_mode: ${feature.visualizationMode} | time_interval: ${feature.interval}`
       }
       break
     case DataviewCategory.Vessels:
-      eventLabel = `event_type: ${(feature as VesselEventPickingObject).type} | vessel_id: ${
-        (feature as VesselEventPickingObject).vesselId
-      }`
+      if (feature.kind === 'vessel-event' || feature.kind === 'vessel-track') {
+        const eventType = feature.kind === 'vessel-event' ? feature.type : undefined
+        eventLabel = `event_type: ${eventType} | vessel_id: ${feature.vesselId}`
+      }
       break
     case DataviewCategory.Events:
-      eventLabel = `event_type: ${(feature as FourwingsClusterPickingObject).eventType} | datasetId : ${(feature as FourwingsClusterPickingObject).datasetId}`
+      if (feature.kind === 'fourwings-cluster') {
+        eventLabel = `event_type: ${feature.eventType} | datasetId : ${feature.datasetId}`
+      }
       break
     case DataviewCategory.Context:
     case DataviewCategory.User:
-      eventLabel = `${getContextValue(feature as ContextPickingObject)}`
+      if (feature.kind === 'context' || feature.kind === 'user') {
+        eventLabel = `${getContextValue(feature)}`
+      }
       break
     case DataviewCategory.Workspaces:
-      eventLabel = `${(feature as ContextPickingObject).properties.category} | ${
-        (feature as ContextPickingObject).properties.label
-      }`
+      if (feature.kind === 'workspace') {
+        eventLabel = `${feature.properties.category} | ${feature.properties.label}`
+      }
       break
     default:
       break

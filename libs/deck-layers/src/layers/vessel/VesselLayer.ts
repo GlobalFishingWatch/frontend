@@ -161,6 +161,7 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
         ...info,
         object: {
           ...baseObject,
+          kind: 'vessel-track',
           subcategory: DataviewType.Track,
           timestamp,
           speed,
@@ -173,9 +174,10 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
 
     const object = {
       ...baseObject,
+      kind: 'vessel-event',
       id: (info.object as VesselEventProperties)?.id,
       subcategory: DataviewType.VesselEvents,
-    }
+    } as VesselEventPickingObject
     if (!info.object) {
       info.object = {} as VesselEventPickingObject
     }

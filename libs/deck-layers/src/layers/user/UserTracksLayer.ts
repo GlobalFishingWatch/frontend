@@ -344,6 +344,7 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
         {} as Record<string, string | number | undefined>
       )
       const object = {
+        kind: 'user',
         id: this.props.id,
         properties,
         value: valueProperties.length ? properties[valueProperties[0]] : undefined,

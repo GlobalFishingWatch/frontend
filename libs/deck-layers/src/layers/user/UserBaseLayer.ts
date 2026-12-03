@@ -193,6 +193,7 @@ export abstract class UserBaseLayer<
               )
         ),
       }),
+      kind: 'user',
       id: getContextId(info.object as ContextFeature, idProperty),
       value: info.object?.properties.value,
       valueProperties,
@@ -243,6 +244,7 @@ export abstract class UserBaseLayer<
         if (!sublayer) continue
         const object = {
           ...feature,
+          kind: 'user',
           id: getContextId(feature as ContextFeature, idProperty),
           value: feature.properties?.value,
           valueProperties,

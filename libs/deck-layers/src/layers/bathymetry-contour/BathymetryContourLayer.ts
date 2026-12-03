@@ -280,6 +280,7 @@ export class BathymetryContourLayer<PropsT = Record<string, unknown>> extends Co
     return {
       ...info,
       object: {
+        kind: 'bathymetry-contour',
         id: `${this.props.id}-${elevation}`,
         layerId: this.props.id,
         category: this.props.category,

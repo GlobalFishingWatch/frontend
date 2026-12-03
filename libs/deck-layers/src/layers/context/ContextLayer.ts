@@ -156,6 +156,7 @@ export class ContextLayer<PropsT = Record<string, unknown>> extends CompositeLay
     )
     const object = {
       ...feature,
+      kind: 'context',
       color: sublayer.color,
       layerId: sublayer.dataviewId,
       datasetId: this.props.layers[0].datasetId,
@@ -211,6 +212,7 @@ export class ContextLayer<PropsT = Record<string, unknown>> extends CompositeLay
         }
         const object = {
           ...feature,
+          kind: 'context',
           color: sublayer.color,
           layerId: sublayer.dataviewId,
           datasetId,
