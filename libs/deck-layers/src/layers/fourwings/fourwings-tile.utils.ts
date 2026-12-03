@@ -2,8 +2,11 @@ import type { Viewport } from '@deck.gl/core'
 import type { _Tile2DHeader as Tile2DHeader } from '@deck.gl/geo-layers'
 
 import type { Bounds } from '@globalfishingwatch/data-transforms'
-import { isFeatureInBounds } from '@globalfishingwatch/data-transforms'
-import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
+import { filterFeaturesByBounds, isFeatureInBounds } from '@globalfishingwatch/data-transforms'
+import type {
+  FourwingsFeature,
+  FourwingsValuesAndStartFrameFeature,
+} from '@globalfishingwatch/deck-loaders'
 import { assignFourwingsFeaturesByteLength } from '@globalfishingwatch/deck-loaders'
 
 import { FourwingsAggregationOperation } from '#layers/fourwings/heatmap/fourwings-heatmap.types'
@@ -17,7 +20,11 @@ import {
   MAX_POSITIONS_PER_TILE_SUPPORTED,
   MAX_POSITIONS_PER_TILE_VISUALIZED,
 } from './fourwings.config'
-import type { FourwingsDeckSublayer } from './fourwings.types'
+import type {
+  FourwingsDeckSublayer,
+  FourwingsDeckVectorSublayer,
+  GetViewportDataParams,
+} from './fourwings.types'
 
 /** Reused for stale/aborted tile loads so Tileset2D always sees a finite byteLength. */
 export const EMPTY_FOURWINGS_TILE_DATA = assignFourwingsFeaturesByteLength([])
@@ -161,9 +168,7 @@ export function getAreTilePositionsAvailable({
     maxPositions?: number
     maxSupportedPositions?: number
   }) {
-  const [west, north] = viewport.unproject([0, 0])
-  const [east, south] = viewport.unproject([viewport.width, viewport.height])
-  const bounds = { north, south, west, east }
+  const bounds = getViewportBounds(viewport)
 
   return !tilesData.some((tileData) =>
     isTilePositionsOverLimit({
@@ -177,4 +182,43 @@ export function getAreTilePositionsAvailable({
       aggregationOperation,
     })
   )
+}
+
+export function getViewportBounds(viewport: Viewport): Bounds {
+  const [west, north] = viewport.unproject([0, 0])
+  const [east, south] = viewport.unproject([viewport.width, viewport.height])
+  return { north, south, west, east }
+}
+
+export function getViewportFeatures(
+  viewport: Viewport,
+  features: FourwingsFeature[] | undefined,
+  params: GetViewportDataParams = {}
+) {
+  if (!features?.length) {
+    return []
+  }
+  return filterFeaturesByBounds({
+    features,
+    bounds: getViewportBounds(viewport),
+    ...params,
+  }) as FourwingsFeature[] | FourwingsValuesAndStartFrameFeature[]
+}
+
+type CacheKeySublayer = Partial<
+  Pick<FourwingsDeckSublayer, 'id' | 'datasets' | 'filter' | 'vesselGroups' | 'vesselGroupsLength'>
+>
+
+/** Everything about the sublayers that changes the tile request, so a change refetches the tiles */
+export function getSublayersCacheKey(
+  sublayers?: (CacheKeySublayer | FourwingsDeckVectorSublayer)[]
+): string {
+  const list = (sublayers || []) as CacheKeySublayer[]
+  return [
+    list.map((s) => s.id).join(','),
+    list.flatMap((s) => s.datasets || []).join(','),
+    list.flatMap((s) => s.filter || []).join(','),
+    list.map((s) => s.vesselGroups || []).join(','),
+    list.map((s) => s.vesselGroupsLength || []).join(','),
+  ].join('-')
 }

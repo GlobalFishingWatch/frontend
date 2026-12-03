@@ -9,6 +9,7 @@ import { getTimeRangeKey } from '@globalfishingwatch/deck-loaders'
 
 import { COLOR_HIGHLIGHT_LINE } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
+import { getIntervalFrames } from '#layers/fourwings/fourwings.utils'
 import { EMPTY_RGBA_COLOR, getLayerGroupOffset } from '#utils'
 
 import type {
@@ -21,11 +22,15 @@ import {
   aggregateCell,
   compareCell,
   EMPTY_CELL_COLOR,
-  getIntervalFrames,
   getSublayersVisibleValuesHash,
   getVisualizationModeByResolution,
   isSublayerValueVisible,
 } from './fourwings-heatmap.utils'
+
+// Tile layer props that feed `getFillColor`'s update triggers below: a hidden tile keeps the
+// ones it last rendered with (see FourwingsTileLayer), so a ramp update only recolours the
+// tiles the user sees. Keep in sync with those triggers
+export const HEATMAP_DEFERRED_PROPS = ['scales', 'colorDomain', 'colorRanges'] as const
 
 export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerProps> {
   static layerName = 'FourwingsHeatmapLayer'

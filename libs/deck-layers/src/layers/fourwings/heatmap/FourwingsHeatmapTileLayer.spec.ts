@@ -4,8 +4,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { getFourwingsCellTotals, getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
 
+import { getFourwingsChunk, getIntervalFrames } from '#layers/fourwings/fourwings.utils'
+
 import { FourwingsComparisonMode } from './fourwings-heatmap.types'
-import { getFourwingsChunk, getIntervalFrames, getTileDataCache } from './fourwings-heatmap.utils'
+import { getTileDataCache } from './fourwings-heatmap.utils'
 import { FourwingsHeatmapTileLayer } from './FourwingsHeatmapTileLayer'
 
 const startTime = Date.UTC(2023, 0, 1)

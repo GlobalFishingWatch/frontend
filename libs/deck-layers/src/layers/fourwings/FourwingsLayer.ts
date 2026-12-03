@@ -201,7 +201,7 @@ export class FourwingsLayer extends CompositeLayer<FourwingsLayerProps & TileLay
   }
 
   getVisualizationMode() {
-    return this.props.visualizationMode || HEATMAP_ID
+    return this.getMode()
   }
 
   getAggregationOperation() {

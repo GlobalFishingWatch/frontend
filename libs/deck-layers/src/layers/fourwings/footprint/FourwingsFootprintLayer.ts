@@ -14,11 +14,8 @@ import type {
   FourwingsHeatmapPickingObject,
 } from '#layers/fourwings/fourwings.types'
 import { FourwingsAggregationOperation } from '#layers/fourwings/fourwings.types'
-import {
-  aggregateCell,
-  EMPTY_CELL_COLOR,
-  getIntervalFrames,
-} from '#layers/fourwings/heatmap/fourwings-heatmap.utils'
+import { getIntervalFrames } from '#layers/fourwings/fourwings.utils'
+import { aggregateCell, EMPTY_CELL_COLOR } from '#layers/fourwings/heatmap/fourwings-heatmap.utils'
 import { getLayerGroupOffset, hexToDeckColor } from '#utils'
 
 import type { FourwingsFootprintLayerProps } from './fourwings-footprint.types'

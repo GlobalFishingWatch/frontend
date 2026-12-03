@@ -83,6 +83,8 @@ describe('FourwingsLayer', () => {
             // requires an explicit visualizationMode prop
             expect((layer as FourwingsLayer).isHeatmapVisualizationMode).toBe(false)
             expect((layer as FourwingsLayer).getMode()).toBe('heatmap')
+            // the legends read getVisualizationMode, the reports read getMode
+            expect((layer as FourwingsLayer).getVisualizationMode()).toBe('heatmap')
             expect((layer as FourwingsLayer).getResolution()).toBe('default')
           },
         },

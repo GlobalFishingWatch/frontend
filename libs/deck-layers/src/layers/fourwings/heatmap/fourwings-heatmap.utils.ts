@@ -1,5 +1,6 @@
 import type { Color } from '@deck.gl/core'
 import type { _TileLoadProps as TileLoadProps } from '@deck.gl/geo-layers'
+import { sum } from 'es-toolkit'
 import { DateTime } from 'luxon'
 import { stringify } from 'qs'
 
@@ -9,9 +10,12 @@ import type {
   FourwingsInterval,
   TileCell,
 } from '@globalfishingwatch/deck-loaders'
-import { CONFIG_BY_INTERVAL, getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
+import { getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
 
-import { COLOR_RAMP_DEFAULT_NUM_STEPS } from '#config/colorRamps.config'
+import {
+  COLOR_RAMP_BIVARIATE_NUM_STEPS,
+  COLOR_RAMP_DEFAULT_NUM_STEPS,
+} from '#config/colorRamps.config'
 import {
   FOOTPRINT_HIGH_RES_ID,
   HEATMAP_API_TILES_URL,
@@ -28,8 +32,7 @@ import type {
   FourwingsRampFit,
   FourwingsVisualizationMode,
 } from '#layers/fourwings/fourwings.types'
-import type { GetChunkByIntervalParams } from '#layers/fourwings/fourwings.utils'
-import { getChunkByInterval } from '#layers/fourwings/fourwings.utils'
+import { getFourwingsChunk } from '#layers/fourwings/fourwings.utils'
 import { getUTCDateTime } from '#utils'
 
 import type {
@@ -40,7 +43,7 @@ import type {
   FourwingsHeatmapTilesCache,
   FourwingsIntervalCacheMode,
 } from './fourwings-heatmap.types'
-import { FourwingsAggregationOperation } from './fourwings-heatmap.types'
+import { FourwingsAggregationOperation, FourwingsComparisonMode } from './fourwings-heatmap.types'
 
 /** `undefined` when the slice holds no data (`NaN` or `undefined` entries). A 0 total is a real
  * total, a measured value. Only for raw slices: windows over parsed cells go through
@@ -403,67 +406,6 @@ export const filterCellsByBounds = (cells: TileCell[], bounds: Bounds) => {
 
 export const EMPTY_CELL_COLOR: Color = [0, 0, 0, 0]
 
-export function getFourwingsChunk(
-  params: Omit<GetChunkByIntervalParams, 'interval'> & {
-    availableIntervals?: FourwingsInterval[]
-  }
-): FourwingsChunk {
-  const { start, end, availableIntervals, ...rest } = params
-  const interval = getFourwingsInterval(start, end, availableIntervals)
-  return getChunkByInterval({
-    start,
-    end,
-    interval,
-    ...rest,
-  })
-}
-
-type FourwingsIntervalFrames = {
-  interval: FourwingsInterval
-  tileStartFrame: number
-  startFrame: number
-  endFrame: number
-}
-
-const INTERVAL_FRAMES_CACHE_MAX_SIZE = 1000
-const intervalFramesCache = new Map<string, FourwingsIntervalFrames>()
-
-export function getIntervalFrames({
-  startTime,
-  endTime,
-  availableIntervals,
-  bufferedStart,
-}: {
-  startTime: number
-  endTime: number
-  availableIntervals?: FourwingsInterval[]
-  bufferedStart: number
-}): FourwingsIntervalFrames {
-  const cacheKey = `${startTime}-${endTime}-${bufferedStart}-${availableIntervals?.join(',')}`
-
-  if (intervalFramesCache.has(cacheKey)) {
-    return intervalFramesCache.get(cacheKey)!
-  }
-
-  const interval = getFourwingsInterval(startTime, endTime, availableIntervals)
-  const intervalConfig = CONFIG_BY_INTERVAL[interval]
-  if (!intervalConfig) {
-    console.error(`Invalid interval: ${interval}`)
-    return { interval, tileStartFrame: 0, startFrame: 0, endFrame: 0 }
-  }
-
-  const tileStartFrame = Math.ceil(intervalConfig.getIntervalFrame(bufferedStart) ?? 0)
-  const startFrame = Math.ceil(intervalConfig.getIntervalFrame(startTime) - tileStartFrame)
-  const endFrame = Math.ceil(intervalConfig.getIntervalFrame(endTime) - tileStartFrame)
-
-  const result = { interval, tileStartFrame, startFrame, endFrame } as FourwingsIntervalFrames
-  if (intervalFramesCache.size >= INTERVAL_FRAMES_CACHE_MAX_SIZE) {
-    intervalFramesCache.delete(intervalFramesCache.keys().next().value as string)
-  }
-  intervalFramesCache.set(cacheKey, result)
-  return result
-}
-
 export function isSublayerValueVisible(
   value: number | undefined | null,
   sublayer?: { minVisibleValue?: number; maxVisibleValue?: number }
@@ -729,4 +671,112 @@ export const getTileDataCache = ({
     temporalAggregation,
     dataDateRange: getDataDateRange({ chunk, extentStart, intervalCacheMode }),
   }
+}
+
+/** One ramp per sublayer axis, from every cell value in the frame window */
+export function getBivariateColorDomain({
+  features,
+  aggregationOperation,
+  startFrame,
+  endFrame,
+}: {
+  features: FourwingsFeature[]
+  aggregationOperation?: FourwingsAggregationOperation
+  startFrame: number
+  endFrame: number
+}): number[][] {
+  const allValues: [number[], number[]] = [[], []]
+  for (const feature of features) {
+    aggregateCell({ cell: feature.properties, aggregationOperation, startFrame, endFrame }).forEach(
+      (value, sublayerIndex) => {
+        if (value !== undefined) {
+          allValues[sublayerIndex].push(value)
+        }
+      }
+    )
+  }
+  return allValues.map((sublayerValues) =>
+    sublayerValues.length
+      ? getSteps(
+          removeOutliers({ allValues: sublayerValues, aggregationOperation }),
+          COLOR_RAMP_BIVARIATE_NUM_STEPS
+        )
+      : []
+  )
+}
+
+/**
+ * A diverging ramp around 0 from the differences between both periods. `undefined` unless
+ * there are both negative and positive differences
+ */
+export function getTimeCompareColorDomain({
+  features,
+  aggregationOperation,
+}: {
+  features: FourwingsFeature[]
+  aggregationOperation?: FourwingsAggregationOperation
+}): number[] | undefined {
+  const allPositiveValues: number[] = []
+  const allNegativeValues: number[] = []
+  for (const feature of features) {
+    const [difference] = compareCell({ cell: feature.properties, aggregationOperation })
+    if (difference !== undefined) {
+      if (difference >= 0) {
+        allPositiveValues.push(difference)
+      } else {
+        allNegativeValues.push(difference)
+      }
+    }
+  }
+  if (!allNegativeValues.length || !allPositiveValues.length) {
+    return undefined
+  }
+  const negativeSteps = getSteps(
+    removeOutliers({ allValues: allNegativeValues, aggregationOperation }),
+    COLOR_RAMP_DEFAULT_NUM_STEPS / 2 - 1
+  )
+  const positiveSteps = getSteps(
+    removeOutliers({ allValues: allPositiveValues, aggregationOperation }),
+    COLOR_RAMP_DEFAULT_NUM_STEPS / 2
+  )
+  return [...negativeSteps, 0, ...positiveSteps]
+}
+
+/**
+ * Average percentage each step moved between two color domains. `Infinity` when they cannot be
+ * compared (no old domain, or time compare mode), so the caller always takes the new one
+ */
+export function getColorDomainChange({
+  oldDomain,
+  newDomain,
+  comparisonMode,
+}: {
+  oldDomain: number[] | number[][]
+  newDomain: number[] | number[][]
+  comparisonMode?: FourwingsComparisonMode
+}): number {
+  if (!oldDomain.length) {
+    return Infinity
+  }
+  let change: number[] = []
+  if (comparisonMode === FourwingsComparisonMode.Bivariate) {
+    change = (oldDomain as number[][]).flatMap((oldAxis, axisIndex) => {
+      if (!oldAxis?.length) {
+        return []
+      }
+      return oldAxis.flatMap((oldValue, i) => {
+        const newValue = (newDomain as number[][])[axisIndex]?.[i]
+        if (!newValue) {
+          return []
+        }
+        return (Math.abs(newValue - oldValue) / oldValue) * 100 || []
+      })
+    })
+  } else if (comparisonMode === FourwingsComparisonMode.Compare) {
+    change = (oldDomain as number[]).map((oldValue, i) => {
+      const newValue = newDomain[i] as number
+      return (Math.abs(newValue - oldValue) / oldValue) * 100 || 0
+    })
+  }
+  return change.length ? sum(change) / change.length : Infinity
 }

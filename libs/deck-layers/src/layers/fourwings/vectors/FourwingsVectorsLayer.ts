@@ -18,10 +18,10 @@ import type {
   FourwingsVectorDirection,
   FourwingsVectorsLayerProps,
 } from '#layers/fourwings/fourwings.types'
+import { getIntervalFrames } from '#layers/fourwings/fourwings.utils'
 import { FourwingsAggregationOperation } from '#layers/fourwings/heatmap/fourwings-heatmap.types'
 import {
   aggregateSublayerValues,
-  getIntervalFrames,
   getSublayersVisibleValuesHash,
   isSublayerValueVisible,
   sliceCellValues,
