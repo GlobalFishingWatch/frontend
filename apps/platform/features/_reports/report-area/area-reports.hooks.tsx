@@ -322,6 +322,23 @@ export function useFitAreaInViewport(params = defaultParams) {
   }, [canFit, fitArea])
 }
 
+export function useRefitAreaOnResize() {
+  const fitAreaInViewport = useFitAreaInViewport()
+  const isAreaInViewport = useReportAreaInViewport()
+  const mapSize = useAtomValue(mapSizeAtom)
+  const wasInViewportRef = useRef(false)
+  useEffect(() => {
+    if (wasInViewportRef.current && !isAreaInViewport) {
+      fitAreaInViewport()
+    }
+    // only on size changes; the ref below carries the state from before this one
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
+  }, [mapSize])
+  useEffect(() => {
+    wasInViewportRef.current = isAreaInViewport
+  })
+}
+
 // 0 - 20MB No simplifyTrack
 // 20 - 200MG SIMPLIFY FINE_SIMPLIFY_TOLERANCE
 // > 200 SIMPLIFY COARSE

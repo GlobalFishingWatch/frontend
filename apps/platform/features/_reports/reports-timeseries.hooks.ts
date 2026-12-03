@@ -37,7 +37,10 @@ import {
   ENTIRE_WORLD_REPORT_AREA_ID,
   REPORT_BUFFER_FEATURE_ID,
 } from 'features/_reports/report-area/area-reports.config'
-import { useReportAreaInViewport } from 'features/_reports/report-area/area-reports.hooks'
+import {
+  useRefitAreaOnResize,
+  useReportAreaInViewport,
+} from 'features/_reports/report-area/area-reports.hooks'
 import {
   selectReportArea,
   selectReportBufferHash,
@@ -534,6 +537,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
 export const useComputeReportTimeSeries = () => {
   const reportLayers = useReportInstances()
   useReportTimeseries(reportLayers)
+  useRefitAreaOnResize()
 }
 
 export const useReportTimeSeriesErrors = () => {
