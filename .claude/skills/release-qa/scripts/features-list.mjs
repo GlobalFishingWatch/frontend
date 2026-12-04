@@ -67,7 +67,8 @@ const knownPaths = new Set(linePaths.values())
 
 if (board) {
   for (const [, , path] of readFileSync(board, 'utf8').matchAll(/feature:\s*(['"])(.+?)\1/g)) {
-    if (!knownPaths.has(path)) errors.push(`${board}: feature '${path}' matches no line in the list`)
+    if (!knownPaths.has(path))
+      errors.push(`${board}: feature '${path}' matches no line in the list`)
   }
 }
 
@@ -80,7 +81,9 @@ const walk = (dir) =>
 
 const tested = new Set()
 const TEMPORARY = join(E2E_SRC, 'tests/release-qa/')
-for (const file of walk(E2E_SRC).filter((f) => /\.spec\.tsx?$/.test(f) && !f.startsWith(TEMPORARY))) {
+for (const file of walk(E2E_SRC).filter(
+  (f) => /\.spec\.tsx?$/.test(f) && !f.startsWith(TEMPORARY)
+)) {
   for (const [, , path] of readFileSync(file, 'utf8').matchAll(/feature\(\s*(['"])(.+?)\1\s*\)/g)) {
     if (knownPaths.has(path)) tested.add(path)
     else errors.push(`${relative(ROOT, file)}: feature('${path}') matches no line in the list`)
@@ -131,6 +134,10 @@ console.log(
 )
 for (const error of errors) console.error(`ERROR ${error}`)
 if (errors.length || (!write && changed)) {
-  if (!write && changed) console.error('Run with --write to update the 🧪 marks.')
+  if (!write && changed) {
+    console.error(
+      `Run \`pnpm nx features-list platform-e2e -c write\` and commit ${relative(ROOT, LIST)}.`
+    )
+  }
   process.exit(1)
 }
