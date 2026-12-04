@@ -21,12 +21,12 @@ import type {
   DownloadActivityParams,
 } from 'features/_map/download/downloadActivity.slice'
 import {
-  downloadActivityThunk,
   resetDownloadActivityStateKeepPolling,
   selectDownloadActivityAreaKey,
   selectHadDownloadActivityTimeoutError,
   selectIsDownloadActivityFinished,
   selectIsDownloadActivityLoading,
+  startDownloadActivityThunk,
 } from 'features/_map/download/downloadActivity.slice'
 import DownloadActivityProductsBanner from 'features/_map/download/DownloadActivityProductsBanner'
 import TimelineDatesRange from 'features/_map/map/controls/TimelineDatesRange'
@@ -153,7 +153,13 @@ function DownloadActivityByVessel({ onDownloadCallback }: { onDownloadCallback?:
       bufferValue,
       bufferOperation,
     }
-    const action = await dispatch(downloadActivityThunk(downloadParams))
+    const decision = await dispatch(
+      startDownloadActivityThunk(downloadParams, {
+        confirmReplace: () => window.confirm(t((t) => t.analysis.confirmReplaceRunningReport)),
+      })
+    )
+    // Kept the running report, or waiting for this same download: nothing new to track
+    if (decision !== 'start') return
 
     trackEvent({
       category: TrackCategory.DataDownloads,
@@ -165,8 +171,6 @@ function DownloadActivityByVessel({ onDownloadCallback }: { onDownloadCallback?:
           .flat(),
       ]),
     })
-
-    return action
   }
 
   useActivityDownloadTimeoutRefresh()
