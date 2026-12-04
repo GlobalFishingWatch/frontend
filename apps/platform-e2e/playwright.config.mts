@@ -78,7 +78,14 @@ export default defineConfig({
     const allProjects = [
       {
         name: 'chromium',
-        use: { ...devices['Desktop Chrome'] },
+        use: {
+          ...devices['Desktop Chrome'],
+          // Over HTTP/2, Chromium never completes the basic-auth challenge from the deployed
+          // envs' Google Frontend: the navigation hangs, then ERR_ABORTED. HTTP/1.1 works.
+          ...(process.env.BASIC_AUTH_USER && {
+            launchOptions: { args: ['--disable-http2'] },
+          }),
+        },
       },
       {
         name: 'firefox',

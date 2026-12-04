@@ -43,7 +43,13 @@ Pass Playwright flags after `--` (a bare `--project` is read by Nx). Pick the br
   run without it on the after state.
 - `serve-ssr.mjs` kills any running `.output/server/index.mjs`, so never run two at once, even
   from different checkouts. If `serve` prints `Waiting for platform:serve in another nx process`
-  instead of `Listening on`, stop the other Nx process — it may serve nothing.
+  instead of `Listening on`, stop the other Nx process — it may serve nothing, or serve a stale
+  build: a server started before the last `build:app` renders HTML that points at deleted chunk
+  hashes, so assets 404, React never hydrates, and every spec times out in `waitForHydration`.
+- Deployed env (staging): `PLAYWRIGHT_BASE_URL=https://fishing-map.staging.globalfishingwatch.org
+pnpm nx e2e platform-e2e` — `e2e`, not `e2e-ci`, which builds and serves local code. Its basic
+  auth only works in Chromium with `--disable-http2` (set in the chromium project when
+  `BASIC_AUTH_USER` exists); over HTTP/2 the first navigation hangs, then `ERR_ABORTED`.
 - Heatmap legend steps vary between identical runs. A heatmap-only diff with the same cells and a
   different legend is not a regression; re-run both builds before attributing it.
 - Any new UI that auto-opens on first visit must be added to `helpers/modals.ts#disableWelcomePopups`
