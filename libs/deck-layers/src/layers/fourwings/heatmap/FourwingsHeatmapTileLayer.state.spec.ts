@@ -69,6 +69,13 @@ describe('FourwingsHeatmapTileLayer.updateColorDomain', () => {
     expect(layer.state).toMatchObject({ rampDirty: false, viewportLoaded: true })
   })
 
+  it('replaces the domain below the change threshold with skipColorDomainSampling', () => {
+    const layer = makeLayer({ skipColorDomainSampling: true })
+    layer.setState({ colorDomain: [10, 100, 1000] })
+    runUpdateColorDomain(layer, { domain: [11, 110, 1100] })
+    expect(layer.state.colorDomain).toEqual([11, 110, 1100])
+  })
+
   it('replaces the domain when it moves past the change threshold', () => {
     const layer = makeLayer()
     layer.setState({ colorDomain: [10, 100, 1000] })

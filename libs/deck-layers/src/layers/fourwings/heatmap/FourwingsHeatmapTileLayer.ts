@@ -224,7 +224,7 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
 
   updateColorDomain = debounce(() => {
     requestAnimationFrame(() => {
-      const { comparisonMode } = this.props
+      const { comparisonMode, skipColorDomainSampling } = this.props
       const { colorDomain: oldColorDomain } = this.state
       const {
         domain: newColorDomain,
@@ -236,7 +236,7 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
         newDomain: newColorDomain,
         comparisonMode,
       })
-      if (avgChange > DYNAMIC_RAMP_CHANGE_THRESHOLD) {
+      if (skipColorDomainSampling || avgChange > DYNAMIC_RAMP_CHANGE_THRESHOLD) {
         const colorRanges = this._getColorRanges()
         const scales = this._getColorScales(newColorDomain, colorRanges, newColorDomainFits)
         this.setState({
