@@ -40,6 +40,7 @@ export const resolveLibraryLayers = (
       }),
       moreInfoLink: t((t) => t[layer.id].moreInfoLink, {
         ns: 'layer-library',
+        defaultValue: '', // no link
       }),
       category: (layer.category || dataview.category) as DataviewCategory,
       dataview: {

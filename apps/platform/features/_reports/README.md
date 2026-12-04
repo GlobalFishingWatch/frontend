@@ -19,7 +19,7 @@
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                    DECK LAYER COMPOSER                                  │
-│  • useGetDeckLayers(ids) → DeckLayerAtom[]                              │
+│  • useReportLayers(ids) → DeckLayerAtom<ReportDeckLayer>[]              │
 │  • Returns: { id, instance, loaded }                                    │
 └────────────────────────────────┬────────────────────────────────────────┘
                                  │

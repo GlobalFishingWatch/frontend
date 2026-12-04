@@ -50,16 +50,19 @@ export type FourwingsClusterFeature = ClusterFeature<FourwingsClusterProperties>
 
 export type FourwingsPointFeature = PointFeature<Record<string, unknown>>
 export type FourwingsClusterPickingObject = FourwingsClusterFeature &
-  DeckPickingObject<{
-    startTime: number
-    endTime: number
-    expansionZoom?: number
-    expansionBounds?: Bbox
-    datasetId?: string
-    eventId?: string
-    eventType?: FourwingsClusterEventType
-    clusterMode: FourwingsClusterMode
-  }>
+  DeckPickingObject<
+    {
+      startTime: number
+      endTime: number
+      expansionZoom?: number
+      expansionBounds?: Bbox
+      datasetId?: string
+      eventId?: string
+      eventType?: FourwingsClusterEventType
+      clusterMode: FourwingsClusterMode
+    },
+    'fourwings-cluster'
+  >
 
 export type FourwingsClusterPickingInfo = PickingInfo<
   FourwingsClusterPickingObject,

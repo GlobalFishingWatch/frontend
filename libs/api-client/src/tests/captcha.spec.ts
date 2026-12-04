@@ -142,6 +142,66 @@ describe('captcha', () => {
     expect(refreshStrategy).toHaveBeenCalledWith('turnstile-token')
   })
 
+  it('a guest 401 asks for no captcha when there is no refresh token', async ({
+    client,
+    fetchMock,
+  }) => {
+    const refreshStrategy = vi.fn(async () => ({ token: 't', refreshToken: 'r' }))
+    const hasRefreshTokenStrategy = vi.fn(async () => false)
+    client.configure({ refreshStrategy, hasRefreshTokenStrategy })
+    client.setCaptchaContainer(document.createElement('div'))
+    fetchMock.mockResolvedValue(new Response('{}', { status: 401 }))
+
+    await expect(client.fetch('/private-workspace')).rejects.toMatchObject({ status: 401 })
+    expect(hasRefreshTokenStrategy).toHaveBeenCalled()
+    expect(vi.mocked(renderCaptchaChallenge)).not.toHaveBeenCalled()
+    expect(refreshStrategy).not.toHaveBeenCalled()
+    expect(client.getCaptchaChallengeState()).toEqual({ status: 'idle' })
+  })
+
+  it('refreshes with a captcha when only the refresh token is left', async ({
+    client,
+    fetchMock,
+  }) => {
+    // No access token: the httpOnly refresh cookie is still there, only the server sees it
+    const refreshStrategy = vi.fn(async () => ({ token: 'new-token', refreshToken: 'r' }))
+    client.configure({ refreshStrategy, hasRefreshTokenStrategy: async () => true })
+    client.setCaptchaContainer(document.createElement('div'))
+    fetchMock
+      .mockResolvedValueOnce(new Response('{}', { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+
+    await expect(client.fetch('/me')).resolves.toEqual({ ok: true })
+    expect(refreshStrategy).toHaveBeenCalledWith('turnstile-token')
+  })
+
+  it('refreshes as before when the refresh token check fails', async ({ client }) => {
+    const refreshStrategy = vi.fn(async () => ({ token: 't', refreshToken: 'r' }))
+    client.configure({
+      refreshStrategy,
+      hasRefreshTokenStrategy: async () => {
+        throw new Error('offline')
+      },
+    })
+    client.setCaptchaContainer(document.createElement('div'))
+
+    await client.refreshAPIToken()
+
+    expect(refreshStrategy).toHaveBeenCalledWith('turnstile-token')
+  })
+
+  it('concurrent refreshes share one refresh token check', async ({ client }) => {
+    const hasRefreshTokenStrategy = vi.fn(async () => false)
+    client.configure({
+      refreshStrategy: async () => ({ token: 't', refreshToken: 'r' }),
+      hasRefreshTokenStrategy,
+    })
+
+    await Promise.allSettled([client.refreshAPIToken(), client.refreshAPIToken()])
+
+    expect(hasRefreshTokenStrategy).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the session when the refresh captcha is rejected', async ({
     client,
     fetchMock,

@@ -1,4 +1,4 @@
-import type { Color, LayersList, PickingInfo } from '@deck.gl/core'
+import type { AccessorContext, LayersList, PickingInfo } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
 import { PathStyleExtension } from '@deck.gl/extensions'
 import { PathLayer, SolidPolygonLayer } from '@deck.gl/layers'
@@ -9,23 +9,28 @@ import { getTimeRangeKey } from '@globalfishingwatch/deck-loaders'
 
 import { COLOR_HIGHLIGHT_LINE } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
+import { getCellLayerFrames, getCellPickingInfo } from '#layers/fourwings/fourwings-tile.utils'
 import { EMPTY_RGBA_COLOR, getLayerGroupOffset } from '#utils'
 
 import type {
   FourwingsHeatmapLayerProps,
   FourwingsHeatmapPickingInfo,
-  FourwingsHeatmapPickingObject,
 } from './fourwings-heatmap.types'
 import { FourwingsComparisonMode } from './fourwings-heatmap.types'
 import {
   aggregateCell,
   compareCell,
   EMPTY_CELL_COLOR,
-  getIntervalFrames,
   getSublayersVisibleValuesHash,
   getVisualizationModeByResolution,
   isSublayerValueVisible,
+  setCellColor,
 } from './fourwings-heatmap.utils'
+
+// Tile layer props that feed `getFillColor`'s update triggers below: a hidden tile keeps the
+// ones it last rendered with (see FourwingsTileLayer), so a ramp update only recolours the
+// tiles the user sees. Keep in sync with those triggers
+export const HEATMAP_DEFERRED_PROPS = ['scales', 'colorDomain', 'colorRanges'] as const
 
 export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerProps> {
   static layerName = 'FourwingsHeatmapLayer'
@@ -37,58 +42,21 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
     info,
   }: {
     info: PickingInfo<FourwingsFeature>
-  }): FourwingsHeatmapPickingInfo => {
-    const {
-      id,
-      tile,
-      startTime,
-      endTime,
-      availableIntervals,
-      category,
-      subcategory,
-      resolution,
-      sublayers,
-      tilesCache,
-      comparisonMode,
-    } = this.props
-
-    const { interval } = getIntervalFrames({
-      startTime,
-      endTime,
-      availableIntervals,
-      bufferedStart: tilesCache.bufferedStart,
-    })
-    const object: FourwingsHeatmapPickingObject = {
-      ...(info.object || ({} as FourwingsFeature)),
+  }): FourwingsHeatmapPickingInfo =>
+    getCellPickingInfo({
+      info,
+      props: this.props,
       layerId: this.root.id,
-      id: id,
-      title: id,
-      tile: tile.index,
-      category,
-      subcategory,
-      sublayers,
-      startTime,
-      endTime,
-      interval,
-      comparisonMode,
-      visualizationMode: getVisualizationModeByResolution(resolution),
-    }
-    if (info.object) {
-      object.sublayers = object.sublayers?.map((sublayer, i) => ({
-        ...sublayer,
-        value: info.object?.aggregatedValues?.[i],
-      }))
-      if (
-        !object.sublayers?.filter((sublayer) => isSublayerValueVisible(sublayer.value, sublayer))
-          .length
-      ) {
-        return { ...info, object: undefined }
-      }
-    }
-    return { ...info, object }
-  }
+      object: {
+        comparisonMode: this.props.comparisonMode,
+        visualizationMode: getVisualizationModeByResolution(this.props.resolution),
+      },
+    })
 
-  getTimeCompareFillColor = (feature: FourwingsFeature, { target }: { target: Color }) => {
+  getTimeCompareFillColor = (
+    feature: FourwingsFeature,
+    { target }: AccessorContext<FourwingsFeature>
+  ) => {
     const { compareStart, compareEnd, colorDomain, colorRanges, aggregationOperation, scales } =
       this.props
 
@@ -99,33 +67,30 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       !compareEnd ||
       !scales.length
     ) {
-      target = EMPTY_CELL_COLOR
-      return target
+      return EMPTY_CELL_COLOR
     }
 
-    const aggregatedCellValues = compareCell({
-      cellValues: feature.properties.values,
-      aggregationOperation,
-    })
+    const aggregatedCellValues = compareCell({ cell: feature.properties, aggregationOperation })
     feature.aggregatedValues = aggregatedCellValues
     feature.aggregatedValuesKey = undefined
     if (!aggregatedCellValues.length) {
-      target = EMPTY_CELL_COLOR
-      return target
+      return EMPTY_CELL_COLOR
     }
     const chosenValue = aggregatedCellValues[0]
 
     if (scales[0]) {
       const color = scales[0](chosenValue)
       if (color) {
-        target = [color.r, color.g, color.b, color.a * 255]
-        return target
+        return setCellColor(target, color)
       }
     }
     return EMPTY_CELL_COLOR
   }
 
-  getCompareFillColor = (feature: FourwingsFeature, { target }: { target: Color }) => {
+  getCompareFillColor = (
+    feature: FourwingsFeature,
+    { target }: AccessorContext<FourwingsFeature>
+  ) => {
     const {
       colorDomain,
       colorRanges,
@@ -140,77 +105,70 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       // TODO research if we can restore this to avoid rendering two zoom levels at the same time
       // || Math.round(this.context.viewport.zoom) + zoomOffset !== this.props.tile.index.z
     ) {
-      target = EMPTY_CELL_COLOR
-      return target
+      return EMPTY_CELL_COLOR
     }
-    const aggregatedCellValues =
-      feature.properties.initialValues[this.timeRangeKey] ||
-      aggregateCell({
-        cellValues: feature.properties.values,
-        startFrame: this.startFrame,
-        endFrame: this.endFrame,
-        aggregationOperation,
-        cellStartOffsets: feature.properties.startOffsets,
-      })
+    const aggregatedCellValues = aggregateCell({
+      cell: feature.properties,
+      startFrame: this.startFrame,
+      endFrame: this.endFrame,
+      aggregationOperation,
+      target: feature.aggregatedValues,
+    })
     let chosenValueIndex = 0
     let chosenValue: number | undefined
 
     feature.aggregatedValues = aggregatedCellValues
     feature.aggregatedValuesKey = this.timeRangeKey
-    aggregatedCellValues.forEach((value, index) => {
+    for (let index = 0; index < aggregatedCellValues.length; index++) {
+      const value = aggregatedCellValues[index]
       if (!isSublayerValueVisible(value, sublayers?.[index])) {
-        return
+        continue
       }
       if (chosenValue === undefined || value > chosenValue) {
         chosenValue = value
         chosenValueIndex = index
       }
-    })
+    }
     if (chosenValue === undefined) {
-      target = EMPTY_CELL_COLOR
-      return target
+      return EMPTY_CELL_COLOR
     }
     if (scales[chosenValueIndex]) {
       const colorChosen = scales[chosenValueIndex](chosenValue)
       if (colorChosen) {
-        target = [colorChosen.r, colorChosen.g, colorChosen.b, colorChosen.a * 255]
-        return target
+        return setCellColor(target, colorChosen)
       }
     } else {
-      const colorIndex = (colorDomain as number[]).findIndex((d, i) =>
-        (chosenValue as number) <= d || i === colorRanges[0].length - 1 ? i : 0
-      )
+      // first step at or above the value, the last one past the top of the domain
+      const stepIndex = (colorDomain as number[]).findIndex((d) => chosenValue <= d)
+      const colorIndex = stepIndex === -1 ? colorDomain.length - 1 : stepIndex
       const color = colorRanges[chosenValueIndex]?.[colorIndex]
       if (color) {
-        target = [color.r, color.g, color.b, color.a * 255]
-        return target
+        return setCellColor(target, color)
       }
     }
-    target = EMPTY_CELL_COLOR
-    return target
+    return EMPTY_CELL_COLOR
   }
 
-  getBivariateFillColor = (feature: FourwingsFeature, { target }: { target: Color }) => {
+  getBivariateFillColor = (
+    feature: FourwingsFeature,
+    { target }: AccessorContext<FourwingsFeature>
+  ) => {
     const { colorDomain, colorRanges, aggregationOperation, scales, sublayers } = this.props
     if (!colorDomain || !colorRanges) {
-      target = EMPTY_CELL_COLOR
-      return target
+      return EMPTY_CELL_COLOR
     }
-    const aggregatedCellValues =
-      feature.properties.initialValues[this.timeRangeKey] ||
-      aggregateCell({
-        cellValues: feature.properties.values,
-        startFrame: this.startFrame,
-        endFrame: this.endFrame,
-        aggregationOperation,
-        cellStartOffsets: feature.properties.startOffsets,
-      })
+    const aggregatedCellValues = aggregateCell({
+      cell: feature.properties,
+      startFrame: this.startFrame,
+      endFrame: this.endFrame,
+      aggregationOperation,
+      target: feature.aggregatedValues,
+    })
     feature.aggregatedValues = aggregatedCellValues
     feature.aggregatedValuesKey = this.timeRangeKey
 
     if (!scales.length) {
-      target = EMPTY_CELL_COLOR
-      return target
+      return EMPTY_CELL_COLOR
     }
 
     const colors = scales.map((s, i) =>
@@ -219,8 +177,7 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
         : undefined
     )
     const color = screen(colors[0] || EMPTY_RGBA_COLOR, colors[1] || EMPTY_RGBA_COLOR)
-    target = color ? [color.r, color.g, color.b, color.a * 255] : EMPTY_CELL_COLOR
-    return target
+    return color ? setCellColor(target, color) : EMPTY_CELL_COLOR
   }
 
   renderLayers(): LayersList {
@@ -232,7 +189,6 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       colorRanges,
       scales,
       highlightedFeatures,
-      availableIntervals,
       comparisonMode,
       tilesCache,
       sublayers,
@@ -245,12 +201,7 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       return []
     }
     const sublayersVisibleValues = getSublayersVisibleValuesHash(sublayers)
-    const { startFrame, endFrame } = getIntervalFrames({
-      startTime,
-      endTime,
-      availableIntervals,
-      bufferedStart: tilesCache.bufferedStart,
-    })
+    const { startFrame, endFrame } = getCellLayerFrames(this.props)
 
     this.timeRangeKey = getTimeRangeKey(startFrame, endFrame)
     this.startFrame = startFrame
@@ -266,7 +217,6 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
           material: false,
           _normalize: false,
           positionFormat: 'XY',
-          getPickingInfo: this.getPickingInfo,
           getFillColor:
             comparisonMode === FourwingsComparisonMode.TimeCompare
               ? this.getTimeCompareFillColor
@@ -314,6 +264,6 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
   }
 
   getData(): FourwingsFeature[] {
-    return this.props.data as FourwingsFeature[]
+    return this.props.data
   }
 }

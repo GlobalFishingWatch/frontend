@@ -174,6 +174,12 @@ const warnMissingGeometryType = (dataset: Dataset) => {
   console.warn('Dataset hidden from the layer library, it has no geometryType', dataset.id)
 }
 
+const USER_UPLOAD_DATASET_TYPES = new Set<DatasetTypes>([
+  DatasetTypes.UserContext,
+  DatasetTypes.UserTracks,
+  DatasetTypes.UserFourwings,
+])
+
 export const groupDatasetsByGeometryType = (datasets: Dataset[]): Record<string, Dataset[]> => {
   const orderedObject: Record<string, Dataset[]> = {
     tracks: [],
@@ -188,6 +194,10 @@ export const groupDatasetsByGeometryType = (datasets: Dataset[]): Record<string,
       if (dataset.status !== DatasetStatus.Deleted) {
         acc.bigQuery.push(dataset)
       }
+      return acc
+    }
+    // API datasets owned by the user (e.g. public ones published from a GFW account) are not uploads
+    if (!USER_UPLOAD_DATASET_TYPES.has(dataset.type)) {
       return acc
     }
     const geometryType = getDatasetConfigurationProperty({

@@ -1,10 +1,10 @@
 # Running Playwright Tests
 
-This repo runs Playwright through Nx, not the bare `npx playwright test` CLI — use `pnpm nx test platform-e2e` (server already running, e.g. in CI) or `pnpm nx test:local platform-e2e` (Nx also boots the `platform` dev server for you via `dependsOn`). Extra Playwright CLI flags pass straight through. To avoid opening the interactive html report, use the `PLAYWRIGHT_HTML_OPEN=never` environment variable. See `apps/platform-e2e/README.md` and `[[browser-testing-uses-platform-e2e]]` for the full target/tag matrix (`-c smoke|extended|regression`, `--grep`, etc).
+This repo runs Playwright through Nx, not the bare `npx playwright test` CLI — use `pnpm nx e2e platform-e2e` (server already running, e.g. in CI) or `pnpm nx test:local platform-e2e` (Nx also boots the `platform` dev server for you via `dependsOn`). Extra Playwright CLI flags pass straight through. To avoid opening the interactive html report, use the `PLAYWRIGHT_HTML_OPEN=never` environment variable. See `apps/platform-e2e/README.md` and `[[browser-testing-uses-platform-e2e]]` for the full target/tag matrix (`-c smoke|extended|regression`, `--grep`, etc).
 
 ```bash
 # Run all tests (server already running)
-PLAYWRIGHT_HTML_OPEN=never pnpm nx test platform-e2e
+PLAYWRIGHT_HTML_OPEN=never pnpm nx e2e platform-e2e
 
 # Run all tests, auto-starting the platform dev server
 PLAYWRIGHT_HTML_OPEN=never pnpm nx test:local platform-e2e

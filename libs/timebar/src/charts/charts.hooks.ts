@@ -125,7 +125,7 @@ export const useClusteredChartData = <T>(data: TimebarChartData<T>) => {
   return useMemo(() => {
     return clusterData(data, outerScale)
     // only memoize when delta changes (ie start and end can change with delta staying the same)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [data, delta])
 }
 

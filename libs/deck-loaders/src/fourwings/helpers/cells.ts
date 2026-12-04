@@ -16,12 +16,16 @@ export const getCellProperties = (tileBBox: BBox, cellIndex: number, numCols: nu
   }
 }
 
+export type CellProperties = ReturnType<typeof getCellProperties>
+
 export type GetCellCoordinatesParams = {
   tileBBox: BBox
   cellIndex: number
   cols: number
   rows: number
   flat?: boolean
+  /** From getCellProperties, when the caller already has it: skips computing it again */
+  cellProperties?: CellProperties
 }
 
 export const getCellBounds = ({
@@ -29,8 +33,9 @@ export const getCellBounds = ({
   cellIndex,
   cols,
   rows,
+  cellProperties = getCellProperties(tileBBox, cellIndex, cols),
 }: GetCellCoordinatesParams): number[] => {
-  const { col, row, width, height } = getCellProperties(tileBBox, cellIndex, cols)
+  const { col, row, width, height } = cellProperties
   const [minX, minY] = tileBBox
   const squareMinX = minX + (col / cols) * width
   const squareMinY = minY + (row / rows) * height
@@ -55,10 +60,18 @@ export const getCellCoordinates = (params: GetCellCoordinatesParams): number[] =
   ]
 }
 
-export const getCellPointCoordinates = (params: GetCellCoordinatesParams): Position => {
-  const [squareMinX, squareMinY, squareMaxX, squareMaxY] = getCellBounds(params)
-  return [squareMinX + (squareMaxX - squareMinX) / 2, squareMinY + (squareMaxY - squareMinY) / 2]
-}
+export const getCellBoundsCenter = ([
+  squareMinX,
+  squareMinY,
+  squareMaxX,
+  squareMaxY,
+]: number[]): Position => [
+  squareMinX + (squareMaxX - squareMinX) / 2,
+  squareMinY + (squareMaxY - squareMinY) / 2,
+]
+
+export const getCellPointCoordinates = (params: GetCellCoordinatesParams): Position =>
+  getCellBoundsCenter(getCellBounds(params))
 
 const getLastDigit = (num: number) => parseInt(num.toString().slice(-1))
 

@@ -1,7 +1,5 @@
-import type { Layer, LayerProps, LayersList, PickingInfo, UpdateParameters } from '@deck.gl/core'
+import type { Layer, LayerProps, LayersList, PickingInfo } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
-import { rhumbBearing } from '@turf/turf'
-import type { Position } from 'geojson'
 import { around } from 'geokdbush'
 import KDBush from 'kdbush'
 
@@ -10,7 +8,7 @@ import type { VesselTrackData } from '@globalfishingwatch/deck-loaders'
 
 import { TRACK_VISIBLE_WIDTH } from '#config/layers.config'
 
-import { getPositions } from './vessel.track.utils'
+import { getPointsWithCourse, getPositions } from './vessel.track.utils'
 import type {
   VesselDataType,
   VesselTrackPickingObject,
@@ -29,17 +27,19 @@ export type VesselTrackLayerProps = Omit<_VesselTrackPathLayerProps, 'hoveredTim
     hoveredTime?: number
   }
 
+type TrackPointsCache = {
+  data: VesselTrackLayerProps['data']
+  startTime: number
+  endTime: number
+  gapSegmentThreshold?: number
+  points: TrackPoint[]
+  pointIndex: KDBush
+  positions: VesselTrackPositionFeature[]
+}
+
 export class VesselTrackLayer extends CompositeLayer<VesselTrackLayerProps> {
   static layerName = 'VesselTrackLayer'
-  state: {
-    points: TrackPoint[]
-    pointIndex: KDBush
-    positions: VesselTrackPositionFeature[]
-  } = {
-    points: [],
-    pointIndex: new KDBush(0),
-    positions: [],
-  }
+  declare state: { pointsCache?: TrackPointsCache }
 
   getPickingInfo = (params: { info: PickingInfo<VesselTrackPickingObject> }) => {
     const { info } = params
@@ -47,104 +47,67 @@ export class VesselTrackLayer extends CompositeLayer<VesselTrackLayerProps> {
       ...(info.object || ({} as VesselTrackProperties)),
       subcategory: DataviewType.Track,
     }
-    if (this.state.points?.length && info.coordinate) {
+    const { points, pointIndex } = info.coordinate
+      ? this._getPoints()
+      : { points: [], pointIndex: undefined }
+    if (points.length && pointIndex && info.coordinate) {
       let closestPoint: TrackPoint | undefined
-      let nextPoint: TrackPoint | undefined
       if (info.sourceLayer instanceof VesselTrackPositionLayer) {
-        const pointIndex = (info.object?.properties as { pointIndex?: number })?.pointIndex
-        closestPoint = pointIndex !== undefined ? this.state.points[pointIndex] : undefined
-        nextPoint = pointIndex !== undefined ? this.state.points[pointIndex + 1] : undefined
+        const index = (info.object?.properties as { pointIndex?: number })?.pointIndex
+        closestPoint = index !== undefined ? points[index] : undefined
         object.interactionType = 'point'
       } else {
-        const nearestIds = around(
-          this.state.pointIndex,
-          info.coordinate[0]!,
-          info.coordinate[1]!,
-          1
-        ) as number[]
-        closestPoint = this.state.points[nearestIds[0]]
-        nextPoint = this.state.points[nearestIds[0] + 1]
+        const nearestIds = around(pointIndex, info.coordinate[0], info.coordinate[1], 1)
+        closestPoint = points[nearestIds[0]]
       }
       if (closestPoint) {
+        // _getPoints already computed the course within each segment, so it never bridges a
+        // gap or another track.
         object.timestamp = closestPoint.timestamp || undefined
-        if (nextPoint) {
-          const pointBearing =
-            (info.object?.properties as any)?.course ||
-            rhumbBearing(
-              [closestPoint.longitude, closestPoint.latitude] as Position,
-              [nextPoint.longitude, nextPoint.latitude] as Position
-            )
-          object.course = pointBearing
-        }
+        object.course = closestPoint.course ?? undefined
+        object.speed = closestPoint.speed ?? undefined
+        object.depth = closestPoint.elevation ?? undefined
       }
     }
     return { ...info, object }
   }
 
-  updateState = ({ changeFlags, oldProps }: UpdateParameters<Layer<VesselTrackLayerProps>>) => {
+  _getPoints(): TrackPointsCache {
+    const { data, startTime, endTime, gapSegmentThreshold } = this.props
+    const cache = this.state.pointsCache
     if (
-      changeFlags.dataChanged ||
-      oldProps.startTime !== this.props.startTime ||
-      oldProps.endTime !== this.props.endTime
+      cache &&
+      cache.data === data &&
+      cache.startTime === startTime &&
+      cache.endTime === endTime &&
+      cache.gapSegmentThreshold === gapSegmentThreshold
     ) {
-      const segments = this.getSegments({
+      return cache
+    }
+    const points = getPointsWithCourse(
+      this.getSegments({
         includeMiddlePoints: true,
         includeCoordinates: true,
-        startTime: this.props.startTime,
-        endTime: this.props.endTime,
-        gapSegmentThreshold: this.props.gapSegmentThreshold,
-      })
-      if (segments?.length) {
-        // getSegments already splits the track at gaps, so compute the course per segment:
-        // it resets at every gap boundary and never bridges a hidden gap.
-        const pointsWithCourse = segments.flatMap((segment) => {
-          if (!segment.length) return []
-          return segment.flatMap((point, index) => {
-            if (index < segment.length - 1) {
-              const nextPoint = segment[index + 1]
-              if (
-                nextPoint.latitude === point.latitude &&
-                nextPoint.longitude === point.longitude
-              ) {
-                return []
-              }
-              if (
-                point.longitude &&
-                point.latitude &&
-                nextPoint?.longitude &&
-                nextPoint?.latitude
-              ) {
-                try {
-                  const course = rhumbBearing(
-                    [point.longitude, point.latitude] as Position,
-                    [nextPoint.longitude, nextPoint.latitude] as Position
-                  )
-                  return { ...point, course }
-                } catch {
-                  return []
-                }
-              }
-              return []
-            }
-            return { ...point, course: 0 }
-          })
-        })
-        if (pointsWithCourse.length) {
-          this.setState({
-            points: pointsWithCourse,
-            pointIndex: new KDBush(pointsWithCourse.length),
-            positions: getPositions(pointsWithCourse, {
-              startTime: this.props.startTime,
-              endTime: this.props.endTime,
-            }),
-          })
-          pointsWithCourse.forEach(({ longitude, latitude }) => {
-            this.state.pointIndex.add(longitude!, latitude!)
-          })
-          this.state.pointIndex.finish()
-        }
-      }
+        startTime,
+        endTime,
+        gapSegmentThreshold,
+      }) || []
+    )
+    const pointIndex = new KDBush(points.length)
+    points.forEach(({ longitude, latitude }) => {
+      pointIndex.add(longitude!, latitude!)
+    })
+    pointIndex.finish()
+    this.state.pointsCache = {
+      data,
+      startTime,
+      endTime,
+      gapSegmentThreshold,
+      points,
+      pointIndex,
+      positions: getPositions(points, { startTime, endTime }),
     }
+    return this.state.pointsCache
   }
 
   renderLayers(): Layer<VesselTrackData> | LayersList {
@@ -161,16 +124,17 @@ export class VesselTrackLayer extends CompositeLayer<VesselTrackLayerProps> {
       }),
     ] as LayersList
 
-    if (
-      (visualizationMode === 'positions' || visualizationMode === 'points') &&
-      this.state.points?.length
-    ) {
+    const positions =
+      visualizationMode === 'positions' || visualizationMode === 'points'
+        ? this._getPoints().positions
+        : []
+    if (positions.length) {
       trackLayers.push(
         new VesselTrackPositionLayer({
           ...props,
           pickable: true,
           id: `${id}-positions`,
-          data: this.state.positions,
+          data: positions,
           iconBorder: false,
           positionMode: visualizationMode === 'points' ? 'point' : 'icon',
           showLabel: !!props.highlightStartTime,

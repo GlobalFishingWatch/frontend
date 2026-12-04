@@ -235,7 +235,7 @@ export const TimebarTimeline = ({
         )}
         <div className={styles.graphContainer} ref={setGraphContainer}>
           {/* // TODO separated drag area? */}
-          {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+          {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions */}
           <div
             className={styles.graph}
             data-test="timeline-graph"

@@ -1,53 +1,56 @@
 name: libs release
 run-name: libs release ${{ inputs.project || 'i18n-labels' }} (${{ inputs.bump || 'patch' }})${{ inputs.dry_run && ' [dry run]' || '' }}
 
-on:
-  # i18n-labels keeps releasing on every change, as it did in its own workflow
-  push:
-    branches:
-      - develop
-    paths:
-      - 'libs/i18n-labels/**'
-      - '!libs/i18n-labels/package.json'
-  workflow_dispatch:
-    inputs:
-      project:
-        description: 'Lib to release'
-        required: true
-        default: affected
-        type: choice
-        options:
-          - affected # libs changed since the last @gfw/* tag
-          - api-client
-          - api-types
-          - data-transforms
-          - datasets-client
-          - dataviews-client
-          - deck-layer-composer
-          - deck-layers
-          - deck-loaders
-          - i18n-labels
-          - ocean-areas
-          - react-hooks
-          - responsive-visualizations
-          - skills
-          - timebar
-          - ui-components
-      bump:
-        description: 'Version bump applied to every released project'
-        required: true
-        default: patch
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
-          - prerelease
-      dry_run:
-        description: 'Preview only: no commit, no tag, no publish'
-        required: false
-        default: false
-        type: boolean
+# Nx Cloud CI now runs CI for this repository, so this workflow no longer runs on its own.
+# To run it again on every change, restore the triggers below and remove `on: workflow_dispatch`.
+# on:
+#   # i18n-labels keeps releasing on every change, as it did in its own workflow
+#   push:
+#     branches:
+#       - develop
+#     paths:
+#       - 'libs/i18n-labels/**'
+#       - '!libs/i18n-labels/package.json'
+#   workflow_dispatch:
+#     inputs:
+#       project:
+#         description: 'Lib to release'
+#         required: true
+#         default: affected
+#         type: choice
+#         options:
+#           - affected # libs changed since the last @gfw/* tag
+#           - api-client
+#           - api-types
+#           - data-transforms
+#           - datasets-client
+#           - dataviews-client
+#           - deck-layer-composer
+#           - deck-layers
+#           - deck-loaders
+#           - i18n-labels
+#           - ocean-areas
+#           - react-hooks
+#           - responsive-visualizations
+#           - skills
+#           - timebar
+#           - ui-components
+#       bump:
+#         description: 'Version bump applied to every released project'
+#         required: true
+#         default: patch
+#         type: choice
+#         options:
+#           - patch
+#           - minor
+#           - major
+#           - prerelease
+#       dry_run:
+#         description: 'Preview only: no commit, no tag, no publish'
+#         required: false
+#         default: false
+#         type: boolean
+on: workflow_dispatch
 
 concurrency:
   group: libs-release

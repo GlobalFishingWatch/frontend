@@ -54,6 +54,7 @@ import { useReplaceQueryParams } from 'router/routes.hook'
 import { selectIsVesselGroupReportLocation, selectLocationQuery } from 'router/routes.selectors'
 import { getEventLabel } from 'utils/analytics'
 import { AsyncReducerStatus } from 'utils/async-slice'
+import copyToClipboard from 'utils/clipboard'
 import { listAsSentence } from 'utils/shared'
 
 import { useVesselGroupDataviewInstance } from './vessel-groups.hooks'
@@ -137,8 +138,8 @@ function VesselGroupModal(): React.ReactElement<any> {
   const groupName = useSelector(selectVesselGroupModalName)
   const [showBackButton, setShowBackButton] = useState(false)
   const [createAsPublic, setCreateAsPublic] = useState(true)
-  const [transmissionDateFrom, setTransmissionDateFrom] = useState<string>('')
-  const [transmissionDateTo, setTransmissionDateTo] = useState<string>('')
+  const [activeBefore, setActiveBefore] = useState<string>('')
+  const [activeAfter, setActiveAfter] = useState<string>('')
   const vesselGroupVessels = useSelector(selectVesselGroupModalVessels)
   const hasVesselsOverflow = useSelector(selectHasVesselGroupVesselsOverflow)
   const isVesselGroupReportLocation = useSelector(selectIsVesselGroupReportLocation)
@@ -230,8 +231,8 @@ function VesselGroupModal(): React.ReactElement<any> {
         category: TrackCategory.VesselGroups,
         action: `match vessels from ${ids ? 'IDs' : csvData && 'CSV'} to create a vessel group`,
         label: getEventLabel([
-          transmissionDateFrom && `active after: ${transmissionDateFrom}`,
-          transmissionDateTo && `active before: ${transmissionDateTo}`,
+          activeAfter && `active after: ${activeAfter}`,
+          activeBefore && `active before: ${activeBefore}`,
           datasets && `datasets: ${datasets.join(', ')}`,
           searchIdField && `id field: ${searchIdField}`,
         ]),
@@ -244,8 +245,8 @@ function VesselGroupModal(): React.ReactElement<any> {
           csvData,
           csvColumns,
           datasets,
-          transmissionDateFrom,
-          transmissionDateTo,
+          activeBefore,
+          activeAfter,
         })
       )
       const action = await searchVesselGroupsVesselsRef.current
@@ -260,15 +261,7 @@ function VesselGroupModal(): React.ReactElement<any> {
         setError((action.payload as any)?.message || '')
       }
     },
-    [
-      sourcesSelected,
-      sourceOptions,
-      transmissionDateFrom,
-      transmissionDateTo,
-      searchIdField,
-      dispatch,
-      t,
-    ]
+    [sourcesSelected, sourceOptions, activeBefore, activeAfter, searchIdField, dispatch, t]
   )
 
   useEffect(() => {
@@ -561,31 +554,31 @@ function VesselGroupModal(): React.ReactElement<any> {
               </div>
               <div>
                 <InputDate
-                  value={transmissionDateTo || ''}
+                  value={activeAfter || ''}
                   max={AVAILABLE_END.slice(0, 10) as string}
                   min={AVAILABLE_START.slice(0, 10) as string}
                   label={t((t) => t.common.active_after)}
                   labelTooltip={t((t) => t.vesselGroup.activeAfterTooltip)}
                   onChange={(e) => {
-                    setTransmissionDateTo(e.target.value)
+                    setActiveAfter(e.target.value)
                   }}
                   onRemove={() => {
-                    setTransmissionDateTo('')
+                    setActiveAfter('')
                   }}
                 />
               </div>
               <div>
                 <InputDate
-                  value={transmissionDateFrom || ''}
+                  value={activeBefore || ''}
                   max={AVAILABLE_END.slice(0, 10) as string}
                   min={AVAILABLE_START.slice(0, 10) as string}
                   label={t((t) => t.common.active_before)}
                   labelTooltip={t((t) => t.vesselGroup.activeBeforeTooltip)}
                   onChange={(e) => {
-                    setTransmissionDateFrom(e.target.value)
+                    setActiveBefore(e.target.value)
                   }}
                   onRemove={() => {
-                    setTransmissionDateFrom('')
+                    setActiveBefore('')
                   }}
                 />
               </div>
@@ -618,15 +611,15 @@ function VesselGroupModal(): React.ReactElement<any> {
                       ? (listAsSentence(selectedCsvColumns) ?? '')
                       : searchIdField,
                     timeRange:
-                      transmissionDateFrom && transmissionDateTo
+                      activeBefore && activeAfter
                         ? ` ${t((t) => t.common.active)} ${t((t) => t.common.dateRange, {
-                            start: formatI18nDate(transmissionDateTo),
-                            end: formatI18nDate(transmissionDateFrom),
+                            start: formatI18nDate(activeAfter),
+                            end: formatI18nDate(activeBefore),
                           })}`
-                        : transmissionDateFrom
-                          ? ` ${t((t) => t.common.active_before)} ${formatI18nDate(transmissionDateFrom)}`
-                          : transmissionDateTo
-                            ? ` ${t((t) => t.common.active_after)} ${formatI18nDate(transmissionDateTo)}`
+                        : activeBefore
+                          ? ` ${t((t) => t.common.active_before)} ${formatI18nDate(activeBefore)}`
+                          : activeAfter
+                            ? ` ${t((t) => t.common.active_after)} ${formatI18nDate(activeAfter)}`
                             : '',
                     number: String(
                       getVesselGroupVesselsCount({
@@ -639,14 +632,13 @@ function VesselGroupModal(): React.ReactElement<any> {
               <label className={styles.textAlign}>
                 <Icon icon="warning" type="warning" />
                 {t((t) => t.vesselGroup.unmatchedIDs, {
-                  field: searchIdField,
                   ids: unmatchedIDs.join(', '),
                 })}
                 <IconButton
                   size="small"
                   icon="copy"
                   tooltip={t((t) => t.common.copy, { text: 'IDs' })}
-                  onClick={() => navigator.clipboard.writeText(unmatchedIDs.join(', '))}
+                  onClick={() => copyToClipboard(unmatchedIDs.join(', '))}
                 />
               </label>
             )}

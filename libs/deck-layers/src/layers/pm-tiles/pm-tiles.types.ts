@@ -1,8 +1,8 @@
-import type { Accessor, Color, PickingInfo } from '@deck.gl/core'
-import type { _Tile2DHeader as Tile2DHeader, TileLayerProps } from '@deck.gl/geo-layers'
+import type { Accessor, Color } from '@deck.gl/core'
+import type { TileLayerProps } from '@deck.gl/geo-layers'
 
 import type { ContextFeature } from '#layers/context/index'
-import type { DeckLayerProps, DeckPickingObject } from '#types'
+import type { DeckLayerProps } from '#types'
 
 export type PMTilesFeatureProperties = {
   id: string
@@ -13,10 +13,6 @@ export type PMTilesFeatureProperties = {
   link?: string
 }
 
-export type PMTilePickingObject = DeckPickingObject<ContextFeature & PMTilesFeatureProperties>
-
-export type PMTilePickingInfo = PickingInfo<PMTilePickingObject, { tile?: Tile2DHeader }>
-
 export type PMTileLayerProps = DeckLayerProps<{
   id: string
   data: string
@@ -25,7 +21,7 @@ export type PMTileLayerProps = DeckLayerProps<{
   pickable?: boolean
   idProperty?: string
   valueProperties?: string[]
-  getFillColor?: Accessor<PMTilePickingObject, Color>
+  getFillColor?: Accessor<ContextFeature, Color>
   stroked?: boolean
 }> &
   Omit<TileLayerProps, 'data' | 'renderSubLayers' | 'getTileData'>

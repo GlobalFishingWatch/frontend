@@ -62,8 +62,17 @@ describe('fetchWithGFWAPI track timestampBase', () => {
 
 describe('getTileErrorMessage', () => {
   it('skips 404s and keeps other messages', () => {
-    expect(getTileErrorMessage(new Error('404 Not Found'))).toBeUndefined()
-    expect(getTileErrorMessage(new Error('500 Boom'))).toBe('500 Boom')
+    const notFound = Object.assign(new Error('404 Not Found'), { status: 404 })
+    expect(getTileErrorMessage(notFound)).toBeUndefined()
+    expect(getTileErrorMessage(Object.assign(new Error('500 Boom'), { status: 500 }))).toBe(
+      '500 Boom'
+    )
+  })
+
+  it('reads the status, not the message', () => {
+    expect(getTileErrorMessage(new Error('tile 404.pbf failed to parse'))).toBe(
+      'tile 404.pbf failed to parse'
+    )
   })
 })
 
@@ -73,7 +82,6 @@ describe('fetchWithGFWAPI errors', () => {
     fetchMock.mockRejectedValue(response)
     const error = (await fetchWithGFWAPI('/tile').catch((e) => e)) as Error & { status: number }
     expect(error).toBeInstanceOf(Error)
-    // user tile layers skip empty tiles with error.message.includes('404')
     expect(error.message).toBe('404 Not Found')
     expect(error.status).toBe(404)
     expect(error.cause).toBe(response)

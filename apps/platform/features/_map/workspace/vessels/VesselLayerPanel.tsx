@@ -21,8 +21,7 @@ import {
   getVesselIdFromInstanceId,
   resolveDataviewDatasetResource,
 } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { VesselLayer } from '@globalfishingwatch/deck-layers'
+import { useVesselLayer } from '@globalfishingwatch/deck-layer-composer'
 import type { ColorBarOption } from '@globalfishingwatch/ui-components'
 import { IconButton, TagList } from '@globalfishingwatch/ui-components'
 
@@ -73,7 +72,7 @@ function VesselLayerPanel({
   const [filterOpen, setFiltersOpen] = useState(false)
   const { upsertDataviewInstance } = useDataviewInstancesConnect()
   const { url: infoUrl, dataset } = resolveDataviewDatasetResource(dataview, DatasetTypes.Vessels)
-  const vesselLayerInstance = useGetDeckLayer<VesselLayer>(dataview.id)?.instance
+  const vesselLayerInstance = useVesselLayer(dataview.id)?.instance
   // const vesselInstance = useMapVesselLayer(dataview.id)
   const gfwUser = useSelector(selectIsGFWUser)
   const guestUser = useSelector(selectIsGuestUser)

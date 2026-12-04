@@ -47,6 +47,38 @@ export function findFourwingsValueIndexByTimestamp({
 
 export type FourwingsDateBucket = Record<number, number> & { count?: number[] }
 
+type BucketsByFrame = { interval: FourwingsInterval; buckets: Map<number, FourwingsDateBucket> }
+const bucketsByFrameCache = new WeakMap<object, BucketsByFrame>()
+
+/**
+ * `data` is keyed by timestamps, which are too large to be array indices, so every
+ * `data[timestamp]` read converted the number to a string key: the timebar graph spent most of
+ * its time there. Frames are small integers, so a Map keyed by frame is a fast lookup. Built once
+ * per `data` object, the dates are all populated before any value is accumulated
+ */
+function getBucketsByFrame(
+  data: Record<number, FourwingsDateBucket>,
+  interval: FourwingsInterval
+): Map<number, FourwingsDateBucket> {
+  const cached = bucketsByFrameCache.get(data)
+  if (cached?.interval === interval) {
+    return cached.buckets
+  }
+  const { getIntervalFrame, getIntervalTimestamp } = CONFIG_BY_INTERVAL[interval]
+  const buckets = new Map<number, FourwingsDateBucket>()
+  for (const key of Object.keys(data)) {
+    const timestamp = Number(key)
+    const frame = getIntervalFrame(timestamp)
+    // only dates on a frame start: the timestamp lookup this replaces never matched the others
+    // (the clamped `now` date, for example)
+    if (getIntervalTimestamp(frame) === timestamp) {
+      buckets.set(frame, data[timestamp])
+    }
+  }
+  bucketsByFrameCache.set(data, { interval, buckets })
+  return buckets
+}
+
 export function accumulateSublayerValuesByFrame({
   interval,
   tileStartFrame = 0,
@@ -60,7 +92,8 @@ export function accumulateSublayerValuesByFrame({
   interval: FourwingsInterval
   tileStartFrame?: number
   startOffset?: number
-  values: number[]
+  /** `NaN` or `undefined` = no data */
+  values: ArrayLike<number | undefined>
   data: Record<number, FourwingsDateBucket>
   sublayerIndex: number
   minVisibleValue?: number
@@ -68,21 +101,25 @@ export function accumulateSublayerValuesByFrame({
 }) {
   const hasMinVisibleValue = minVisibleValue !== undefined
   const hasMaxVisibleValue = maxVisibleValue !== undefined
+  const bucketsByFrame = getBucketsByFrame(data, interval)
+  const firstFrame = tileStartFrame + startOffset
 
   for (let valueIndex = 0; valueIndex < values.length; valueIndex++) {
     const value = values[valueIndex]
-    if (value === undefined) {
+    if (value === undefined || Number.isNaN(value)) {
       continue
     }
-    const sublayerDateData =
-      data[getFourwingsValueTimestamp(interval, tileStartFrame, startOffset, valueIndex)]
+    const sublayerDateData = bucketsByFrame.get(firstFrame + valueIndex)
     if (
       sublayerDateData &&
       (!hasMinVisibleValue || value >= minVisibleValue!) &&
       (!hasMaxVisibleValue || value <= maxVisibleValue!)
     ) {
       sublayerDateData[sublayerIndex] += value
-      sublayerDateData.count![sublayerIndex]++
+      // count is the avg denominator, which counts non-zero values only, like aggregateSublayerValues
+      if (value !== 0) {
+        sublayerDateData.count![sublayerIndex]++
+      }
     }
   }
 }
@@ -101,7 +138,7 @@ export function accumulateFourwingsSublayerByFrame({
   properties: Pick<FourwingsFeatureProperties, 'tileStartFrame' | 'startOffsets'>
   chunkBufferedStart: number
   sublayerIndex: number
-  values: number[]
+  values: ArrayLike<number | undefined>
   data: Record<number, FourwingsDateBucket>
   minVisibleValue?: number
   maxVisibleValue?: number

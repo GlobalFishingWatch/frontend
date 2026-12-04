@@ -19,6 +19,7 @@
     {
       "plugin": "@nx/vitest",
       "options": {
+        "testTargetName": "integration",
         "ciTargetName": "integration-ci"
       },
       "include": ["apps/platform/**/*"]
@@ -26,8 +27,8 @@
     {
       "plugin": "@nx/playwright/plugin",
       "options": {
-        "targetName": "test",
-        "ciTargetName": "test-ci"
+        "targetName": "e2e",
+        "ciTargetName": "e2e-ci"
       }
     },
     {
@@ -69,7 +70,25 @@
     }
   ],
   "targetDefaults": {
-    "test-ci--**/**": {
+    "e2e-ci": {
+      "inputs": [
+        "default",
+        "^production",
+        "^{projectRoot}/tsconfig*.json",
+        "{workspaceRoot}/apps/tsconfig.apps.base.json",
+        { "externalDependencies": ["@playwright/test"] },
+        { "env": "CI" }
+      ]
+    },
+    "e2e-ci--**/**": {
+      "inputs": [
+        "default",
+        "^production",
+        "^{projectRoot}/tsconfig*.json",
+        "{workspaceRoot}/apps/tsconfig.apps.base.json",
+        { "externalDependencies": ["@playwright/test"] },
+        { "env": "CI" }
+      ],
       "options": {
         "args": "--pass-with-no-tests"
       }
@@ -107,7 +126,11 @@
     "@nx/esbuild:esbuild": {
       "cache": true,
       "dependsOn": ["^build"],
-      "inputs": ["production", "^production"]
+      "inputs": [
+        "production",
+        "^production",
+        { "dependentTasksOutputFiles": "**/*", "transitive": true }
+      ]
     },
     "dist:workers": {
       "dependsOn": ["^build"],
@@ -272,6 +295,6 @@
     }
   },
   "defaultBase": "develop",
-  "nxCloudId": "674f20939c6a380ef261e1ee",
+  "nxCloudId": "6b0d6d9f070236406a446db5",
   "analytics": false
 }

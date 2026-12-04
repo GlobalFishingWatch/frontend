@@ -1,0 +1,72 @@
+{
+  "description": "Response changes that are noise in the recorded API fixtures. scripts/restore-unchanged-recordings.mjs compares each re-recorded file with its committed version after applying these rules and restores the committed file when nothing else changed, so the weekly fixtures PR only shows real changes. Object key order is always ignored. Added and deleted recordings are never restored. Every rule needs a reason and the evidence it came from: an ignored field can hide a regression in a spec that asserts on it.",
+  "numberPrecision": {
+    "significantDigits": 12,
+    "reason": "Non-integer numbers are compared at 12 significant digits. Classifier aggregates such as combinedSourcesInfo[].maxSpeedKn[].value change in the last digit between runs (13.500066666666669 -> 13.500066666666667, PR #4645). Integers are always compared exactly."
+  },
+  "headers": {
+    "$comment": "Headers that are pure noise (x-ratelimit-*, x-cache, x-served-by) are not listed here: the recorder never saves them (NOISE_HEADERS in test/utils/network/mock-network.ts). Add a header to 'ignore' only when it must stay recorded because the app reads it.",
+    "ignore": [],
+    "unorderedLists": [
+      {
+        "names": ["x-deprecated-dataset"],
+        "reason": "Comma-separated old=new dataset pairs. The API returns the same pairs in a different order each run (PR #4645). The app splits it into a map (datasets.slice.ts), so order has no effect."
+      }
+    ]
+  },
+  "body": [
+    {
+      "endpoints": ["/v3/vessels", "/v3/vessels/*", "/v3/vessels/search"],
+      "ignore": [
+        "**.selfReportedInfo[].messagesCounter",
+        "**.selfReportedInfo[].positionsCounter",
+        "**.selfReportedInfo[].transmissionDateTo",
+        "**.matchCriteria[].period.dateTo"
+      ],
+      "reason": "AIS counters and the last transmission date grow with every day of new positions. Search results repeat that date in matchCriteria[].period.dateTo. Specs are pinned to TEST_END_DATE (test/setup/config.ts), so the latest values are outside what they render."
+    },
+    {
+      "endpoints": ["/v3/vessels", "/v3/vessels/*", "/v3/vessels/search"],
+      "ignore": [
+        "**.registryInfo[].transmissionDateTo",
+        "**.registryOwners[].dateTo",
+        "**.registryPublicAuthorizations[].dateTo"
+      ],
+      "reason": "The monthly registry refresh moves the open end of current records forward (2026-09-30 -> 2026-10-31). A real ownership or authorization change still shows: it adds or removes a registryOwners / registryPublicAuthorizations item. Never ignore registryInfo[].vesselInfoReference, although it changes in the same refresh: it is the registry identity's id. It goes in the vesselRegistryId URL param, getBestMatchCriteriaIdentity matches search matchCriteria[].reference against it, and navigateToVesselViewer.ts pins one (DEFAULT_REGISTRY_ID). A restored stale value would hide that the pinned id is gone, or pair a search recording with a profile recording whose ids no longer match."
+    },
+    {
+      "endpoints": ["/v3/vessels", "/v3/vessels/*", "/v3/vessels/search"],
+      "unordered": [
+        "**.combinedSourcesInfo",
+        "**.combinedSourcesInfo[].geartypes",
+        "**.combinedSourcesInfo[].shiptypes",
+        "**.registryOwners[].sourceCode"
+      ],
+      "reason": "Same items, different order each run (PR #4645: the four vesselIds of one vessel came back rotated). The app does not depend on their order."
+    },
+    {
+      "endpoints": ["/v3/vessels"],
+      "unordered": ["entries", "metadata.idsFound"],
+      "reason": "The ids lookup (/v3/vessels?ids=...) returns the requested vessels in no fixed order. Not applied to /v3/vessels/search, where entry order is the ranking."
+    },
+    {
+      "endpoints": ["/v3/datasets"],
+      "ignoreAfterTestEndDate": {
+        "paths": ["entries[].endDate"],
+        "exceptWhere": { "category": ["activity"] }
+      },
+      "unordered": ["entries"],
+      "reason": "endDate moves forward with each daily pipeline run (2026-11-16 -> 2026-11-28). The timebar extent, OutOfBoundsDisclaimer and the latest-data label compare it with the spec's range, which ends at TEST_END_DATE, so two dates both later than that behave the same; a date that moves to or before it still shows. Activity datasets are excluded: a workspace with daysFromLatest (fiji-public, workspace_02) ends its time range at the latest activity endDate (workspace.slice.ts), not at the clock, so the date reaches request keys. Datasets requested by ids come back in no fixed order. i18n, filters and configuration changes are not ignored: those are real API changes."
+    },
+    {
+      "endpoints": ["/v3/events"],
+      "unordered": ["entries[].regions.rfmo"],
+      "reason": "RFMO region ids of an event come back in a different order each run (PR #4645, 4 recordings). They are a set."
+    },
+    {
+      "endpoints": ["/v3/events/stats"],
+      "unordered": ["flags"],
+      "reason": "Same flags, different order. numEvents, numVessels, timeseries and groups are not ignored: in PR #4645 they changed because the API recomputed the events."
+    }
+  ]
+}

@@ -75,5 +75,43 @@ describe('fourwings timestamps', () => {
       expect(data[0].count![0]).toBe(1)
       expect(data[3_600_000].count![0]).toBe(1)
     })
+
+    // the timebar clamps its last date to `now`, which sits mid-frame: no value ever landed there
+    it('ignores dates that are not on a frame start', () => {
+      const data = {
+        0: { 0: 0, count: [0] },
+        5_400_000: { 0: 0, count: [0] },
+      }
+
+      accumulateSublayerValuesByFrame({
+        interval: 'HOUR',
+        values: [10, 20],
+        data,
+        sublayerIndex: 0,
+      })
+
+      expect(data[0][0]).toBe(10)
+      expect(data[5_400_000][0]).toBe(0)
+    })
+
+    it('skips no-data frames and leaves zeros out of the avg count', () => {
+      const data = {
+        0: { 0: 0, count: [0] },
+        3_600_000: { 0: 0, count: [0] },
+        7_200_000: { 0: 0, count: [0] },
+      }
+
+      accumulateSublayerValuesByFrame({
+        interval: 'HOUR',
+        values: new Float32Array([NaN, 0, 5]),
+        data,
+        sublayerIndex: 0,
+      })
+
+      expect([data[0][0], data[3_600_000][0], data[7_200_000][0]]).toEqual([0, 0, 5])
+      expect([data[0].count[0], data[3_600_000].count[0], data[7_200_000].count[0]]).toEqual([
+        0, 0, 1,
+      ])
+    })
   })
 })

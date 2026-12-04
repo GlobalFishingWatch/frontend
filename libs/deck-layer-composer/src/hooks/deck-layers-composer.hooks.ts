@@ -79,7 +79,7 @@ function useResolvedDeckLayers(
         ...resolved,
         ...uniqueVisualizationModes.map((visualizationMode, index) => ({
           id: `debug-tiles-${index}`,
-          LayerClass: TilesBoundariesLayer as unknown as ResolvedDeckLayer['LayerClass'],
+          LayerClass: TilesBoundariesLayer,
           props: { id: index.toString(), visualizationMode },
         })),
       ]

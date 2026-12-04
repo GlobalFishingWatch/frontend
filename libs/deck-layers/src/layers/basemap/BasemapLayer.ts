@@ -1,8 +1,9 @@
-import type { LayerContext, LayersList } from '@deck.gl/core'
+import type { LayersList } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
 import type { MVTLayerProps } from '@deck.gl/geo-layers'
 import { TileLayer } from '@deck.gl/geo-layers'
-import { BitmapLayer } from '@deck.gl/layers'
+
+import { API_GATEWAY, API_VERSION } from '@globalfishingwatch/api-client'
 
 import { LayerGroup } from '#config/sort.config'
 import { PMTilesLayer } from '#layers/pm-tiles/PMTilesLayer'
@@ -10,19 +11,16 @@ import { getLayerGroupOffset } from '#utils'
 
 import type { _BasemapLayerProps } from './basemap.types'
 import { BasemapType } from './basemap.types'
+import { renderBitmapTile } from './basemap.utils'
 
 export type BaseMapLayerProps = Omit<MVTLayerProps, 'data'> & _BasemapLayerProps
 
 const SATELLITE_SWITCH_ZOOM = 8
 
 export class BaseMapLayer extends CompositeLayer<BaseMapLayerProps> {
-  static layerName = 'ContextLayer'
+  static layerName = 'BasemapLayer'
   static defaultProps = {
     basemap: BasemapType.Default,
-  }
-
-  initializeState(context: LayerContext): void {
-    super.initializeState(context)
   }
 
   _getBathimetryLayer() {
@@ -36,16 +34,7 @@ export class BaseMapLayer extends CompositeLayer<BaseMapLayerProps> {
       maxRequests: 100,
       debounceTime: 200,
 
-      renderSubLayers: (props: any) => {
-        const {
-          bbox: { west, south, east, north },
-        } = props.tile
-        return new BitmapLayer(props, {
-          data: undefined,
-          image: props.data,
-          bounds: [west, south, east, north],
-        })
-      },
+      renderSubLayers: renderBitmapTile,
     })
   }
 
@@ -75,35 +64,17 @@ export class BaseMapLayer extends CompositeLayer<BaseMapLayerProps> {
         onDataLoad: this.props.onDataLoad,
         getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Basemap, params),
         tileSize: 256,
-        renderSubLayers: (props: any) => {
-          const {
-            bbox: { west, south, east, north },
-          } = props.tile
-          return new BitmapLayer(props, {
-            data: undefined,
-            image: props.data,
-            bounds: [west, south, east, north],
-          })
-        },
+        renderSubLayers: renderBitmapTile,
       }),
       new TileLayer({
         id: 'basemap-satellite-google-tiles',
-        data: 'https://gateway.api.dev.globalfishingwatch.org/v3/tileset/sat/tile?x={x}&y={y}&z={z}',
+        data: `${API_GATEWAY}/${API_VERSION}/tileset/sat/tile?x={x}&y={y}&z={z}`,
         maxRequests: 100,
         debounceTime: 800,
         minZoom: SATELLITE_SWITCH_ZOOM,
         onDataLoad: this.props.onDataLoad,
         getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Basemap, params),
-        renderSubLayers: (props: any) => {
-          const {
-            bbox: { west, south, east, north },
-          } = props.tile
-          return new BitmapLayer(props, {
-            data: undefined,
-            image: props.data,
-            bounds: [west, south, east, north],
-          })
-        },
+        renderSubLayers: renderBitmapTile,
       }),
     ]
   }

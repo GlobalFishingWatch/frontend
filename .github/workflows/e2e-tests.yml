@@ -1,7 +1,7 @@
 name: E2E Tests
 
-# Runs the affected Playwright specs on the runner as `test-ci`, which the Playwright plugin splits
-# into one `test-ci--<file>` task per spec; each waits for `platform:start`. Nx Cloud is disabled
+# Runs the affected Playwright specs on the runner as `e2e-ci`, which the Playwright plugin splits
+# into one `e2e-ci--<file>` task per spec; each waits for `platform:serve` (the built app). Nx Cloud is disabled
 # (NX_NO_CLOUD): no distributed workers. Task results are cached per PR by the nx-cache action.
 on:
   pull_request:
@@ -60,15 +60,14 @@ jobs:
 
       # --parallel=2 matches the 2 Playwright workers the unsplit suite used on this runner
       - name: Run affected e2e specs
-        run: pnpm exec nx affected -t test-ci --parallel=2 --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
+        run: pnpm exec nx affected -t e2e-ci --parallel=2 --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
         env:
-          # Nx refuses atomized tasks (test-ci--*) when Nx Cloud is off. Running them on the runner
+          # Nx refuses atomized tasks (e2e-ci--*) when Nx Cloud is off. Running them on the runner
           # is intended, so skip that check.
           NX_SKIP_ATOMIZER_VALIDATION: 'true'
 
-      - name: Upload Playwright reports
+      - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: ./.github/actions/upload-playwright-report
         with:
-          name: playwright-report-${{ github.run_id }}
-          path: apps/platform-e2e/playwright-report
+          passphrase: ${{ secrets.PLAYWRIGHT_REPORT_PASSPHRASE }}

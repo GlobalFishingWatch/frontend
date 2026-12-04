@@ -13,9 +13,13 @@ export type ActiveThread = { id: string; isNew: boolean; isLoading: boolean }
 export const activeThreadAtom = atomWithStorage<ActiveThread>(
   ASSISTANT_ACTIVE_THREAD_KEY,
   { id: uuidv4(), isNew: true, isLoading: false },
-  createJSONStorage<ActiveThread>(() =>
-    typeof window === 'undefined' ? (undefined as unknown as Storage) : sessionStorage
-  ),
+  createJSONStorage<ActiveThread>(() => {
+    try {
+      return window.sessionStorage
+    } catch {
+      return undefined as unknown as Storage
+    }
+  }),
   { getOnInit: true }
 )
 

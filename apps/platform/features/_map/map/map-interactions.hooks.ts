@@ -20,10 +20,6 @@ import {
 import type {
   DeckLayerInteractionPickingInfo,
   DeckLayerPickingObject,
-  FourwingsClusterPickingObject,
-  FourwingsHeatmapPickingObject,
-  FourwingsPositionsPickingObject,
-  VesselEventPickingObject,
 } from '@globalfishingwatch/deck-layers'
 
 import { getIsBQEditorDataset } from 'features/_map/datasets/datasets.utils'
@@ -62,7 +58,6 @@ import { useAppSearch, useReplaceQueryParams } from 'router/routes.hook'
 import type { Bbox } from 'types'
 
 import { useMapRulersDrag } from './overlays/rulers/rulers-drag.hooks'
-import type { SliceExtendedClusterPickingObject } from './map.slice'
 import {
   fetchClusterEventThunk,
   fetchHeatmapInteractionThunk,
@@ -128,8 +123,9 @@ const useInteractionHandlers = () => {
         return
       }
       // get temporal grid clicked features and order them by sublayerindex
-      const heatmapFeatures = (event.features as FourwingsHeatmapPickingObject[]).filter(
-        (feature) => {
+      const heatmapFeatures = event.features
+        .filter((f) => f.kind === 'fourwings-cell')
+        .filter((feature) => {
           const isBigQueryFeature = feature?.layerId?.startsWith(BIG_QUERY_4WINGS_PREFIX)
           if (isBigQueryFeature) {
             const dataset = activityDataviews.find((d) => d.id === feature.layerId)?.datasets?.[0]
@@ -137,10 +133,7 @@ const useInteractionHandlers = () => {
             return isBigQueryFeatureWithVessels
           }
 
-          if (
-            feature?.sublayers?.every((sublayer) => !sublayer.visible) ||
-            feature.visualizationMode === 'positions'
-          ) {
+          if (feature?.sublayers?.every((sublayer) => !sublayer.visible)) {
             return false
           }
           const hasVesselInteraction = SUBLAYER_INTERACTION_TYPES_WITH_VESSEL_INTERACTION.includes(
@@ -151,8 +144,7 @@ const useInteractionHandlers = () => {
             feature.subcategory === DataviewType.HeatmapAnimated ||
             feature.subcategory === DataviewType.HeatmapStatic
           return hasVesselInteraction && isHeatmap
-        }
-      )
+        })
 
       if (heatmapFeatures?.length) {
         dispatch(setHintDismissed('clickingOnAGridCellToShowVessels'))
@@ -173,18 +165,16 @@ const useInteractionHandlers = () => {
       if (!event?.features) {
         return
       }
-      const positionFeatures = (event.features as FourwingsPositionsPickingObject[]).filter(
-        (feature) => {
+      const positionFeatures = event.features
+        .filter((f) => f.kind === 'fourwings-position')
+        .filter((feature) => {
           if (feature?.sublayers?.every((sublayer) => !sublayer.visible)) {
             return false
           }
-          const hasVesselInteraction = SUBLAYER_INTERACTION_TYPES_WITH_VESSEL_INTERACTION.includes(
+          return SUBLAYER_INTERACTION_TYPES_WITH_VESSEL_INTERACTION.includes(
             feature.category as DataviewCategory
           )
-          const isPositions = feature.visualizationMode === 'positions'
-          return hasVesselInteraction && isPositions
-        }
-      )
+        })
       const realTimeFeatures = positionFeatures.filter((feature) => {
         const dataview = activityDataviews.find((d) => d.id === feature.layerId)
         return dataview ? isRealTimeDataview(dataview) : false
@@ -206,16 +196,16 @@ const useInteractionHandlers = () => {
       if (!event?.features) {
         return
       }
-      const tileClusterFeature = event.features.find(
-        (f) => f.category === DataviewCategory.Events && isTilesClusterLayer(f)
-      ) as SliceExtendedClusterPickingObject
+      const tileClusterFeature = event.features
+        .filter((f) => f.kind === 'fourwings-cluster')
+        .find((f) => f.category === DataviewCategory.Events && isTilesClusterLayer(f))
 
       if (tileClusterFeature) {
         if (!getAreClusterTilesLoading(eventsDataviews)) {
           const dataset = eventsDataviews?.find((d) => d.id === tileClusterFeature?.layerId)
             ?.datasets?.[0]
           if (!getIsBQEditorDataset(dataset!)) {
-            const eventsPromise = dispatch(fetchClusterEventThunk(tileClusterFeature as any))
+            const eventsPromise = dispatch(fetchClusterEventThunk(tileClusterFeature))
             setInteractionPromises((prev) => ({
               ...prev,
               events: eventsPromise as InteractionPromise,
@@ -232,10 +222,7 @@ const useInteractionHandlers = () => {
       if (!event?.features) {
         return
       }
-      const vesselEventFeature = event.features.find(
-        (f) =>
-          f.category === DataviewCategory.Vessels && f.subcategory === DataviewType.VesselEvents
-      ) as VesselEventPickingObject
+      const vesselEventFeature = event.features.find((f) => f.kind === 'vessel-event')
 
       if (vesselEventFeature) {
         const eventType = setEventGroup({
@@ -312,9 +299,9 @@ export const useClickedEventConnect = () => {
         const analyticsEvent = getAnalyticsEvent(feature)
         trackEvent(analyticsEvent as any)
       })
-      const clusterFeature = event?.features?.find(
-        (f) => (f as FourwingsClusterPickingObject).category === DataviewCategory.Events
-      ) as FourwingsClusterPickingObject
+      const clusterFeature = event?.features
+        ?.filter((f) => f.kind === 'fourwings-cluster')
+        .find((f) => f.category === DataviewCategory.Events)
 
       if (clusterFeature) {
         if (getAreClusterTilesLoading(eventsDataviews)) {
@@ -683,7 +670,7 @@ export const useClickedEventUrlSync = () => {
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [coordinatesKey, deckMap, mapViewport])
 }
 
@@ -803,16 +790,15 @@ export const useMapCursor = () => {
       }
       if (features?.some(isTilesClusterLayer)) {
         // Mirrors useClickedEventConnect: 'default' clusters always zoom on click
-        const isCluster = (features as FourwingsClusterPickingObject[]).some(
+        const clusterFeatures = features.filter((f) => f.kind === 'fourwings-cluster')
+        const isCluster = clusterFeatures.some(
           (f) =>
             isTilesClusterLayerCluster(f) &&
             (f.expansionBounds !== undefined ||
               f.expansionZoom !== undefined ||
               f.clusterMode === 'default')
         )
-        const isCountryClusterMode = (features as FourwingsClusterPickingObject[]).some(
-          (f) => f.clusterMode === 'country'
-        )
+        const isCountryClusterMode = clusterFeatures.some((f) => f.clusterMode === 'country')
         if (getAreClusterTilesLoading(eventsDataviews)) {
           return 'wait'
         }
