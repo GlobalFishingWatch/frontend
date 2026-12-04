@@ -10,6 +10,12 @@
  * toast in the leader reports any difference (details in this terminal). Chrome split view has no
  * API, so it is two windows.
  *
+ * Only comparisons that differ are saved; `COMPARE_SAVE_ALL=true` saves every one. Quit asks
+ * whether to keep or delete the run's screenshots.
+ *
+ * `COMPARE_SCREEN=<n>` picks the display (0 = leftmost; the run logs the list). Default: the
+ * display Chrome opens on.
+ *
  * Basic auth comes from `BASIC_AUTH_USER` / `BASIC_AUTH_PASS` in `apps/platform-e2e/.env`.
  * Chrome runs with its own profile in `.auth/compare-envs/`, so logins are remembered between
  * runs. Chrome refuses remote debugging on the default profile, which is why this is not your
@@ -17,7 +23,7 @@
  */
 import { chromium, type Page } from '@playwright/test'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 
@@ -37,6 +43,8 @@ const DEBUGGING_PORT = 9333
 const PIXEL_DELTA = 32
 // Share of differing pixels above which a comparison is logged as NOTABLE.
 const NOTABLE_RATIO = 0.01
+// Comparisons below NOTABLE_RATIO are not written to disk unless this is set.
+const SAVE_ALL = process.env.COMPARE_SAVE_ALL === 'true'
 
 // Automatic check after each leader action: both windows must have had no request in flight
 // for QUIET_MS (capped at IDLE_TIMEOUT_MS for streams that never end), then RENDER_SETTLE_MS
@@ -70,7 +78,7 @@ declare global {
     openCompareEnvsScreenshots(comparison: number): void
     openCompareEnvsFolder(): void
     syncCompareEnvsUrl(): Promise<void>
-    quitCompareEnvs(): void
+    quitCompareEnvs(choice?: 'keep' | 'delete'): Promise<boolean>
   }
 }
 
@@ -115,10 +123,30 @@ const DEVTOOLS_SPLIT_PREFERENCE = 'inspector-view.split-view-state'
  * docked DevTools fill the rest of the window below it.
  */
 async function tileWindows(pages: Page[]) {
-  const screen = await pages[0].evaluate(() => ({
-    width: window.screen.availWidth,
-    height: window.screen.availHeight,
-  }))
+  // Window Management API: lists every display; needs its permission, granted here over CDP.
+  const browserCdp = await pages[0].context().browser()!.newBrowserCDPSession()
+  await browserCdp.send('Browser.grantPermissions', { permissions: ['windowManagement'] })
+  await browserCdp.detach()
+  const screens = await pages[0].evaluate(async () => {
+    const { screens } = await (window as any).getScreenDetails()
+    return (screens as any[])
+      .map((s) => ({
+        label: s.label as string,
+        left: s.availLeft as number,
+        top: s.availTop as number,
+        width: s.availWidth as number,
+        height: s.availHeight as number,
+      }))
+      .sort((a, b) => a.left - b.left || a.top - b.top)
+  })
+  screens.forEach((s, i) =>
+    console.log(`Screen ${i}: ${s.label || 'unnamed'} ${s.width}x${s.height}`)
+  )
+  const current = await pages[0].evaluate(() => (window.screen as any).availLeft as number)
+  const index = process.env.COMPARE_SCREEN
+    ? Number(process.env.COMPARE_SCREEN)
+    : screens.findIndex((s) => s.left === current)
+  const screen = screens[index] ?? screens[0]
   const width = Math.floor(screen.width / 2)
   await Promise.all(
     pages.map(async (page, i) => {
@@ -126,9 +154,12 @@ async function tileWindows(pages: Page[]) {
       const { windowId } = await cdp.send('Browser.getWindowForTarget')
       // A maximized or fullscreen window ignores bounds until it is back to normal.
       await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })
+      const left = screen.left + i * width
+      // Move first: macOS clamps a window sized for another display to the one it is on.
+      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left, top: screen.top } })
       await cdp.send('Browser.setWindowBounds', {
         windowId,
-        bounds: { left: i * width, top: 0, width, height: screen.height },
+        bounds: { left, top: screen.top, width, height: screen.height },
       })
       await cdp.detach()
     })
@@ -376,18 +407,19 @@ async function compare(leader: Page, follower: Page) {
     diff[o + 3] = 255
   }
 
-  mkdirSync(OUT_DIR, { recursive: true })
-  const prefix = join(OUT_DIR, String(id))
-  await Promise.all([
-    sharp(leaderPng).toFile(`${prefix}-leader.png`),
-    sharp(followerPng).toFile(`${prefix}-follower.png`),
-    sharp(diff, { raw: { width, height, channels: 4 } })
-      .png()
-      .toFile(`${prefix}-diff.png`),
-  ])
-
   const ratio = changed / (width * height)
   const path = new URL(leader.url()).pathname
+  const prefix = join(OUT_DIR, String(id))
+  if (ratio > NOTABLE_RATIO || SAVE_ALL) {
+    mkdirSync(OUT_DIR, { recursive: true })
+    await Promise.all([
+      sharp(leaderPng).toFile(`${prefix}-leader.png`),
+      sharp(followerPng).toFile(`${prefix}-follower.png`),
+      sharp(diff, { raw: { width, height, channels: 4 } })
+        .png()
+        .toFile(`${prefix}-diff.png`),
+    ])
+  }
   if (ratio > NOTABLE_RATIO) {
     // ponytail: one bounding box for all changes; open the diff PNG to see separate regions.
     console.log(
@@ -557,6 +589,7 @@ function toolbar(id: string) {
           border-radius: 6px; color: #fff; font: 13px system-ui; box-shadow: 0 2px 8px #0006; }
         .bar { background: #163f89; }
         .toast { margin-top: 6px; background: #b3261e; }
+        .quit { background: #333; }
         .toast[hidden] { display: none; }
         button { font: inherit; padding: 4px 10px; border: 0; border-radius: 4px; cursor: pointer; }
         button:disabled { opacity: 0.5; cursor: wait; }
@@ -566,7 +599,10 @@ function toolbar(id: string) {
         <button id="quit">Quit</button><span id="status" role="status"></span></div>
       <div class="toast" id="toast" role="alert" hidden><span id="toast-text"></span>
         <button id="toast-open">Open screenshots</button>
-        <button id="toast-close" aria-label="Close">×</button></div>`
+        <button id="toast-close" aria-label="Close">×</button></div>
+      <div class="toast quit" id="quit-prompt" role="alertdialog" hidden><span>Keep this run's screenshots?</span>
+        <button id="quit-keep">Keep</button><button id="quit-delete">Delete</button>
+        <button id="quit-cancel">Cancel</button></div>`
     const compare = root.getElementById('compare') as HTMLButtonElement
     compare.onclick = async () => {
       compare.disabled = true
@@ -574,7 +610,13 @@ function toolbar(id: string) {
     }
     root.getElementById('sync')!.onclick = () => window.syncCompareEnvsUrl()
     root.getElementById('folder')!.onclick = () => window.openCompareEnvsFolder()
-    root.getElementById('quit')!.onclick = () => window.quitCompareEnvs()
+    // A native confirm() would be auto-dismissed by Playwright, so the prompt is in the toolbar.
+    const quitPrompt = root.getElementById('quit-prompt')!
+    root.getElementById('quit')!.onclick = async () =>
+      (quitPrompt.hidden = !(await window.quitCompareEnvs()))
+    root.getElementById('quit-keep')!.onclick = () => window.quitCompareEnvs('keep')
+    root.getElementById('quit-delete')!.onclick = () => window.quitCompareEnvs('delete')
+    root.getElementById('quit-cancel')!.onclick = () => (quitPrompt.hidden = true)
     root.getElementById('toast-close')!.onclick = () =>
       (root.getElementById('toast')!.hidden = true)
     document.documentElement.append(host)
@@ -713,7 +755,13 @@ await leader.exposeFunction('openCompareEnvsFolder', () => {
   // ponytail: macOS `open`, like the default Chrome path; use xdg-open if Linux users need it.
   spawn('open', [folder], { stdio: 'ignore' })
 })
-await leader.exposeFunction('quitCompareEnvs', () => process.exit(0))
+// Returns true when there are screenshots to ask about; otherwise (or once chosen) it exits.
+await leader.exposeFunction('quitCompareEnvs', (choice?: 'keep' | 'delete') => {
+  if (!choice && existsSync(OUT_DIR)) return true
+  if (choice === 'delete') rmSync(OUT_DIR, { recursive: true, force: true })
+  else if (existsSync(OUT_DIR)) console.log(`Screenshots kept in ${OUT_DIR}`)
+  process.exit(0)
+})
 await leader.addInitScript(toolbar, TOOLBAR_ID)
 console.log('Waiting for both windows to load')
 await Promise.all([open(leader, LEADER), open(follower, FOLLOWER)])
