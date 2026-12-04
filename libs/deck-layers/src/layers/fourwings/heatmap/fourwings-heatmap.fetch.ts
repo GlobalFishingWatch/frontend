@@ -28,9 +28,6 @@ export type FetchFourwingsTileDataParams<S extends FourwingsDeckSublayer = Fourw
     sublayers: S[]
     /** Overrides the default `getDataUrl` shape — the static layer sends no interval */
     getUrl?: (sublayer: S, sublayerIndex: number) => string
-    /** Time range the parser precomputes `initialValues` for */
-    startTime: number
-    endTime: number
     aggregationOperation?: FourwingsAggregationOperation
     tilesUrl?: string
     extentStart?: number
@@ -152,9 +149,9 @@ export async function fetchFourwingsTileBuffers({
   const buffersLength = settledPromises.map((p) =>
     p.status === 'fulfilled' && p.value !== undefined ? p.value.byteLength : 0
   )
-  const buffers = settledPromises.flatMap((d) =>
+  const buffers = settledPromises.flatMap<ArrayBuffer>((d) =>
     d.status === 'fulfilled' && d.value !== undefined ? d.value : []
-  ) as ArrayBuffer[]
+  )
   // Release settled promise refs before the worker await to allow GC during transfer
   settledPromises.length = 0
 
@@ -169,8 +166,6 @@ export async function fetchFourwingsTileData<
   chunk,
   interval,
   sublayers,
-  startTime,
-  endTime,
   aggregationOperation,
   tilesUrl,
   extentStart,
@@ -183,7 +178,7 @@ export async function fetchFourwingsTileData<
   const urls = visibleSublayers.map(
     (sublayer, sublayerIndex) =>
       getUrl?.(sublayer, sublayerIndex) ??
-      (getDataUrl({
+      getDataUrl({
         tile,
         chunk,
         sublayer,
@@ -191,7 +186,7 @@ export async function fetchFourwingsTileData<
         extentStart,
         intervalCacheMode,
         temporalAggregation,
-      }) as string)
+      })
   )
 
   const { buffers, buffersLength, headers } = await fetchFourwingsTileBuffers({
@@ -210,10 +205,6 @@ export async function fetchFourwingsTileData<
       sublayers: 1,
       ...headers,
       bufferedStartDate: chunk.bufferedStart,
-      initialTimeRange: {
-        start: startTime,
-        end: endTime,
-      },
       interval,
       // decides the cell layout the parser reads: frames, or one value per cell
       temporalAggregation,

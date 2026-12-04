@@ -1,6 +1,6 @@
 import type { Dataset } from '@globalfishingwatch/api-types'
 import { getDatasetConfiguration } from '@globalfishingwatch/datasets-client'
-import type { ContextFeature } from '@globalfishingwatch/deck-layers'
+import type { ContextFeature, UserLayerFeature } from '@globalfishingwatch/deck-layers'
 import { getAreasByDistance } from '@globalfishingwatch/ocean-areas'
 import {
   BASEMAP_LABELS_DATAVIEW_INSTANCE_ID,
@@ -25,7 +25,8 @@ type FilterFeaturesByCenterDistanceParams = {
   limit?: number
 }
 export const filterFeaturesByDistance = (
-  features: ContextFeature[],
+  // context areas list user context layers too
+  features: (ContextFeature | UserLayerFeature)[],
   {
     viewport,
     limit = CONTEXT_FEATURES_LIMIT,

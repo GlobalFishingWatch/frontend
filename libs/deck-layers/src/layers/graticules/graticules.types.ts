@@ -16,6 +16,7 @@ export type ViewportSize = {
 
 export type GraticulesLayerState = {
   viewportHash: string
+  bounds: number[]
   data: Feature<LineString>[]
 }
 

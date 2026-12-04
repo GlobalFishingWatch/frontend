@@ -58,7 +58,7 @@ function ActivityByType() {
       scrollToEvent({ eventId: selectedVesselEventId })
     }
     // Only run once if selectedVesselEventId is in the url when loaded
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [events])
 
   const onToggleExpandedType = useCallback(

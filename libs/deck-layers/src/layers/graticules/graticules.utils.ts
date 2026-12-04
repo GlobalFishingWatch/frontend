@@ -1,11 +1,9 @@
-import type { Viewport } from '@deck.gl/core'
-
 import type { GraticulesFeature } from './graticules.types'
 
 const SCALERANK_BREAKS = [9, 25, 50, 150]
 
-export const checkScaleRankByViewport = (d: GraticulesFeature, viewport: Viewport) => {
-  const bounds = viewport.getBounds()
+/** `bounds` is the viewport's `getBounds()`, read once per update rather than per feature */
+export const checkScaleRankByBounds = (d: GraticulesFeature, bounds: number[]) => {
   const lonDelta = Math.abs(bounds[0] - bounds[2])
   const latDelta = Math.abs(bounds[1] - bounds[3])
 

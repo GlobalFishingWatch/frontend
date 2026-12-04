@@ -17,18 +17,25 @@ import type { VesselsColorByProperty } from './vessel.config'
 import { VESSEL_GRAPH_COLORS } from './vessel.config'
 import type { VesselEventsLayer } from './VesselEventsLayer'
 
-function memoize<T extends (...args: any[]) => any>(
-  fn: T,
-  resolver: (...args: Parameters<T>) => string
-): T {
-  const cache = new Map<string, ReturnType<T>>()
-  return ((...args: Parameters<T>): ReturnType<T> => {
-    const key = resolver(...args)
-    if (cache.has(key)) return cache.get(key)!
-    const result = fn(...args)
-    cache.set(key, result)
-    return result
-  }) as T
+/**
+ * Remembers the last result for each `data` object. Keyed by the object itself, so two tracks
+ * with the same layout never share a result, and a dropped track frees its entry.
+ */
+function memoizeLastPerData<D, P, R>(fn: (data: D, params?: P) => R): (data: D, params?: P) => R {
+  const cache = new WeakMap<object, { key: string; value: R }>()
+  return (data, params) => {
+    if (!data || typeof data !== 'object') {
+      return fn(data, params)
+    }
+    const key = JSON.stringify(params || {})
+    const cached = cache.get(data)
+    if (cached?.key === key) {
+      return cached.value
+    }
+    const value = fn(data, params)
+    cache.set(data, { key, value })
+    return value
+  }
 }
 
 export const FIRST_YEAR_OF_DATA = 2012
@@ -71,7 +78,7 @@ export type GetSegmentsFromDataParams = {
   gapSegmentThreshold?: number
 }
 
-export const getSegmentsFromData = memoize(
+export const getSegmentsFromData = memoizeLastPerData(
   (
     data: VesselTrackData | UserTrackBinaryData,
     {
@@ -80,7 +87,7 @@ export const getSegmentsFromData = memoize(
       startTime,
       endTime,
       gapSegmentThreshold,
-    } = {} as GetSegmentsFromDataParams
+    }: GetSegmentsFromDataParams = {}
   ): TrackSegment[] => {
     const segmentsIndexes = data.startIndices
     const positions = data.attributes?.getPath?.value
@@ -155,7 +162,7 @@ export const getSegmentsFromData = memoize(
       for (let pointIndex = segmentIndex; pointIndex < segmentEndIndex; pointIndex++) {
         const timestamp = timestamps[pointIndex * timestampSize]
         const isFirstAfterEndTime =
-          relativeEndTime && timestamp >= relativeEndTime && !firstPointAfterEndTimeIncluded
+          !!relativeEndTime && timestamp >= relativeEndTime && !firstPointAfterEndTimeIncluded
 
         if (!isTimestampInRange(timestamp, isFirstAfterEndTime)) continue
 
@@ -188,46 +195,23 @@ export const getSegmentsFromData = memoize(
     })
 
     return segments
-  },
-  (data, params) => {
-    const lengths = [
-      data?.attributes?.getPath?.value.length,
-      (data as VesselTrackData)?.attributes?.getSpeed?.value.length,
-      (data as VesselTrackData)?.attributes?.getElevation?.value.length,
-      data?.attributes?.getTimestamp?.value.length,
-    ]
-
-    return `${data?.startIndices?.join(',')}-${lengths.join(',')}-${JSON.stringify(params || {})}`
   }
 )
 
-export const getEvents = memoize(
-  (
-    layers: VesselEventsLayer[],
-    { types } = {} as { types?: EventTypes[]; startTime?: number; endTime?: number }
-  ) => {
-    return uniqBy(
-      layers.flatMap((layer: VesselEventsLayer): ApiEvent<EventVessel>[] => {
-        const events =
-          types && types.length
-            ? types.includes(layer.props.type)
-              ? layer.props.data
-              : []
-            : layer.props.data || []
-        return events as ApiEvent[]
-      }, []),
-      (e) => e.id
-    ).sort((a, b) => (a.start as number) - (b.start as number))
-  },
-  (layers, { types, startTime, endTime }) => {
-    const typesHash = types?.join(',')
-    const layersLength = layers.length
-    const layersIdsHash = layers.map((layer) => layer.id).join(',')
-    const layersLoaded = layers.map((layer) => layer.isLoaded).join(',')
-    const chunksHash = JSON.stringify(getVesselResourceChunks(startTime, endTime))
-    return `${layersLength}-${layersLoaded}-${layersIdsHash}-${typesHash}-${chunksHash}`
-  }
-)
+export function getEvents(layers: VesselEventsLayer[], { types } = {} as { types?: EventTypes[] }) {
+  return uniqBy(
+    layers.flatMap((layer: VesselEventsLayer): ApiEvent<EventVessel>[] => {
+      const events =
+        types && types.length
+          ? types.includes(layer.props.type)
+            ? layer.props.data
+            : []
+          : layer.props.data || []
+      return events as ApiEvent[]
+    }, []),
+    (e) => e.id
+  ).sort((a, b) => (a.start as number) - (b.start as number))
+}
 
 export const VESSEL_GRAPH_STEPS = VESSEL_GRAPH_COLORS.length
 

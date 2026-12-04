@@ -1,6 +1,6 @@
 import { test } from '../fixtures'
 import { MAP_PATH } from '../paths'
-import { TAGS } from '../tags'
+import { feature, TAGS } from '../tags'
 
 test.beforeEach(async ({ page }) => {
   await page.goto(MAP_PATH)
@@ -8,7 +8,10 @@ test.beforeEach(async ({ page }) => {
 
 test.fixme(
   'Login - should allow a user to log in and log out',
-  { tag: [TAGS.SMOKE] },
+  {
+    tag: [TAGS.SMOKE],
+    annotation: feature('General → Login → Log in and log out, synced across tabs'),
+  },
   async ({ loginPage }) => {
     await loginPage.login()
 
@@ -22,7 +25,12 @@ test.fixme(
 
 test(
   'Login - should persist the session across a reload (server-side)',
-  { tag: [TAGS.EXTENDED] },
+  {
+    tag: [TAGS.EXTENDED],
+    annotation: feature(
+      'General → Login → Session survives a reload and refreshes an expired access token'
+    ),
+  },
   async ({ loginPage, page }) => {
     await loginPage.login()
 
@@ -36,7 +44,12 @@ test(
 
 test(
   'Login - should refresh an expired access token on reload (SSR)',
-  { tag: [TAGS.EXTENDED] },
+  {
+    tag: [TAGS.EXTENDED],
+    annotation: feature(
+      'General → Login → Session survives a reload and refreshes an expired access token'
+    ),
+  },
   async ({ loginPage }) => {
     await loginPage.login()
 
@@ -66,29 +79,37 @@ test(
   }
 )
 
-test('Login - should sync login across tabs', async ({ loginPage }) => {
-  const newTabPage = await loginPage.newTab()
-  await newTabPage.expectGuest()
+test(
+  'Login - should sync login across tabs',
+  { annotation: feature('General → Login → Log in and log out, synced across tabs') },
+  async ({ loginPage }) => {
+    const newTabPage = await loginPage.newTab()
+    await newTabPage.expectGuest()
 
-  await loginPage.login()
+    await loginPage.login()
 
-  await newTabPage.expectLoggedIn()
-  await newTabPage.close()
-})
+    await newTabPage.expectLoggedIn()
+    await newTabPage.close()
+  }
+)
 
-test('Login - should sync logout across tabs', async ({ loginPage }) => {
-  await loginPage.login()
+test(
+  'Login - should sync logout across tabs',
+  { annotation: feature('General → Login → Log in and log out, synced across tabs') },
+  async ({ loginPage }) => {
+    await loginPage.login()
 
-  const newTabPage = await loginPage.newTab()
-  await newTabPage.expectLoggedIn()
+    const newTabPage = await loginPage.newTab()
+    await newTabPage.expectLoggedIn()
 
-  await loginPage.openUserPanel()
-  await loginPage.logout()
-  await loginPage.expectGuest()
+    await loginPage.openUserPanel()
+    await loginPage.logout()
+    await loginPage.expectGuest()
 
-  await newTabPage.expectGuest()
-  await newTabPage.close()
-})
+    await newTabPage.expectGuest()
+    await newTabPage.close()
+  }
+)
 
 test('Login - a tab opened after a token rotation resolves the rotated session', async ({
   loginPage,

@@ -13,14 +13,20 @@ import { expect, test } from '../fixtures'
 import { waitForDatasetCreated } from '../helpers/datasets'
 import { TIMEOUTS } from '../helpers/timeouts'
 import { MAP_PATH } from '../paths'
-import { TAGS } from '../tags'
+import { feature, TAGS } from '../tags'
 
 // Moved here from the platform integration specs (Polygon.spec.tsx): saving creates a real dataset
 // (POST /uploads, POST /datasets), which the recorded-response replay never forwards.
 // If the spec fails before deleting it, the `userResourcesCleanup` fixture does.
 test(
   'Polygon - draw a new polygon, see it in the map and delete it',
-  { tag: [TAGS.EXTENDED] },
+  {
+    tag: [TAGS.EXTENDED],
+    annotation: [
+      feature('Workspace → Sidebar → User layers → Drawn layers → Create polygons'),
+      feature('Workspace → Sidebar → All Sections → Delete layer'),
+    ],
+  },
   async ({ page, loginPage, mapPage }) => {
     // The dataset id is `<kebab-case name>-<timestamp>`; a unique name keeps a leftover from a
     // killed run out of this run's assertions

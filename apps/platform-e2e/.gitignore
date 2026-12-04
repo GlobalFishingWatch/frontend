@@ -2,3 +2,7 @@ downloads/
 test-results.xml
 playwright-report/
 test-results/
+# screenshots:local baselines: renders of the local build against the dev API, per machine
+src/screenshots/__screenshots__/local/
+# release-qa-e2e temporary specs, one folder per release board, never committed
+src/tests/release-qa/

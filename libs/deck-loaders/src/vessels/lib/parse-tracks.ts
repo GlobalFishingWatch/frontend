@@ -8,40 +8,26 @@ export const MAX_SPEED_VALUE = 25
 export const MIN_DEPTH_VALUE = 0
 export const MAX_DEPTH_VALUE = -6000
 
-function getExtent(array: number[], colorBy: 'speed' | 'elevation') {
-  const values = array.filter(Boolean).sort((a, b) => a - b)
+// Linear min/max over the non-zero, non-NaN values; NaN when there are none
+function getExtent(array: ArrayLike<number>, colorBy: 'speed' | 'elevation') {
+  let min = Infinity
+  let max = -Infinity
+  for (let i = 0; i < array.length; i++) {
+    const value = array[i]
+    if (!value) continue
+    if (value < min) min = value
+    if (value > max) max = value
+  }
+  if (min === Infinity) {
+    return [NaN, NaN]
+  }
 
   if (colorBy === 'elevation') {
     // Elevation values are negative, so we need to invert min and max
-    return [
-      Math.min(values[values.length - 1], MIN_DEPTH_VALUE),
-      Math.max(values[0], MAX_DEPTH_VALUE),
-    ]
+    return [Math.min(max, MIN_DEPTH_VALUE), Math.max(min, MAX_DEPTH_VALUE)]
   }
-  const filteredValues = values
-  // important values were missing in the speed legend, so removing outlier filtering for now
-
-  // Remove speed outliers
-  // if (values.length > 4) {
-  //   // find quartiles
-  //   if ((values.length / 4) % 1 === 0) {
-  //     q1 = (1 / 2) * (values[values.length / 4] + values[values.length / 4 + 1])
-  //     q3 = (1 / 2) * (values[values.length * (3 / 4)] + values[values.length * (3 / 4) + 1])
-  //   } else {
-  //     q1 = values[Math.floor(values.length / 4 + 1)]
-  //     q3 = values[Math.ceil(values.length * (3 / 4) + 1)]
-  //   }
-
-  //   const iqr = q3 - q1
-  //   const minValue = q1 - iqr * 1.25
-  //   const maxValue = q3 + iqr * 1.25
-  //   filteredValues = values.filter((x) => x >= minValue && x <= maxValue)
-  // }
-
-  return [
-    Math.max(filteredValues[0], MIN_SPEED_VALUE),
-    Math.min(filteredValues[filteredValues.length - 1], MAX_SPEED_VALUE),
-  ]
+  // no outlier filtering: important values were missing in the speed legend
+  return [Math.max(min, MIN_SPEED_VALUE), Math.min(max, MAX_SPEED_VALUE)]
 }
 
 export function getVesselGraphExtentClamped(
@@ -100,8 +86,8 @@ export const parseTrack = (
   const speedSize = track.attributes.getSpeed.size
   const elevationSize = track.attributes.getElevation.size
 
-  const speedExtent = getExtent(getSpeedValues as any, 'speed')
-  const elevationExtent = getExtent(getElevationValues as any, 'elevation')
+  const speedExtent = getExtent(getSpeedValues, 'speed')
+  const elevationExtent = getExtent(getElevationValues, 'elevation')
 
   const rawTimestamps = track.attributes.getTimestamp.value
   const timestamps = rawTimestamps?.length

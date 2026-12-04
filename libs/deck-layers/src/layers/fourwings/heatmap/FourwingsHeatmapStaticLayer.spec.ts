@@ -1,6 +1,8 @@
 import { scaleLinear } from 'd3-scale'
 import { describe, expect, it, vi } from 'vitest'
 
+import { getFourwingsCellTotals } from '@globalfishingwatch/deck-loaders'
+
 import { FourwingsHeatmapStaticLayer } from './FourwingsHeatmapStaticLayer'
 
 const colorObj = (v: number) => ({ r: v, g: v, b: v, a: 1 })
@@ -31,7 +33,7 @@ const makeLayer = (props: Record<string, unknown> = {}) => {
     rampDirty: false,
     viewportLoaded: false,
     tilesCacheUpdateTimeout: null,
-  } as any
+  }
   return layer
 }
 
@@ -40,9 +42,8 @@ const staticFeature = (values: number[]) =>
   ({
     coordinates: [0, 0, 1, 0, 1, 1, 0, 1],
     properties: {
-      values: [values],
+      ...getFourwingsCellTotals([values]),
       startOffsets: [0],
-      initialValues: {},
     },
   }) as any
 
@@ -161,9 +162,18 @@ describe('FourwingsHeatmapStaticLayer', () => {
 
   it('cacheHash tracks ramp dirtiness', () => {
     const layer = makeLayer()
-    expect(layer.cacheHash).toBe('teal|false|true-undefined-undefined')
+    expect(layer.cacheHash).toBe('teal|false|false|true-undefined-undefined')
     layer.state.rampDirty = true
-    expect(layer.cacheHash).toBe('teal|true|true-undefined-undefined')
+    expect(layer.cacheHash).toBe('teal|true|false|true-undefined-undefined')
+  })
+
+  // The report waits for viewportLoaded, and React only hears about this layer through cacheHash:
+  // without it the global report stayed loading once the static heatmap finished its viewport
+  it('cacheHash changes when the viewport finishes loading', () => {
+    const layer = makeLayer()
+    const loading = layer.cacheHash
+    layer.state.viewportLoaded = true
+    expect(layer.cacheHash).not.toBe(loading)
   })
 
   // The report timeseries retriggers off cacheHash, and it honours min/maxVisibleValue even

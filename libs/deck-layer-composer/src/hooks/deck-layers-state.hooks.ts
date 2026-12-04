@@ -72,7 +72,7 @@ export const useSetDeckLayerLoadedState = () => {
           const newLoadedState = {} as DeckLayerState
           currentLayers.forEach((layer) => {
             const hasCacheHash = 'cacheHash' in layer
-            const cacheHash = hasCacheHash && layer.cacheHash ? (layer.cacheHash as string) : ''
+            const cacheHash = hasCacheHash && layer.cacheHash ? layer.cacheHash : ''
             if (hasCacheHash && !cacheHash && loadedState[layer.id]) {
               newLoadedState[layer.id] = loadedState[layer.id]
               return

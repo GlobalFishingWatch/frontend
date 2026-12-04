@@ -17,13 +17,18 @@ export const getFlagsByIds = (ids: string[], lng = i18n.language): Flag[] =>
     return flag || []
   })
 
-export const getFlags = (lng = i18n.language): Flag[] =>
-  flags.map((flag) => {
-    return {
-      ...flag,
-      label: t((t) => t[flag.id], { ns: 'flags', lng, defaultValue: flag.label }),
-    }
-  })
+const flagsByLng = new Map<string, Flag[]>()
+export const getFlags = (lng = i18n.language): Flag[] => {
+  const cached = flagsByLng.get(lng)
+  if (cached) return cached
+  const translated = flags.map((flag) => ({
+    ...flag,
+    label: t((t) => t[flag.id], { ns: 'flags', lng, defaultValue: flag.label }),
+  }))
+  // Don't cache before the 'flags' namespace loads, or the untranslated defaults stick for the session
+  if (i18n.hasResourceBundle(lng, 'flags')) flagsByLng.set(lng, translated)
+  return translated
+}
 
 export function cleanFlagState(flagState: string) {
   return flagState.replace(/,/g, '')

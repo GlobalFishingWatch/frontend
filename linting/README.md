@@ -28,28 +28,6 @@ import gfwConfig from '@globalfishingwatch/linting'
 export default gfwConfig
 ```
 
-Legacy usage < v9
-
-1. Add to your `.eslintrc`:
-
-```json
-{
-  "extends": "@globalfishingwatch/linting/legacy"
-}
-```
-
-2. Add the config to either your `package.json`:
-
-#### JS
-
-```json
-{
-  "eslintConfig": {
-    "extends": "@globalfishingwatch/linting"
-  }
-}
-```
-
 ### Prettier
 
 to your `.prettierrc.js`:

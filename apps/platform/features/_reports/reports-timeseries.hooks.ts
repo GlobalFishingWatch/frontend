@@ -4,15 +4,15 @@ import { uniq } from 'es-toolkit'
 import type { Feature, MultiPolygon, Point, Polygon } from 'geojson'
 import { atom, useAtom, useAtomValue } from 'jotai'
 import type { DateTimeUnit } from 'luxon'
-import memoizeOne from 'memoize-one'
+import { memoizeOne } from 'memoize-one'
 
 import { getUTCDateTime, unwrapFeatureLongitudes } from '@globalfishingwatch/data-transforms'
 import { getMergedDataviewId } from '@globalfishingwatch/dataviews-client'
-import type { DeckLayerAtom } from '@globalfishingwatch/deck-layer-composer'
+import type { DeckLayerAtom, ReportDeckLayer } from '@globalfishingwatch/deck-layer-composer'
 import {
   getLayersStateHashAtom,
   groupContextDataviews,
-  useGetDeckLayers,
+  useReportLayers,
 } from '@globalfishingwatch/deck-layer-composer'
 import type { ContextPickingObject, UserLayerPickingObject } from '@globalfishingwatch/deck-layers'
 import {
@@ -37,7 +37,10 @@ import {
   ENTIRE_WORLD_REPORT_AREA_ID,
   REPORT_BUFFER_FEATURE_ID,
 } from 'features/_reports/report-area/area-reports.config'
-import { useReportAreaInViewport } from 'features/_reports/report-area/area-reports.hooks'
+import {
+  useRefitAreaOnResize,
+  useReportAreaInViewport,
+} from 'features/_reports/report-area/area-reports.hooks'
 import {
   selectReportArea,
   selectReportBufferHash,
@@ -63,7 +66,6 @@ import {
   filterTimeseriesByTimerange,
   getTimeseries,
   getTimeseriesStats,
-  type ReportDeckLayer,
 } from 'features/_reports/reports-timeseries.utils'
 
 export interface EvolutionGraphData {
@@ -186,8 +188,7 @@ export const useReportInstances = () => {
       ids.push(...reportComparisonDataviews.map((dataview) => dataview.id))
     }
   }
-  const reportLayerInstances = useGetDeckLayers<FourwingsLayer>(ids)
-  return reportLayerInstances
+  return useReportLayers(ids)
 }
 
 export const useReportFeaturesLoading = () => {
@@ -243,7 +244,7 @@ export async function getFeaturesFilteredByArea({
     if (instance instanceof UserContextTileLayer || instance instanceof ContextLayer) {
       // Merging the tile parts is a polygon union per feature, so it happens in the worker
       const featureGroups = instance.getRenderedFeatureGroups()
-      const error = instance.getError?.()
+      const error = instance instanceof UserContextTileLayer ? instance.getError() : undefined
       if (error || !featureGroups.length) {
         featuresFiltered.push([{ contained: [], overlapping: [], error, instanceId: instance.id }])
         continue
@@ -311,7 +312,9 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
   const area = useSelector(selectReportArea)
   const { start, end } = useSelector(selectTimeRange)
   const availableIntervals = uniq(
-    reportLayers.flatMap((layer) => layer.instance.props.availableIntervals as FourwingsInterval[])
+    reportLayers.flatMap(({ instance }) =>
+      'availableIntervals' in instance.props ? (instance.props.availableIntervals ?? []) : []
+    )
   )
   const interval = getFourwingsInterval(start, end, availableIntervals)
   const isAreaInViewport = useReportAreaInViewport()
@@ -327,7 +330,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
 
   const layersStateHashAtom = useMemo(
     () => getLayersStateHashAtom(layerIds),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
     [layerIdsHash]
   )
 
@@ -525,7 +528,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
       })
       return { ...prev, stats }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [reportState.featuresFiltered, start, end, setReportState])
 
   return reportState
@@ -534,6 +537,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
 export const useComputeReportTimeSeries = () => {
   const reportLayers = useReportInstances()
   useReportTimeseries(reportLayers)
+  useRefitAreaOnResize()
 }
 
 export const useReportTimeSeriesErrors = () => {

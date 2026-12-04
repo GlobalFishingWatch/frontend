@@ -70,7 +70,7 @@ function ReportGraphLegendItem({
         {[
           withTitle && getDatasetTitleByDataview(dataview, { showPrivateIcon: false }),
           sources && (
-            <Fragment>
+            <Fragment key="sources">
               {t((t) => t.layer.source)}: {sources}
             </Fragment>
           ),

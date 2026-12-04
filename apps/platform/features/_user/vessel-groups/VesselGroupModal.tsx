@@ -54,6 +54,7 @@ import { useReplaceQueryParams } from 'router/routes.hook'
 import { selectIsVesselGroupReportLocation, selectLocationQuery } from 'router/routes.selectors'
 import { getEventLabel } from 'utils/analytics'
 import { AsyncReducerStatus } from 'utils/async-slice'
+import copyToClipboard from 'utils/clipboard'
 import { listAsSentence } from 'utils/shared'
 
 import { useVesselGroupDataviewInstance } from './vessel-groups.hooks'
@@ -631,14 +632,13 @@ function VesselGroupModal(): React.ReactElement<any> {
               <label className={styles.textAlign}>
                 <Icon icon="warning" type="warning" />
                 {t((t) => t.vesselGroup.unmatchedIDs, {
-                  field: searchIdField,
                   ids: unmatchedIDs.join(', '),
                 })}
                 <IconButton
                   size="small"
                   icon="copy"
                   tooltip={t((t) => t.common.copy, { text: 'IDs' })}
-                  onClick={() => navigator.clipboard.writeText(unmatchedIDs.join(', '))}
+                  onClick={() => copyToClipboard(unmatchedIDs.join(', '))}
                 />
               </label>
             )}

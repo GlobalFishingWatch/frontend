@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import cx from 'classnames'
 
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { ContextLayer, ContextPickingObject } from '@globalfishingwatch/deck-layers'
+import { useContextAreaLayer } from '@globalfishingwatch/deck-layer-composer'
+import type { ContextPickingObject } from '@globalfishingwatch/deck-layers'
 import { Icon, IconButton } from '@globalfishingwatch/ui-components'
 
 import { getFiltersInDataview } from 'features/_map/dataviews/dataviews.filters'
@@ -110,7 +110,7 @@ function ReportPolygonsGraph({
   const { t } = useTranslation()
   const timeseriesStats = useTimeseriesStats()
   const tags = dataviews ?? [dataview]
-  const contextLayer = useGetDeckLayer<ContextLayer>(statsId ?? dataview.id)
+  const contextLayer = useContextAreaLayer(statsId ?? dataview.id)
   const graphRef = useRef<HTMLDivElement>(null)
 
   // getPickedFeatureToHighlight matches on id alone, so no need to keep the geometry around

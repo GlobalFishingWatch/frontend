@@ -41,7 +41,7 @@ export function useInitAppStore() {
     store.dispatch(setUserLanguage(getActiveI18nLanguage() as Locale))
     store.dispatch(setLoggedUser(user || getGuestUser()))
     return { store, serverState: store.getState() }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [router])
 
   useEffect(() => {

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vitest } from 'vitest'
 
-import { getTimeRangeKey } from '../helpers/time'
 import { getFourwingsValueTimestamp } from '../helpers/timestamps'
 
 import {
@@ -87,17 +86,13 @@ describe('parse-fourwings', () => {
           sublayers: 1,
           buffersLength: [1024],
           tile: createMockTileBBox(),
-          initialTimeRange: {
-            start: 0,
-            end: 2 * 3_600_000,
-          },
         } as any,
       })
 
       expect(result).toHaveLength(1)
       expect(result[0].properties.tileStartFrame).toBe(0)
       expect(result[0].properties.startOffsets[0]).toBe(0)
-      expect(result[0].properties.values[0]).toEqual([10, 20])
+      expect(Array.from(result[0].properties.values[0])).toEqual([10, 20])
       expect((result as typeof result & { byteLength: number }).byteLength).toBeGreaterThan(0)
 
       const expectedTimestamps = [0, 1].map((index) =>
@@ -128,21 +123,20 @@ describe('parse-fourwings', () => {
           sublayers: 1,
           buffersLength: [1024],
           tile: createMockTileBBox(),
-          initialTimeRange: { start: 0, end: 2 * 3_600_000 },
         } as any,
       })
 
-      expect(result[0].properties.values[0][0]).toBeUndefined()
+      expect(result[0].properties.values[0][0]).toBeNaN()
       expect(result[0].properties.values[0][1]).toBe(20)
-      expect(result[0].properties.initialValues[getTimeRangeKey(0, 2)][0]).toBe(20)
+      expect(Array.from(result[0].properties.sums[0])).toEqual([0, 0, 20])
+      expect(Array.from(result[0].properties.counts[0])).toEqual([0, 0, 1])
     })
 
-    // initialValues is the aggregate the layers paint from, so "no data in this range" has to
-    // stay distinguishable from "the values in this range add up to 0"
-    it('leaves initialValues undefined when the cell has no value inside the time range', () => {
-      // data at frames 4 and 5, range covers frames 0-1
+    // the layers aggregate any window from these, so "no data" has to stay distinguishable
+    // from "the values add up to 0"
+    it('builds running totals that keep a measured 0 apart from no data', () => {
       const buffer = createHeatmapPbfBuffer([
-        { cellNum: 0, startAbs: 4, endAbs: 5, values: [10, 20] },
+        { cellNum: 0, startAbs: 4, endAbs: 7, values: [10, 0, 4294967295, 5] },
       ])
 
       const result = parseFourwings(buffer, {
@@ -154,12 +148,61 @@ describe('parse-fourwings', () => {
           sublayers: 1,
           buffersLength: [1024],
           tile: createMockTileBBox(),
-          initialTimeRange: { start: 0, end: 2 * 3_600_000 },
         } as any,
       })
 
-      expect(result[0].properties.values[0]).toEqual([10, 20])
-      expect(result[0].properties.initialValues[getTimeRangeKey(0, 2)][0]).toBeUndefined()
+      const { values, sums, counts, nonZeroCounts, startOffsets } = result[0].properties
+      expect(startOffsets[0]).toBe(4)
+      expect(Array.from(values[0])).toEqual([10, 0, NaN, 5])
+      expect(Array.from(sums[0])).toEqual([0, 10, 10, 10, 15])
+      expect(Array.from(counts[0])).toEqual([0, 1, 2, 2, 3])
+      // only avg datasets need the non-zero denominator
+      expect(nonZeroCounts).toBeUndefined()
+    })
+
+    it('adds non-zero counts for avg datasets', () => {
+      const buffer = createHeatmapPbfBuffer([
+        { cellNum: 0, startAbs: 0, endAbs: 2, values: [10, 0, 5] },
+      ])
+
+      const result = parseFourwings(buffer, {
+        fourwings: {
+          cols: [113],
+          rows: [53],
+          bufferedStartDate: 0,
+          interval: 'HOUR',
+          sublayers: 1,
+          buffersLength: [1024],
+          tile: createMockTileBBox(),
+          aggregationOperation: 'avg',
+        } as any,
+      })
+
+      expect(Array.from(result[0].properties.nonZeroCounts![0])).toEqual([0, 1, 1, 2])
+    })
+
+    // the worker transfers ArrayBuffers instead of cloning, so every cell must be a view
+    // into a few shared buffers rather than owning one each
+    it('backs every cell with shared buffers', () => {
+      const buffer = createHeatmapPbfBuffer([
+        { cellNum: 0, startAbs: 0, endAbs: 1, values: [1, 2] },
+        { cellNum: 1, startAbs: 0, endAbs: 1, values: [3, 4] },
+      ])
+
+      const result = parseFourwings(buffer, {
+        fourwings: {
+          cols: [113],
+          rows: [53],
+          bufferedStartDate: 0,
+          interval: 'HOUR',
+          sublayers: 1,
+          buffersLength: [1024],
+          tile: createMockTileBBox(),
+        } as any,
+      })
+
+      expect(result[0].properties.values[0].buffer).toBe(result[1].properties.values[0].buffer)
+      expect(result[0].properties.sums[0].buffer).toBe(result[1].properties.sums[0].buffer)
     })
   })
 
@@ -190,7 +233,16 @@ describe('parse-fourwings', () => {
       const result = parseFourwings(buffer, aggregatedOptions())
 
       expect(result).toHaveLength(3)
-      expect(result.map((f) => f.properties.values[0])).toEqual([[2013], [2276], [7734]])
+      expect(result.map((f) => Array.from(f.properties.values[0]))).toEqual([
+        [2013],
+        [2276],
+        [7734],
+      ])
+      expect(result.map((f) => Array.from(f.properties.sums[0]))).toEqual([
+        [0, 2013],
+        [0, 2276],
+        [0, 7734],
+      ])
       expect(result.map((f) => f.properties.startOffsets[0])).toEqual([0, 0, 0])
       expect(result.map((f) => f.properties.cellNum)).toEqual([0, 1, 5])
       // col/row are what the vessels-in-cell interaction request needs, and MVT never carried them
@@ -211,7 +263,8 @@ describe('parse-fourwings', () => {
 
       // the no-data cell is dropped; a real 0 is kept, which is the point of the binary format
       expect(result.map((f) => f.properties.cellNum)).toEqual([0, 2])
-      expect(result[1].properties.values[0]).toEqual([0])
+      expect(Array.from(result[1].properties.values[0])).toEqual([0])
+      expect(Array.from(result[1].properties.counts[0])).toEqual([0, 1])
     })
 
     it('skips a uint64-wrapped negative sentinel the X-empty-value header does not match', () => {

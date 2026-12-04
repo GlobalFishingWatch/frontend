@@ -47,7 +47,7 @@ function EventReportPorts() {
     if (reportEventsPortsFilter !== query) {
       setQuery(reportEventsPortsFilter || '')
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [reportEventsPortsFilter])
 
   useEffect(() => {

@@ -251,6 +251,7 @@ export const useTimebarVisualisation = () => {
     activeUserPointsDataviews,
     activeTrackDataviews,
     activeEnvDataviews,
+    activeEventsDataviews,
     hasChangedSettingsOnce,
   ])
   return useMemo(

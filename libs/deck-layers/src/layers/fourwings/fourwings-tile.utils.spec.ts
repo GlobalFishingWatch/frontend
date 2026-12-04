@@ -2,15 +2,20 @@ import type { Viewport } from '@deck.gl/core'
 import { describe, expect, it } from 'vitest'
 
 import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
+import { getFourwingsCellTotals } from '@globalfishingwatch/deck-loaders'
 
 import { FourwingsAggregationOperation } from './heatmap/fourwings-heatmap.types'
-import { getAreTilePositionsAvailable, isTilePositionsOverLimit } from './fourwings-tile.utils'
+import {
+  getAreTilePositionsAvailable,
+  getSublayersCacheKey,
+  isTilePositionsOverLimit,
+} from './fourwings-tile.utils'
 
 // Covers the whole world, so every cell is in bounds unless a test says otherwise
 const viewport = {
   width: 100,
   height: 100,
-  unproject: ([x]: number[]) => (x === 0 ? [-180, 90] : [180, -90]),
+  getBounds: () => [-180, -90, 180, 90],
 } as unknown as Viewport
 
 // Only the cell's own bounds are checked, so a single coordinate pair is enough geometry.
@@ -19,7 +24,14 @@ const viewport = {
 function cell(values: number[][], { startOffsets = values.map(() => 0), lon = 1, lat = 1 } = {}) {
   return {
     coordinates: [lon, lat],
-    properties: { values, startOffsets, initialValues: {}, cellId: 1, cellNum: 1, col: 0, row: 0 },
+    properties: {
+      ...getFourwingsCellTotals(values),
+      startOffsets,
+      cellId: 1,
+      cellNum: 1,
+      col: 0,
+      row: 0,
+    },
   } as unknown as FourwingsFeature
 }
 
@@ -121,7 +133,7 @@ describe('getAreTilePositionsAvailable', () => {
     const narrowViewport = {
       width: 100,
       height: 100,
-      unproject: ([x]: number[]) => (x === 0 ? [-10, 10] : [10, -10]),
+      getBounds: () => [-10, -10, 10, 10],
     } as unknown as Viewport
     const params = { tilesData, ...frames, maxPositions: 250, maxSupportedPositions: 500 }
     expect(
@@ -143,7 +155,7 @@ describe('getAreTilePositionsAvailable', () => {
     const narrowViewport = {
       width: 100,
       height: 100,
-      unproject: ([x]: number[]) => (x === 0 ? [-10, 10] : [10, -10]),
+      getBounds: () => [-10, -10, 10, 10],
     } as unknown as Viewport
     expect(
       getAreTilePositionsAvailable({
@@ -156,5 +168,41 @@ describe('getAreTilePositionsAvailable', () => {
     expect(
       getAreTilePositionsAvailable({ tilesData, viewport, ...frames, maxPositions: 250 })
     ).toBe(false)
+  })
+})
+
+describe('getSublayersCacheKey', () => {
+  const sublayer = {
+    id: 'ais',
+    datasets: ['ds-a'],
+    filter: "flag IN ('ESP')",
+    vesselGroups: ['vg-1'],
+    vesselGroupsLength: 2,
+  }
+
+  it('is the same for the same sublayers', () => {
+    expect(getSublayersCacheKey([sublayer])).toBe(getSublayersCacheKey([{ ...sublayer }]))
+  })
+
+  it.each([
+    ['id', 'vms'],
+    ['datasets', ['ds-b']],
+    ['filter', "flag IN ('FRA')"],
+    ['vesselGroups', ['vg-2']],
+    ['vesselGroupsLength', 3],
+  ])('changes when %s changes', (field, value) => {
+    expect(getSublayersCacheKey([{ ...sublayer, [field]: value }])).not.toBe(
+      getSublayersCacheKey([sublayer])
+    )
+  })
+
+  it('ignores fields that do not reach the request', () => {
+    expect(getSublayersCacheKey([{ ...sublayer, color: '#fff' } as any])).toBe(
+      getSublayersCacheKey([sublayer])
+    )
+  })
+
+  it('handles missing sublayers', () => {
+    expect(getSublayersCacheKey(undefined)).toBe(getSublayersCacheKey([]))
   })
 })

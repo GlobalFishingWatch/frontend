@@ -14,7 +14,7 @@ import {
   selectAllDataviews,
 } from 'features/_map/dataviews/dataviews.slice'
 import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
-import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import { selectIsGuestUser, selectUserLogged } from 'features/_user/selectors/user.selectors'
 import { useAppDispatch } from 'features/app/app.hooks'
 import { useReplaceQueryParams } from 'router/routes.hook'
@@ -47,7 +47,7 @@ export const useFitWorkspaceBounds = () => {
   const urlViewport = useSelector(selectUrlViewport)
   const isAreaReportLocation = useSelector(selectIsAnyAreaReportLocation)
   const urlTimeRange = useSelector(selectUrlTimeRange)
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
   const setMapCoordinates = useSetMapCoordinates()
 
   const fitWorkspaceBounds = useCallback(
@@ -126,7 +126,7 @@ export const useEnsureWorkspaceLoad = () => {
     if (shouldFetchWorkspace) {
       fetchWorkspace(workspaceFetchParams)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [shouldFetchWorkspace, fetchParamsKey])
 }
 

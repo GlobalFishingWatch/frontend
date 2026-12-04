@@ -2,7 +2,7 @@ import { test } from '../fixtures'
 import { clickMapCenterUntilVisible } from '../helpers/map'
 import type { MapViewport } from '../pages/MapPage'
 import { GALICIA_PRESENCE } from '../pages/MapPage'
-import { TAGS } from '../tags'
+import { feature, TAGS } from '../tags'
 
 const VESSEL_NAME = 'Rocio Un'
 
@@ -22,7 +22,12 @@ const POSITIONS_VESSEL_NAME = /No\.805 Oryong/i
 
 test(
   'Map - vessel presence popup links a listed vessel to its profile',
-  { tag: [TAGS.EXTENDED] },
+  {
+    tag: [TAGS.EXTENDED],
+    annotation: feature(
+      'Workspace → Map → Tooltips → Activity / Detections / Vessel groups - click → Pin / link to vessel profile'
+    ),
+  },
   async ({ mapPage }) => {
     await mapPage.applyViewportAndClick(GALICIA_PRESENCE)
     await mapPage.waitForPopupLoaded()
@@ -32,7 +37,10 @@ test(
 
 test(
   'Map - positions visualization shows a vessel in the popup',
-  { tag: [TAGS.EXTENDED] },
+  {
+    tag: [TAGS.EXTENDED],
+    annotation: feature('Workspace → Sidebar → Activity / Detections → See positions mode'),
+  },
   async ({ page, loginPage, mapPage }) => {
     // positions are not available to guest users
     await mapPage.goToViewport(ATLANTIC_POSITIONS)

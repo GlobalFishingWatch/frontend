@@ -6,40 +6,42 @@ import type { BBox } from '../helpers/cells'
 import {
   generateUniqueId,
   getCellBounds,
-  getCellPointCoordinates,
+  getCellBoundsCenter,
   getCellProperties,
 } from '../helpers/cells'
 
-import {
-  CELL_END_INDEX,
-  CELL_START_INDEX,
-  descaleFourwingsValue,
-  isFourwingsNoDataValue,
-  NO_DATA_VALUE,
-} from './parse-fourwings'
+import { descaleFourwingsValue, isFourwingsNoDataValue, NO_DATA_VALUE } from './parse-fourwings'
 import type {
   FourwingsClustersLoaderOptions,
   FourwingsPointFeature,
-  FourwingsRawData,
   ParseFourwingsClustersOptions,
 } from './types'
 
 const SCALE_VALUE = 1
 const OFFSET_VALUE = 0
-const CELL_NUM_INDEX = 0
-const CELL_VALUE_INDEX = 1
 
-export const getPointsTemporalAggregated = (
-  intArray: FourwingsRawData,
-  options?: FourwingsClustersLoaderOptions
-): FourwingsPointFeature[] => {
+type ClustersParseData = {
+  features: FourwingsPointFeature[]
+  options?: ParseFourwingsClustersOptions
+  /** only the first field holds the cells, later ones are skipped */
+  read: boolean
+}
+
+/**
+ * Reads with `temporal-aggregation=true`: each cell is a single `(cellNum, value)` pair.
+ * A pbf readFields callback, so varints are decoded while walking the cells, never into an
+ * intermediate array.
+ */
+export const getPointsTemporalAggregated = (_: unknown, data: ClustersParseData, pbf: Pbf) => {
+  if (data.read) return
+  data.read = true
   const {
     scale = [SCALE_VALUE],
     offset = [OFFSET_VALUE],
     tile,
     cols,
     rows,
-  } = options?.fourwingsClusters || ({} as ParseFourwingsClustersOptions)
+  } = data.options || ({} as ParseFourwingsClustersOptions)
 
   const tileBBox: BBox = [
     (tile?.bbox as GeoBoundingBox).west,
@@ -47,59 +49,52 @@ export const getPointsTemporalAggregated = (
     (tile?.bbox as GeoBoundingBox).east,
     (tile?.bbox as GeoBoundingBox).north,
   ]
-  const features = [] as FourwingsPointFeature[]
+  const { features } = data
+  const end = pbf.readPackedEnd()
 
-  let cellNum = 0
-  let indexInCell = 0
-  for (let i = 0; i < intArray.length; i++) {
-    const value = intArray[i]
-    if (indexInCell === CELL_NUM_INDEX) {
-      // this number defines the cell number frame
-      cellNum = value
-    } else if (indexInCell === CELL_VALUE_INDEX) {
-      const { col, row } = getCellProperties(tileBBox, cellNum, cols[0])
-      // this number defines the cell value frame
-      features.push({
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: getCellPointCoordinates({
-            cellIndex: cellNum,
-            cols: cols[0],
-            rows: rows[0],
-            tileBBox,
-          }),
-        },
-        properties: {
-          // TODO:deck remove the round as won't be needed with real data
-          value: Math.round(descaleFourwingsValue(value, scale[0], offset[0])),
-          id: generateUniqueId(tile!.index.x, tile!.index.y, cellNum),
-          cellNum,
-          cellBounds: getCellBounds({
-            cellIndex: cellNum,
-            cols: cols[0],
-            rows: rows[0],
-            tileBBox,
-          }),
-          tile: tile?.index,
-          col,
-          row,
-        },
-      })
-      // resseting indexInCell to start with the new cell
-      indexInCell = -1
-    }
-    indexInCell++
+  while (pbf.pos < end) {
+    const cellNum = pbf.readVarint()
+    // a trailing cell number without its value holds no point
+    if (pbf.pos >= end) break
+    const value = pbf.readVarint()
+    const cellProperties = getCellProperties(tileBBox, cellNum, cols[0])
+    const { col, row } = cellProperties
+    const cellBounds = getCellBounds({
+      cellIndex: cellNum,
+      cols: cols[0],
+      rows: rows[0],
+      tileBBox,
+      cellProperties,
+    })
+    features.push({
+      type: 'Feature',
+      geometry: {
+        type: 'Point',
+        coordinates: getCellBoundsCenter(cellBounds),
+      },
+      properties: {
+        // TODO:deck remove the round as won't be needed with real data
+        value: Math.round(descaleFourwingsValue(value, scale[0], offset[0])),
+        id: generateUniqueId(tile!.index.x, tile!.index.y, cellNum),
+        cellNum,
+        cellBounds,
+        tile: tile?.index,
+        col,
+        row,
+      },
+    })
   }
-  return features
 }
 
-export const getPoints = (
-  intArray: FourwingsRawData,
-  options?: FourwingsClustersLoaderOptions
-): FourwingsPointFeature[] => {
+/**
+ * Reads timeseries cells: `cellNum, startFrame, endFrame` followed by one value per frame.
+ * A pbf readFields callback, like getPointsTemporalAggregated.
+ */
+export const getPoints = (_: unknown, data: ClustersParseData, pbf: Pbf) => {
+  if (data.read) return
+  data.read = true
   const { scale, offset, noDataValue, tile, cols, rows, interval } =
-    options?.fourwingsClusters || ({} as ParseFourwingsClustersOptions)
+    data.options || ({} as ParseFourwingsClustersOptions)
 
   const tileBBox: BBox = [
     (tile?.bbox as GeoBoundingBox).west,
@@ -107,83 +102,69 @@ export const getPoints = (
     (tile?.bbox as GeoBoundingBox).east,
     (tile?.bbox as GeoBoundingBox).north,
   ]
-  const features = [] as FourwingsPointFeature[]
+  const { features } = data
+  const end = pbf.readPackedEnd()
 
-  let cellNum = 0
-  let startFrame = 0
-  // eslint-disable-next-line no-useless-assignment
-  let endFrame = 0
-  let indexInCell = 0
+  while (pbf.pos < end) {
+    const cellNum = pbf.readVarint()
+    if (pbf.pos >= end) break
+    const startFrame = pbf.readVarint()
+    if (pbf.pos >= end) break
+    const endFrame = pbf.readVarint()
 
-  for (let i = 0; i < intArray.length; i++) {
-    const value = intArray[i]
-    if (indexInCell === CELL_NUM_INDEX) {
-      // this number defines the cell number frame
-      cellNum = value
-    } else if (indexInCell === CELL_START_INDEX) {
-      startFrame = value
-    } else if (indexInCell === CELL_END_INDEX) {
-      endFrame = value
-
-      const numCellValues = endFrame - startFrame + 1
-      const { col, row } = getCellProperties(tileBBox, cellNum, cols[0])
-      const coordinates = getCellPointCoordinates({
-        cellIndex: cellNum,
-        cols: cols[0],
-        rows: rows[0],
-        tileBBox,
-      })
-      const sublayerScale = scale?.[0] ?? SCALE_VALUE
-      const sublayerOffset = offset?.[0] ?? OFFSET_VALUE
-      const sublayerNoDataValue = noDataValue?.[0] ?? NO_DATA_VALUE
-      for (let j = 1; j <= numCellValues; j++) {
+    const numCellValues = endFrame - startFrame + 1
+    const cellProperties = getCellProperties(tileBBox, cellNum, cols[0])
+    const { col, row } = cellProperties
+    // one bounds and center per cell, shared by all its frame points (read-only downstream)
+    const cellBounds = getCellBounds({
+      cellIndex: cellNum,
+      cols: cols[0],
+      rows: rows[0],
+      tileBBox,
+      cellProperties,
+    })
+    const coordinates = getCellBoundsCenter(cellBounds)
+    const sublayerScale = scale?.[0] ?? SCALE_VALUE
+    const sublayerOffset = offset?.[0] ?? OFFSET_VALUE
+    const sublayerNoDataValue = noDataValue?.[0] ?? NO_DATA_VALUE
+    // stop at the field end: a truncated cell never reads into the next field
+    for (let j = 1; j <= numCellValues && pbf.pos < end; j++) {
+      const pointValue = pbf.readVarint()
+      if (pointValue !== 0 && !isFourwingsNoDataValue(pointValue, sublayerNoDataValue)) {
         const stime = CONFIG_BY_INTERVAL[interval]?.getIntervalTimestamp(startFrame + j - 1) / 1000
-        const pointValue = intArray[i + j]
-        if (pointValue !== 0 && !isFourwingsNoDataValue(pointValue, sublayerNoDataValue)) {
-          // this number defines the cell value frame
-          features.push({
-            type: 'Feature',
-            geometry: {
-              type: 'Point',
-              coordinates,
-            },
-            properties: {
-              value: Math.round(descaleFourwingsValue(pointValue, sublayerScale, sublayerOffset)),
-              id: generateUniqueId(tile!.index.x, tile!.index.y, cellNum + j),
-              tile: tile?.index,
-              cellNum,
-              cellBounds: getCellBounds({
-                cellIndex: cellNum,
-                cols: cols[0],
-                rows: rows[0],
-                tileBBox,
-              }),
-              stime,
-              col,
-              row,
-            },
-          })
-        }
+        features.push({
+          type: 'Feature',
+          geometry: {
+            type: 'Point',
+            coordinates,
+          },
+          properties: {
+            value: Math.round(descaleFourwingsValue(pointValue, sublayerScale, sublayerOffset)),
+            id: generateUniqueId(tile!.index.x, tile!.index.y, cellNum + j),
+            tile: tile?.index,
+            cellNum,
+            cellBounds,
+            stime,
+            col,
+            row,
+          },
+        })
       }
-      i += numCellValues
-      // resseting indexInCell to start with the new cell
-      indexInCell = -1
     }
-    indexInCell++
   }
-  return features
-}
-
-function readData(_: any, data: any, pbf: any) {
-  data.push(pbf.readPackedVarint())
 }
 
 export const parseFourwingsClusters = (
   buffer: ArrayBuffer,
   options?: FourwingsClustersLoaderOptions
-) => {
-  const data = new Pbf(buffer).readFields(readData, [])[0]
-  return options?.fourwingsClusters?.temporalAggregation
-    ? getPointsTemporalAggregated(data, options)
-    : getPoints(data, options)
+): FourwingsPointFeature[] => {
+  const data: ClustersParseData = {
+    features: [],
+    options: options?.fourwingsClusters,
+    read: false,
+  }
+  return new Pbf(buffer).readFields(
+    options?.fourwingsClusters?.temporalAggregation ? getPointsTemporalAggregated : getPoints,
+    data
+  ).features
 }

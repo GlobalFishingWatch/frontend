@@ -31,6 +31,12 @@ for (const { id, url } of MAP_URLS) {
         )
       })
       const parsedUrl = new URL(url)
+      // `screenshots:local` points the production URLs at the local build; paths are the same.
+      if (process.env.SCREENSHOTS_BASE_URL) {
+        const origin = new URL(process.env.SCREENSHOTS_BASE_URL)
+        parsedUrl.protocol = origin.protocol
+        parsedUrl.host = origin.host
+      }
       parsedUrl.searchParams.set('skipColorDomainSampling', 'true')
       await page.goto(parsedUrl.toString(), { waitUntil: 'networkidle', timeout: 60_000 })
       await page.waitForLoadState('networkidle')

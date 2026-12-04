@@ -16,7 +16,7 @@ import { waitForHydration } from '../helpers/hydration'
 import { disableWelcomePopups } from '../helpers/modals'
 import { MAP_PATH } from '../paths'
 
-const GATEWAY_SESSION_COOKIE = 'koa.sess'
+const GATEWAY_SESSION_COOKIE = 'sso.session'
 
 function requireEnv(name: string): string {
   const value = process.env[name]
@@ -195,7 +195,9 @@ export class LoginPage {
   }
 
   async expectUserVisible() {
-    await expect(this.page.getByText(this.TEST_USER_NAME)).toBeVisible()
+    await expect(
+      this.page.getByRole('paragraph').filter({ hasText: this.TEST_USER_NAME })
+    ).toBeVisible()
     await expect(this.page.getByText(this.TEST_USER_EMAIL)).toBeVisible()
   }
 

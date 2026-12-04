@@ -129,7 +129,9 @@ export async function getFileType(file?: File): Promise<FileTypeResult> {
     return { fileType: undefined, zipContent: [] }
   }
   if (isZipFile(file)) {
-    const zippedFiles = await zipToFiles(file)
+    // A corrupt or truncated zip makes JSZip throw (FRONTEND-104). Fall through to the
+    // extension check so the upload shows its own parse error instead of an unhandled rejection.
+    const zippedFiles = await zipToFiles(file).catch(() => null)
     if (zippedFiles?.length) {
       const fileType = Object.values(FILE_TYPES_CONFIG).find(({ files }) => {
         return files.some((ext) => zippedFiles.some((f) => f.name.endsWith(ext)))

@@ -6,11 +6,9 @@ import type { Feature, LineString, MultiLineString, Point } from 'geojson'
 
 import { COLOR_TRANSPARENT } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
-import type { DeckLayerCategory } from '#types'
 import { getLayerGroupOffset } from '#utils'
 
 import type {
-  RulerData,
   RulerPickingInfo,
   RulerPickingObject,
   RulerPointProperties,
@@ -31,12 +29,6 @@ const defaultProps: DefaultProps<RulersLayerProps> = {
   color: RULERS_COLOR,
 }
 
-const getRulersLines = (rulers: RulerData[]) => {
-  return rulers.flatMap((ruler: RulerData) => {
-    return getGreatCircleMultiLine(ruler)
-  })
-}
-
 const getRulersLinesLabels = (lines: Feature<LineString | MultiLineString>[], unit?: RulerUnit) => {
   return lines.flatMap((line) => {
     return getRulerCenterPointWithLabel(line, unit)
@@ -50,9 +42,10 @@ export class RulersLayer extends CompositeLayer<RulersLayerProps> {
   getPickingInfo({ info }: { info: PickingInfo }): RulerPickingInfo {
     const object = {
       ...info.object,
+      kind: 'ruler',
       id: this.props.id,
       layerId: 'ruler-layer',
-      category: 'rulers' as DeckLayerCategory,
+      category: 'rulers',
     } as RulerPickingObject
     return {
       ...info,
@@ -64,9 +57,11 @@ export class RulersLayer extends CompositeLayer<RulersLayerProps> {
 
     if (!hasRulerStartAndEnd(rulers)) return null
 
-    const rulersLines = getRulersLines(rulers)
+    const rulersLines = rulers.map(getGreatCircleMultiLine)
     const rulersLabels = getRulersLinesLabels(rulersLines, unit)
-    const rulersPoints = rulers.flatMap((ruler) => getRulerStartAndEndPoints(ruler, unit))
+    const rulersPoints = rulers.flatMap((ruler, index) =>
+      getRulerStartAndEndPoints(ruler, rulersLines[index], unit)
+    )
 
     const lineLayer = new GeoJsonLayer(
       this.getSubLayerProps({

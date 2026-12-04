@@ -5,8 +5,11 @@ import cx from 'classnames'
 
 import { DatasetTypes } from '@globalfishingwatch/api-types'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useDeckLayerLoaded, useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { FourwingsClustersLayer } from '@globalfishingwatch/deck-layers'
+import {
+  selectDeckLayerError,
+  useDeckLayerLoaded,
+  useDeckLayerValue,
+} from '@globalfishingwatch/deck-layer-composer'
 import type { ColorBarOption } from '@globalfishingwatch/ui-components'
 import { IconButton } from '@globalfishingwatch/ui-components'
 
@@ -70,8 +73,7 @@ function EventsLayerPanel({ dataview, onToggle }: EventsLayerPanelProps): React.
   const hasSchemaFilterSelection = filtersAllowed.some(
     (schema) => schema.optionsSelected?.length > 0
   )
-  const eventLayer = useGetDeckLayer<FourwingsClustersLayer>(dataview?.id)
-  const layerError = eventLayer?.instance?.getError?.()
+  const layerError = useDeckLayerValue(dataview?.id, selectDeckLayerError)
   const { items, attributes, listeners, setNodeRef, setActivatorNodeRef, style } =
     useLayerPanelDataviewSort(dataview.id)
   const guestUser = useSelector(selectIsGuestUser)

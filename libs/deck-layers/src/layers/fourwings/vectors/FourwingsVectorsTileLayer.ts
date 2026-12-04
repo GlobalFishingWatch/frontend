@@ -1,27 +1,19 @@
 import type { DefaultProps, Layer, LayerContext, LayersList, UpdateParameters } from '@deck.gl/core'
-import { CompositeLayer } from '@deck.gl/core'
 import type {
   _Tile2DHeader as Tile2DHeader,
   _TileLoadProps as TileLoadProps,
   TileLayerProps,
 } from '@deck.gl/geo-layers'
-import { TileLayer } from '@deck.gl/geo-layers'
 import { parse } from '@loaders.gl/core'
 import { debounce } from 'es-toolkit'
 
-import { filterFeaturesByBounds } from '@globalfishingwatch/data-transforms'
-import type {
-  FourwingsFeature,
-  FourwingsInterval,
-  ParseFourwingsVectorsOptions,
-} from '@globalfishingwatch/deck-loaders'
+import type { FourwingsFeature, FourwingsInterval } from '@globalfishingwatch/deck-loaders'
 import { FourwingsVectorsLoader, getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
 
 import { IS_TEST_ENV } from '#config/layers.config'
+import { getViewportFeatures } from '#layers/_shared/tiles.utils'
 import {
   DYNAMIC_RAMP_VECTOR_CHANGE_THRESHOLD,
-  FOURWINGS_MAX_CACHE_BYTE_SIZE,
-  FOURWINGS_TILE_SIZE,
   HEATMAP_API_TILES_URL,
   MAX_RAMP_VALUES,
   VECTORS_MAX_ZOOM,
@@ -31,16 +23,22 @@ import type {
   BaseFourwingsLayerProps,
   FourwingsDeckVectorSublayer,
   FourwingsPickingObject,
-  GetViewportDataParams,
 } from '#layers/fourwings/fourwings.types'
-import { EMPTY_FOURWINGS_TILE_DATA } from '#layers/fourwings/fourwings-tile.utils'
+import { getFourwingsChunk, getIntervalFrames } from '#layers/fourwings/fourwings.utils'
+import {
+  EMPTY_FOURWINGS_TILE_DATA,
+  getSublayersCacheKey,
+} from '#layers/fourwings/fourwings-tile.utils'
+import { FourwingsBaseTileLayer } from '#layers/fourwings/FourwingsBaseTileLayer'
+import { FourwingsTileLayer } from '#layers/fourwings/FourwingsTileLayer'
 import { fetchFourwingsTileBuffers } from '#layers/fourwings/heatmap/fourwings-heatmap.fetch'
-import type { FourwingsHeatmapTilesCache } from '#layers/fourwings/heatmap/fourwings-heatmap.types'
+import type {
+  FourwingsChunk,
+  FourwingsHeatmapTilesCache,
+} from '#layers/fourwings/heatmap/fourwings-heatmap.types'
 import { FourwingsAggregationOperation } from '#layers/fourwings/heatmap/fourwings-heatmap.types'
 import {
   getDataUrl,
-  getFourwingsChunk,
-  getIntervalFrames,
   getSublayersVisibleValuesHash,
   getTileDataCache,
   sliceCellValues,
@@ -59,6 +57,14 @@ export type FourwingsVectorsTileLayerState = {
 }
 
 const emptyHighlightedFeatures = [] as FourwingsPickingObject[]
+
+// No extra chunks buffer, to avoid loading a lot of extra data
+const VECTORS_CHUNKS_BUFFER = 0
+
+// 'u' (eastward) first: the tile request lists datasets in this order, so value index 0 is 'u',
+// and getFourwingsLayers must report the same sublayer. Copies, never reorders the props array
+const sortVectorSublayers = (sublayers: FourwingsDeckVectorSublayer[]) =>
+  [...sublayers].sort((a, b) => Number(b.vector === 'u') - Number(a.vector === 'u'))
 
 export type _FourwingsVectorsTileLayerProps<DataT = FourwingsFeature> = Omit<
   BaseFourwingsLayerProps,
@@ -82,13 +88,12 @@ const defaultProps: DefaultProps<FourwingsVectorsTileLayerProps> = {
   tilesUrl: HEATMAP_API_TILES_URL,
 }
 
-export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTileLayerProps> {
+export class FourwingsVectorsTileLayer extends FourwingsBaseTileLayer<
+  FourwingsVectorsTileLayerProps,
+  FourwingsVectorsTileLayerState
+> {
   static layerName = 'FourwingsVectorsTileLayer'
   static defaultProps = defaultProps
-  initialBinsLoad = false
-  // Disable extra chunks buffer to avoid loading a lot of extra data
-  chunksBuffer = 0
-  declare state: FourwingsVectorsTileLayerState
 
   initializeState(context: LayerContext) {
     super.initializeState(context)
@@ -99,7 +104,7 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
         startTime: this.props.startTime,
         endTime: this.props.endTime,
         availableIntervals: this.props.availableIntervals,
-        chunksBuffer: this.chunksBuffer,
+        chunksBuffer: VECTORS_CHUNKS_BUFFER,
         temporalAggregation: this.props.temporalAggregation,
       }),
       maxVelocity: 0,
@@ -126,24 +131,6 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
     return `${id}-${startTime}-${endTime}-${colors}-${this.state?.rampDirty ?? false}-${this.viewportLoaded}-${getSublayersVisibleValuesHash(this.props.sublayers)}`
   }
 
-  get debounceTime(): number {
-    return this.props.debounceTime ?? 0
-  }
-
-  get viewportLoaded(): boolean {
-    return this.state?.viewportLoaded ?? false
-  }
-
-  getError(): string {
-    return this.state?.error
-  }
-
-  _onLayerError = (error: Error) => {
-    console.warn(error.message)
-    this.setState({ error: error.message })
-    return true
-  }
-
   _calculateMaxVelocity = (): number => {
     const { startTime, endTime, availableIntervals, temporalAggregation } = this.props
     const currentZoomData = this.getData()
@@ -161,7 +148,7 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
           startTime: this.props.startTime,
           endTime: this.props.endTime,
           availableIntervals: this.props.availableIntervals,
-          chunksBuffer: this.chunksBuffer,
+          chunksBuffer: VECTORS_CHUNKS_BUFFER,
         })?.bufferedStart || 0,
     })
 
@@ -238,34 +225,12 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
     }
   }
 
-  _fetchTimeseriesTileData: any = async (tile: TileLoadProps) => {
-    const {
-      startTime,
-      endTime,
-      sublayers,
-      tilesUrl,
-      extentStart,
-      availableIntervals,
-      temporalAggregation,
-    } = this.props
-    // Ensure 'u' (eastward) vector always goes first
-    const vectorLayers = sublayers.sort((a) => (a.vector === 'u' ? -1 : 1))
+  _fetchTileData = async (tile: TileLoadProps): Promise<unknown> => {
+    const { startTime, endTime, sublayers, tilesUrl, extentStart, availableIntervals } = this.props
+    const { temporalAggregation } = this.props
+    const vectorLayers = sortVectorSublayers(sublayers)
     const interval = getFourwingsInterval(startTime, endTime, availableIntervals)
-    const chunk = temporalAggregation
-      ? {
-          id: `${startTime}-${endTime}-${interval}-${temporalAggregation}`,
-          interval,
-          start: startTime,
-          end: endTime,
-          bufferedStart: startTime,
-          bufferedEnd: endTime,
-        }
-      : getFourwingsChunk({
-          start: startTime,
-          end: endTime,
-          availableIntervals,
-          chunksBuffer: this.chunksBuffer,
-        })
+    const chunk = this.getChunk()
 
     this.setState({ rampDirty: true })
 
@@ -277,7 +242,7 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
       tilesUrl,
       extentStart,
       temporalAggregation,
-    }) as string
+    })
 
     // u and v ride in one request, so a single url covers both sublayers
     const { buffers, headers } = await fetchFourwingsTileBuffers({
@@ -294,24 +259,13 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
       fourwingsVectors: {
         ...headers,
         bufferedStartDate: chunk.bufferedStart,
-        initialTimeRange: {
-          start: startTime,
-          end: endTime,
-        },
         interval,
         temporalAggregation,
         tile,
-      } as ParseFourwingsVectorsOptions,
+      },
     })
 
     return data
-  }
-
-  _getTileData: TileLayerProps['getTileData'] = (tile) => {
-    if (tile.signal?.aborted) {
-      return EMPTY_FOURWINGS_TILE_DATA
-    }
-    return this._fetchTimeseriesTileData(tile)
   }
 
   _getTileDataCacheKey = (): string => {
@@ -319,9 +273,7 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { zoom, ...tilesCache } = this.state.tilesCache
     const dataCache = Object.values(tilesCache || {}).join(',')
-    const sublayersIds = this.props.sublayers?.map((s) => s.id).join(',')
-    const sublayersDatasets = this.props.sublayers?.flatMap((s) => s.datasets || []).join(',')
-    return [dataCache, sublayersIds, sublayersDatasets].join('-')
+    return `${dataCache}-${getSublayersCacheKey(this.props.sublayers)}`
   }
 
   updateState({ props }: UpdateParameters<this>) {
@@ -354,7 +306,7 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
             startTime,
             endTime,
             availableIntervals,
-            chunksBuffer: this.chunksBuffer,
+            chunksBuffer: VECTORS_CHUNKS_BUFFER,
             temporalAggregation,
           }),
         })
@@ -379,15 +331,12 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
     const cacheKey = this._getTileDataCacheKey()
     const zoomOffset = this.getZoomOffset()
 
-    return new TileLayer(
+    return new FourwingsTileLayer(
       this.props,
       this.getSubLayerProps({
         id: `tiles-vectors-${zoomOffset}`,
-        tileSize: FOURWINGS_TILE_SIZE,
         tilesCache,
-        minZoom: 0,
         onTileError: this._onLayerError,
-        maxCacheByteSize: FOURWINGS_MAX_CACHE_BYTE_SIZE,
         maxZoom: maxZoom || 8,
         refinementStrategy: 'never',
         zoomOffset,
@@ -412,60 +361,38 @@ export class FourwingsVectorsTileLayer extends CompositeLayer<FourwingsVectorsTi
     )
   }
 
-  getLayerInstance() {
-    const layer = this.getSubLayers()[0] as TileLayer
-    return layer
-  }
-
   getFourwingsLayers() {
-    return [this.props.sublayers[0]]
+    return [sortVectorSublayers(this.props.sublayers)[0]]
   }
 
   getAggregationOperation() {
     return FourwingsAggregationOperation.Avg
   }
 
-  getTilesData() {
-    const layer = this.getLayerInstance()
-    const tiles = layer?.state?.tileset?.selectedTiles ?? []
-
-    if (!layer || !tiles.length) {
-      return [[]] as FourwingsFeature[][]
-    }
-
-    return tiles.flatMap((tile) => {
-      if (!tile.isSelected || !tile.isVisible || !tile.isLoaded) {
-        return []
+  /** The chunk the tiles are requested with */
+  getChunk = (): FourwingsChunk => {
+    const { startTime, endTime, availableIntervals, temporalAggregation } = this.props
+    if (temporalAggregation) {
+      const interval = getFourwingsInterval(startTime, endTime, availableIntervals)
+      return {
+        id: `${startTime}-${endTime}-${interval}-${temporalAggregation}`,
+        interval,
+        start: startTime,
+        end: endTime,
+        bufferedStart: startTime,
+        bufferedEnd: endTime,
       }
-      const subLayer = tile.layers?.[0] as FourwingsVectorsLayer
-      const data = subLayer?.getData?.() ?? []
-      return data.length ? [data] : []
+    }
+    return getFourwingsChunk({
+      start: startTime,
+      end: endTime,
+      availableIntervals,
+      chunksBuffer: VECTORS_CHUNKS_BUFFER,
     })
   }
 
-  getData() {
-    return this.getTilesData().flat()
-  }
-
-  getChunk = () => {
-    const { startTime, endTime, availableIntervals } = this.props
-    return getFourwingsChunk({ start: startTime, end: endTime, availableIntervals })
-  }
-
-  getViewportData(params = {} as GetViewportDataParams) {
-    const data = this.getData()
-    const { viewport } = this.context
-    const [west, north] = viewport.unproject([0, 0])
-    const [east, south] = viewport.unproject([viewport.width, viewport.height])
-    if (data?.length) {
-      const dataFiltered = filterFeaturesByBounds({
-        features: data,
-        bounds: { north, south, west, east },
-        ...params,
-      })
-      return dataFiltered as FourwingsFeature[]
-    }
-    return []
+  getViewportCells() {
+    return getViewportFeatures(this.context.viewport, this.getData())
   }
 
   getMaxVelocity = () => {

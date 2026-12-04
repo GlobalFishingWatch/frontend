@@ -239,8 +239,8 @@ function WorkspaceWizard() {
             {isOpen &&
               areasMatching?.map((item, index) => (
                 <li
-                  {...getItemProps({ item, index })}
                   key={`${item}${index}`}
+                  {...getItemProps({ item, index })}
                   className={cx(styles.result, {
                     [styles.highlighted]: highlightedIndex === index,
                   })}

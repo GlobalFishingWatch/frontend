@@ -5,7 +5,6 @@ import { EventTypes } from '@globalfishingwatch/api-types'
 
 // Direct module, not the utils barrel: the barrel re-exports ./layers (@deck.gl/extensions) and ./stats
 // (simple-statistics), which would make this config module un-importable from a leaf entry point.
-import { hexToDeckColor } from '#utils/colors'
 
 export const TRACK_LAYER_TYPE = 'track'
 export const EVENT_LAYER_TYPE = 'event'
@@ -27,16 +26,6 @@ export const EVENT_SHAPES: Record<EventTypes, number> = {
   [EventTypes.Gaps]: SHAPES_ORDINALS.x,
   [EventTypes.Loitering]: SHAPES_ORDINALS.diamondStroke,
   [EventTypes.Port]: SHAPES_ORDINALS.square,
-}
-
-export const EVENTS_COLORS: Record<EventTypes | 'highlight', Color> = {
-  [EventTypes.Encounter]: hexToDeckColor('#FAE9A0'),
-  [EventTypes.Fishing]: hexToDeckColor('#ffffff'),
-  [EventTypes.Gap]: hexToDeckColor('#f45d5e'),
-  [EventTypes.Gaps]: hexToDeckColor('#f45d5e'),
-  [EventTypes.Loitering]: hexToDeckColor('#cfa9f9'),
-  [EventTypes.Port]: hexToDeckColor('#99EEFF'),
-  highlight: hexToDeckColor('#ffffff'),
 }
 
 export const DEFAULT_FISHING_EVENT_COLOR = [255, 255, 255] as Color
