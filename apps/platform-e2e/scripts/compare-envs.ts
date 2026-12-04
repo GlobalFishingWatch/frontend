@@ -4,9 +4,11 @@
  *   node apps/platform-e2e/scripts/compare-envs.ts [leaderOrigin] [followerOrigin] [startPath]
  *
  * Opens Google Chrome with two windows side by side, one per environment. Drive the leader
- * (left) window: every URL change there is mirrored to the follower (right) window without a
- * reload. Press Enter in this terminal to screenshot both and log how much they differ.
- * Type `q` + Enter (or quit Chrome) to stop. Chrome split view has no API, so it is two windows.
+ * (left) window: your clicks, hover and keys are replayed in the follower (right) window, and its
+ * map follows the leader's camera. When they drift apart, the toolbar's Sync URL button copies the
+ * leader URL over. After each action, once both windows are idle, both are screenshotted and a
+ * toast in the leader reports any difference (details in this terminal). Chrome split view has no
+ * API, so it is two windows.
  *
  * Basic auth comes from `BASIC_AUTH_USER` / `BASIC_AUTH_PASS` in `apps/platform-e2e/.env`.
  * Chrome runs with its own profile in `.auth/compare-envs/`, so logins are remembered between
@@ -15,9 +17,8 @@
  */
 import { chromium, type Page } from '@playwright/test'
 import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { createInterface } from 'node:readline'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 
 import { disableWelcomePopups } from '../src/helpers/modals.ts'
@@ -35,10 +36,46 @@ const DEBUGGING_PORT = 9333
 // A pixel counts as different when any RGB channel differs by more than this (0-255).
 const PIXEL_DELTA = 32
 // Share of differing pixels above which a comparison is logged as NOTABLE.
-const NOTABLE_RATIO = 0.005
+const NOTABLE_RATIO = 0.01
+
+// Automatic check after each leader action: both windows must have had no request in flight
+// for QUIET_MS (capped at IDLE_TIMEOUT_MS for streams that never end), then RENDER_SETTLE_MS
+// for the map to draw what arrived (and the debounced URL writes to land) before a screenshot.
+const QUIET_MS = 500
+const IDLE_TIMEOUT_MS = 30_000
+const RENDER_SETTLE_MS = 2000
+
+const TOOLBAR_ID = 'compare-envs-toolbar'
+
+type Toast = { text: string; comparison?: number }
+
+type MirroredInput =
+  | { type: 'move'; x: number; y: number }
+  | { type: 'down' | 'up'; x: number; y: number; button: 'left' | 'middle' | 'right' }
+  | { type: 'wheel'; x: number; y: number; deltaX: number; deltaY: number }
+  | { type: 'keydown' | 'keyup'; key: string }
+  | { type: 'leave' }
+
+declare global {
+  interface Window {
+    compareEnvs(): Promise<void>
+    compareEnvsShow(status: string, toast?: Toast): void
+    mirrorInput(input: MirroredInput): Promise<void>
+    openCompareEnvsScreenshots(comparison: number): void
+    openCompareEnvsFolder(): void
+    syncCompareEnvsUrl(): Promise<void>
+    quitCompareEnvs(): void
+  }
+}
 
 const ROOT = join(import.meta.dirname, '..')
-const OUT_DIR = join(ROOT, 'test-results/compare-envs')
+// One folder per run (local time, sortable), so a new run never overwrites or mixes with an old one.
+const OUT_DIR = join(
+  ROOT,
+  'test-results/compare-envs',
+  new Date().toLocaleString('sv').replace(' ', '_').replaceAll(':', '-')
+)
+const PROFILE_DIR = join(ROOT, '.auth/compare-envs')
 
 try {
   process.loadEnvFile(join(ROOT, '.env'))
@@ -62,15 +99,21 @@ async function connect() {
   throw new Error(`Chrome did not open port ${DEBUGGING_PORT}. Is another instance using it?`)
 }
 
-/** Side by side: each window is half the screen wide, with a 16:10 page area (capped). */
+// DevTools height (px) written to the profile before launch, so the measured page height can be
+// converted into the DevTools height that leaves exactly a 16:10 page.
+const INITIAL_DEVTOOLS_HEIGHT = 300
+const DEVTOOLS_SPLIT_PREFERENCE = 'inspector-view.split-view-state'
+
+/**
+ * Side by side, each window half the screen wide and full height. The page area is 16:10 and
+ * docked DevTools fill the rest of the window below it.
+ */
 async function tileWindows(pages: Page[]) {
   const screen = await pages[0].evaluate(() => ({
     width: window.screen.availWidth,
     height: window.screen.availHeight,
-    chromeHeight: window.outerHeight - window.innerHeight,
   }))
   const width = Math.floor(screen.width / 2)
-  const height = Math.min(screen.height, Math.round((width * 10) / 16) + screen.chromeHeight)
   await Promise.all(
     pages.map(async (page, i) => {
       const cdp = await page.context().newCDPSession(page)
@@ -79,15 +122,92 @@ async function tileWindows(pages: Page[]) {
       await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })
       await cdp.send('Browser.setWindowBounds', {
         windowId,
-        bounds: { left: i * width, top: 0, width, height },
+        bounds: { left: i * width, top: 0, width, height: screen.height },
       })
       await cdp.detach()
     })
   )
+  // Growing DevTools by N px shrinks the page by N px, as the window height is now fixed.
+  const pageHeight = await pages[0].evaluate(
+    (height) =>
+      new Promise<number>((resolve) => {
+        const check = () =>
+          window.outerHeight === height ? resolve(window.innerHeight) : setTimeout(check, 50)
+        check()
+      }),
+    screen.height
+  )
+  await resizeDevTools(INITIAL_DEVTOOLS_HEIGHT + pageHeight - Math.round((width * 10) / 16))
+}
+
+/**
+ * Playwright does not expose DevTools windows, so this talks to them directly over the debugging
+ * port. DevTools reads its split size only at startup, hence the reload after saving it.
+ */
+async function resizeDevTools(height: number) {
+  const targets: { url: string; webSocketDebuggerUrl: string }[] = await (
+    await fetch(`http://127.0.0.1:${DEBUGGING_PORT}/json/list`)
+  ).json()
+  const value = JSON.stringify({ horizontal: { size: Math.max(0, height) } })
+  const expression = `InspectorFrontendHost.setPreference(${JSON.stringify(DEVTOOLS_SPLIT_PREFERENCE)}, ${JSON.stringify(value)}); location.reload()`
+  await Promise.all(
+    targets
+      .filter((target) => target.url.startsWith('devtools://'))
+      .map(
+        (target) =>
+          new Promise<void>((resolve) => {
+            const socket = new WebSocket(target.webSocketDebuggerUrl)
+            socket.onopen = () =>
+              socket.send(
+                JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression } })
+              )
+            // The reload may drop the connection before the reply arrives.
+            socket.onmessage =
+              socket.onclose =
+              socket.onerror =
+                () => {
+                  socket.close()
+                  resolve()
+                }
+          })
+      )
+  )
+}
+
+const network = new Map<Page, { inflight: number; lastActivity: number }>()
+
+function trackRequests(page: Page) {
+  const state = { inflight: 0, lastActivity: Date.now() }
+  network.set(page, state)
+  const update = (delta: number) => {
+    state.inflight = Math.max(0, state.inflight + delta)
+    state.lastActivity = Date.now()
+  }
+  page.on('request', () => update(1))
+  page.on('requestfinished', () => update(-1))
+  page.on('requestfailed', () => update(-1))
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** False when a newer action replaced this one while waiting. */
+async function waitForIdle(isOutdated: () => boolean) {
+  const start = Date.now()
+  while (Date.now() - start < IDLE_TIMEOUT_MS) {
+    if (isOutdated()) return false
+    const idle = [...network.values()].every(
+      ({ inflight, lastActivity }) => inflight === 0 && Date.now() - lastActivity >= QUIET_MS
+    )
+    if (idle) return true
+    await sleep(100)
+  }
+  console.log(`network still busy after ${IDLE_TIMEOUT_MS / 1000}s, comparing anyway`)
+  return !isOutdated()
 }
 
 async function open(page: Page, origin: string) {
   const host = new URL(origin).host
+  trackRequests(page)
   await disableWelcomePopups(page)
   page.on('console', (msg) => {
     if (msg.type() === 'error') console.log(`[${host}] console error: ${msg.text()}`)
@@ -109,26 +229,96 @@ async function open(page: Page, origin: string) {
   })
 }
 
+const VIEWPORT_PARAMS = ['longitude', 'latitude', 'zoom']
+
+const getCamera = (url: URL) =>
+  Object.fromEntries(VIEWPORT_PARAMS.map((param) => [param, Number(url.searchParams.get(param))]))
+
 /**
- * Soft navigation: TanStack Router listens to `popstate` and re-reads `location`, so the follower
- * changes route without reloading the app (a reload would refetch every tile).
- * `replaceState` keeps the same `__TSR_index`, which the router handles as a `GO` of 0.
+ * Leader dataset id → follower dataset id, for datasets created in both windows (a draw, an
+ * upload). Each backend adds its own timestamp to the id, so the leader's URL names a dataset the
+ * follower does not have. Paired by name, the one thing both creations share.
  */
-async function mirror(leader: Page, follower: Page) {
+const datasetIds = new Map<string, string>()
+const createdIdsByName = { leader: new Map<string, string>(), follower: new Map<string, string>() }
+
+function trackCreatedDatasets(page: Page, side: keyof typeof createdIdsByName) {
+  page.on('response', async (response) => {
+    const isCreate =
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname.endsWith('/datasets') &&
+      response.ok()
+    if (!isCreate) return
+    const { id, name } = await response.json().catch(() => ({}))
+    if (!id || !name) return
+    createdIdsByName[side].set(name, id)
+    const leaderId = createdIdsByName.leader.get(name)
+    const followerId = createdIdsByName.follower.get(name)
+    if (leaderId && followerId && leaderId !== followerId) {
+      datasetIds.set(leaderId, followerId)
+      console.log(`dataset "${name}": leader ${leaderId} = follower ${followerId}`)
+    }
+  })
+}
+
+const toFollowerIds = (href: string) =>
+  [...datasetIds].reduce((result, [from, to]) => result.replaceAll(from, to), href)
+
+const isSameCamera = (a: URL, b: URL) =>
+  VIEWPORT_PARAMS.every((param) => a.searchParams.get(param) === b.searchParams.get(param))
+
+/**
+ * Moves the follower's map to the leader's camera without a reload. The app reads the URL camera
+ * only at mount, but `<DeckGL>` is controlled: calling its `onViewStateChange` prop is exactly
+ * what a pan does. The prop is reached through React's fiber on `#map-container` (internal, but
+ * present in production builds). False when not found, or while a report has the map locked
+ * (`onViewStateChange` is unset then).
+ */
+async function setCamera(page: Page, url: URL) {
+  const camera = getCamera(url)
+  if (!Object.values(camera).every(Number.isFinite)) return false
+  return page
+    .evaluate((camera) => {
+      const container = document.getElementById('map-container')
+      const key = container && Object.keys(container).find((k) => k.startsWith('__reactFiber$'))
+      const queue: any[] = key ? [(container as any)[key]] : []
+      while (queue.length) {
+        const fiber = queue.shift()
+        const props = fiber.memoizedProps
+        if (typeof props?.onViewStateChange === 'function' && props.viewState) {
+          const viewState = { ...props.viewState, ...camera }
+          props.onViewStateChange({
+            viewState,
+            oldViewState: props.viewState,
+            interactionState: {},
+          })
+          return true
+        }
+        for (let child = fiber.child; child; child = child.sibling) queue.push(child)
+      }
+      return false
+    }, camera)
+    .catch(() => false)
+}
+
+/**
+ * The Sync URL button: reloads the follower at the leader's URL, with dataset ids translated.
+ * Input replay keeps the windows in step most of the time; this covers what it cannot carry
+ * (back/forward, the address bar, a click that hit another element because the layouts differ).
+ * A reload, not a soft navigation, because the app reads some URL state only at mount (the camera
+ * in `useMapViewStateUrlSync`; a closed popup in `useClickedEventUrlSync`).
+ */
+async function syncUrl(leader: Page, follower: Page) {
   const url = new URL(leader.url())
   // Ignore login redirects and other sites the leader passes through.
   if (url.origin !== new URL(LEADER).origin) return
-  const href = url.pathname + url.search
-  try {
-    await follower.evaluate((href) => {
-      if (location.pathname + location.search === href) return
-      history.replaceState(history.state, '', href)
-      dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
-    }, href)
-  } catch (error) {
-    // The follower is mid full-page load; the next leader change will catch it up.
-    console.log(`mirror skipped: ${(error as Error).message.split('\n')[0]}`)
-  }
+  // `commit`: the map never reaches `load` while tiles stream. A newer reload aborts this one.
+  await follower
+    .goto(new URL(toFollowerIds(url.pathname + url.search), FOLLOWER).toString(), {
+      waitUntil: 'commit',
+      timeout: 0,
+    })
+    .catch(() => {})
 }
 
 async function toRaw(png: Buffer) {
@@ -140,16 +330,16 @@ async function compare(leader: Page, follower: Page) {
   const id = ++comparisons
   // A tab hidden behind another one never paints, so its screenshot would hang.
   const [leaderPng, followerPng] = await Promise.all(
-    [leader, follower].map((page) => page.screenshot({ timeout: 10_000 }))
+    [leader, follower].map((page) =>
+      page.screenshot({ timeout: 10_000, style: `#${TOOLBAR_ID} { display: none !important; }` })
+    )
   )
   const [a, b] = await Promise.all([toRaw(leaderPng), toRaw(followerPng)])
   const { width, height } = a.info
   if (width !== b.info.width || height !== b.info.height) {
-    console.log(
-      `#${id} tab sizes differ (${width}x${height} vs ${b.info.width}x${b.info.height}),` +
-        ' resize the windows to match'
-    )
-    return
+    const text = `#${id} window sizes differ (${width}x${height} vs ${b.info.width}x${b.info.height}), resize them to match`
+    console.log(text)
+    return { text, notable: true }
   }
 
   // Differing pixels in red over a faded copy of the leader screenshot.
@@ -198,16 +388,211 @@ async function compare(leader: Page, follower: Page) {
       `#${id} NOTABLE ${(ratio * 100).toFixed(2)}% differs ${path}` +
         ` (x ${minX}-${maxX}, y ${minY}-${maxY} in device pixels) diff: ${prefix}-diff.png`
     )
-  } else {
-    console.log(`#${id} same (${(ratio * 100).toFixed(3)}%) ${path}`)
+    return { text: `#${id} NOTABLE: ${(ratio * 100).toFixed(2)}% differs`, notable: true, id }
+  }
+  console.log(`#${id} same (${(ratio * 100).toFixed(3)}%) ${path}`)
+  return { text: `#${id} same (${(ratio * 100).toFixed(3)}%)`, notable: false }
+}
+
+/**
+ * Runs in the leader page: forwards your mouse, wheel and keys to the script, which replays them
+ * in the follower at the same coordinates. Both pages are the same size. Input on the toolbar
+ * stays in the leader.
+ */
+function captureInput(toolbarId: string) {
+  const buttons = ['left', 'middle', 'right'] as const
+  const fromToolbar = (event: Event) =>
+    event.composedPath().some((node) => (node as Element).id === toolbarId)
+  // One move per frame at most: each call is a round trip to the script.
+  let pendingMove: MirroredInput | undefined
+  const flushMove = () => {
+    if (pendingMove) void window.mirrorInput(pendingMove)
+    pendingMove = undefined
+  }
+  const send = (input: MirroredInput) => {
+    flushMove()
+    void window.mirrorInput(input)
+  }
+  // Pans and zooms depend on gesture timing (drag inertia, trackpad momentum), which a replay
+  // cannot reproduce, so they are not replayed: the script copies the resulting camera instead.
+  // A press on the map is replayed only as a click (it barely moved), so popups still open.
+  const onMap = (event: Event) =>
+    event.target instanceof HTMLCanvasElement && !!event.target.closest('#map-container')
+  const CLICK_TOLERANCE_PX = 5
+  let mapPress: { x: number; y: number } | undefined
+  const options = { capture: true, passive: true }
+  // Over the toolbar or outside the window, the follower would keep hovering where the pointer
+  // was last (a map tooltip, a highlighted button), so it is told the pointer left.
+  let inPage = false
+  const leave = () => {
+    if (!inPage) return
+    inPage = false
+    pendingMove = undefined
+    void window.mirrorInput({ type: 'leave' })
+  }
+  addEventListener(
+    'pointerout',
+    (event) => {
+      if (!event.relatedTarget) leave()
+    },
+    options
+  )
+  addEventListener(
+    'pointermove',
+    (event) => {
+      if (event.pointerType !== 'mouse' || mapPress) return
+      if (fromToolbar(event)) return leave()
+      inPage = true
+      if (!pendingMove) requestAnimationFrame(flushMove)
+      pendingMove = { type: 'move', x: event.clientX, y: event.clientY }
+    },
+    options
+  )
+  addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.pointerType !== 'mouse' || fromToolbar(event)) return
+      const [x, y, button] = [event.clientX, event.clientY, buttons[event.button] ?? 'left']
+      if (onMap(event)) mapPress = { x, y }
+      else send({ type: 'down', x, y, button })
+    },
+    options
+  )
+  addEventListener(
+    'pointerup',
+    (event) => {
+      if (event.pointerType !== 'mouse' || fromToolbar(event)) return
+      const [x, y, button] = [event.clientX, event.clientY, buttons[event.button] ?? 'left']
+      const press = mapPress
+      mapPress = undefined
+      if (!press) return send({ type: 'up', x, y, button })
+      if (Math.hypot(x - press.x, y - press.y) <= CLICK_TOLERANCE_PX) {
+        send({ type: 'down', x: press.x, y: press.y, button })
+        send({ type: 'up', x, y, button })
+      }
+    },
+    options
+  )
+  addEventListener(
+    'wheel',
+    (event) => {
+      if (fromToolbar(event) || onMap(event)) return
+      const { clientX: x, clientY: y, deltaX, deltaY } = event
+      send({ type: 'wheel', x, y, deltaX, deltaY })
+    },
+    options
+  )
+  for (const type of ['keydown', 'keyup'] as const) {
+    addEventListener(
+      type,
+      (event) => {
+        if (!event.isComposing && !fromToolbar(event)) send({ type, key: event.key })
+      },
+      options
+    )
   }
 }
 
+async function replay(page: Page, input: MirroredInput) {
+  switch (input.type) {
+    case 'move':
+      return page.mouse.move(input.x, input.y)
+    case 'down':
+    case 'up':
+      await page.mouse.move(input.x, input.y)
+      return page.mouse[input.type]({ button: input.button })
+    case 'wheel':
+      await page.mouse.move(input.x, input.y)
+      return page.mouse.wheel(input.deltaX, input.deltaY)
+    case 'keydown':
+      return page.keyboard.down(input.key)
+    case 'keyup':
+      return page.keyboard.up(input.key)
+    case 'leave':
+      // Outside the viewport: Chrome sends the pointer-leave events a real exit would.
+      return page.mouse.move(-1, -1)
+  }
+}
+
+/**
+ * Runs in the leader page. Lives in a shadow root so the app's CSS cannot reach it, and is
+ * re-mounted every second because hydration or a route change may drop nodes React does not own.
+ */
+function toolbar(id: string) {
+  const mount = () => {
+    if (document.getElementById(id)) return
+    const host = document.createElement('div')
+    host.id = id
+    host.style.cssText =
+      'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647'
+    const root = host.attachShadow({ mode: 'open' })
+    root.innerHTML = `<style>
+        .bar, .toast { display: flex; gap: 8px; align-items: center; padding: 6px 8px;
+          border-radius: 6px; color: #fff; font: 13px system-ui; box-shadow: 0 2px 8px #0006; }
+        .bar { background: #163f89; }
+        .toast { margin-top: 6px; background: #b3261e; }
+        .toast[hidden] { display: none; }
+        button { font: inherit; padding: 4px 10px; border: 0; border-radius: 4px; cursor: pointer; }
+        button:disabled { opacity: 0.5; cursor: wait; }
+      </style>
+      <div class="bar"><button id="compare">Compare</button><button id="sync" title="Copy the leader URL to the follower">Sync URL</button>
+        <button id="folder">Open folder</button>
+        <button id="quit">Quit</button><span id="status" role="status"></span></div>
+      <div class="toast" id="toast" role="alert" hidden><span id="toast-text"></span>
+        <button id="toast-open">Open screenshots</button>
+        <button id="toast-close" aria-label="Close">×</button></div>`
+    const compare = root.getElementById('compare') as HTMLButtonElement
+    compare.onclick = async () => {
+      compare.disabled = true
+      await window.compareEnvs().finally(() => (compare.disabled = false))
+    }
+    root.getElementById('sync')!.onclick = () => window.syncCompareEnvsUrl()
+    root.getElementById('folder')!.onclick = () => window.openCompareEnvsFolder()
+    root.getElementById('quit')!.onclick = () => window.quitCompareEnvs()
+    root.getElementById('toast-close')!.onclick = () =>
+      (root.getElementById('toast')!.hidden = true)
+    document.documentElement.append(host)
+  }
+  // Called by the script with each status, and a toast for differences and errors.
+  window.compareEnvsShow = (status, toast) => {
+    const root = document.getElementById(id)?.shadowRoot
+    if (!root) return
+    root.getElementById('status')!.textContent = status
+    if (!toast) return
+    root.getElementById('toast-text')!.textContent = toast.text
+    const openButton = root.getElementById('toast-open') as HTMLButtonElement
+    openButton.hidden = !toast.comparison
+    openButton.onclick = () => window.openCompareEnvsScreenshots(toast.comparison!)
+    root.getElementById('toast')!.hidden = false
+  }
+  setInterval(mount, 1000)
+}
+
+/**
+ * DevTools docked at the bottom keeps the page full width, so both windows show the same map
+ * area. Dock side and size are profile preferences; Chrome reads them at startup.
+ */
+function dockDevToolsAtBottom() {
+  const file = join(PROFILE_DIR, 'Default/Preferences')
+  const prefs = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+  prefs.devtools ??= {}
+  prefs.devtools.preferences ??= {}
+  // DevTools stores each preference as a JSON-encoded string.
+  prefs.devtools.preferences.currentDockState = '"bottom"'
+  prefs.devtools.preferences[DEVTOOLS_SPLIT_PREFERENCE] = JSON.stringify({
+    horizontal: { size: INITIAL_DEVTOOLS_HEIGHT },
+  })
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify(prefs))
+}
+
+dockDevToolsAtBottom()
 const chrome = spawn(
   CHROME,
   [
     `--remote-debugging-port=${DEBUGGING_PORT}`,
-    `--user-data-dir=${join(ROOT, '.auth/compare-envs')}`,
+    `--user-data-dir=${PROFILE_DIR}`,
+    '--auto-open-devtools-for-tabs',
     '--no-first-run',
     '--no-default-browser-check',
   ],
@@ -225,27 +610,102 @@ const [follower] = await Promise.all([
   context.waitForEvent('page'),
   browserCdp.send('Target.createTarget', { url: 'about:blank', newWindow: true }),
 ])
-await tileWindows([leader, follower])
+const show = (status: string, toast?: Toast) =>
+  // The leader may be mid navigation; the next status will reach it.
+  leader
+    .evaluate(([status, toast]) => window.compareEnvsShow?.(status, toast), [
+      status,
+      toast,
+    ] as const)
+    .catch(() => {})
+
+// One comparison at a time, in order, whether from the button or after an action.
+let comparing = Promise.resolve()
+const runCompare = () =>
+  (comparing = comparing.then(async () => {
+    await show('Comparing…')
+    try {
+      const result = await compare(leader, follower)
+      await show(
+        result.text,
+        result.notable ? { text: result.text, comparison: result.id } : undefined
+      )
+    } catch (error) {
+      const text = `compare failed: ${(error as Error).message.split('\n')[0]}`
+      console.log(text)
+      await show(text, { text })
+    }
+  }))
+
+let latestAction = 0
+async function checkAfterAction() {
+  const action = ++latestAction
+  const isOutdated = () => action !== latestAction
+  await show('Waiting for both windows to settle…')
+  if (!(await waitForIdle(isOutdated))) return
+  await sleep(RENDER_SETTLE_MS)
+  if (isOutdated()) return
+  await runCompare()
+}
+
+// In order: a pan is a down, moves and an up, and must reach the follower as one.
+let replaying = Promise.resolve()
+await leader.exposeFunction('mirrorInput', (input: MirroredInput) => {
+  replaying = replaying
+    .then(() => replay(follower, input))
+    .catch((error: Error) =>
+      console.log(`replay skipped (${input.type}): ${error.message.split('\n')[0]}`)
+    )
+  // A finished click, scroll or key is an action worth checking; moving the mouse is not.
+  if (input.type === 'up' || input.type === 'wheel' || input.type === 'keyup') {
+    void checkAfterAction()
+  }
+})
+await leader.addInitScript(captureInput, TOOLBAR_ID)
+
+await leader.exposeFunction('compareEnvs', runCompare)
+await leader.exposeFunction('openCompareEnvsScreenshots', (comparison: number) => {
+  // Called from the page: accept only a comparison this run made.
+  if (!Number.isInteger(comparison) || comparison < 1 || comparison > comparisons) return
+  const prefix = join(OUT_DIR, String(comparison))
+  // macOS Preview opens the three as one set, so you can flip between them.
+  spawn('open', [`${prefix}-leader.png`, `${prefix}-follower.png`, `${prefix}-diff.png`], {
+    stdio: 'ignore',
+  })
+})
+await leader.exposeFunction('syncCompareEnvsUrl', async () => {
+  await show('Syncing the follower URL…')
+  await syncUrl(leader, follower)
+  await checkAfterAction()
+})
+trackCreatedDatasets(leader, 'leader')
+trackCreatedDatasets(follower, 'follower')
+await leader.exposeFunction('openCompareEnvsFolder', () => {
+  // Only `compare` creates the run folder. Before the first screenshot, show the earlier runs.
+  const folder = [OUT_DIR, dirname(OUT_DIR)].find((dir) => existsSync(dir))
+  if (!folder) return console.log('Nothing to open yet: no screenshots taken')
+  // ponytail: macOS `open`, like the default Chrome path; use xdg-open if Linux users need it.
+  spawn('open', [folder], { stdio: 'ignore' })
+})
+await leader.exposeFunction('quitCompareEnvs', () => process.exit(0))
+await leader.addInitScript(toolbar, TOOLBAR_ID)
 console.log('Waiting for both windows to load')
 await Promise.all([open(leader, LEADER), open(follower, FOLLOWER)])
-leader.on('framenavigated', (frame) => {
-  if (frame === leader.mainFrame()) void mirror(leader, follower)
+// After load: DevTools has docked by then, so its height is part of the measured window chrome.
+await tileWindows([leader, follower])
+// Every leader URL change: pans and zooms reach the follower only this way (not replayed), and
+// back/forward or the address bar are actions too. Anything else that drifts: Sync URL button.
+leader.on('framenavigated', async (frame) => {
+  if (frame !== leader.mainFrame()) return
+  // The camera follows right away; anything else waits for the check, after the replayed input.
+  const [leaderUrl, followerUrl] = [new URL(leader.url()), new URL(follower.url())]
+  if (leaderUrl.origin === new URL(LEADER).origin && !isSameCamera(leaderUrl, followerUrl)) {
+    await setCamera(follower, leaderUrl)
+  }
+  void checkAfterAction()
 })
+void checkAfterAction()
 
 console.log(`Leader: ${LEADER}\nFollower: ${FOLLOWER}`)
 console.log('Drive the leader window (left).')
-console.log('Enter = compare screenshots, q + Enter = quit')
-
-let busy = false
-createInterface({ input: process.stdin }).on('line', async (line) => {
-  if (line.trim() === 'q') process.exit(0)
-  if (busy) return
-  busy = true
-  try {
-    await compare(leader, follower)
-  } catch (error) {
-    console.log(`compare failed: ${(error as Error).message.split('\n')[0]}`)
-  } finally {
-    busy = false
-  }
-})
+console.log('Each URL change is checked automatically; differences show a toast in the leader.')
