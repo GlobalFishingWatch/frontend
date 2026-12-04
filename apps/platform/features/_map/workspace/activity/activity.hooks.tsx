@@ -3,8 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 
 import { DataviewCategory } from '@globalfishingwatch/api-types'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { FourwingsLayer, FourwingsVisualizationMode } from '@globalfishingwatch/deck-layers'
+import {
+  selectIsPositionsAvailable,
+  useDeckLayerValue,
+} from '@globalfishingwatch/deck-layer-composer'
+import type { FourwingsVisualizationMode } from '@globalfishingwatch/deck-layers'
 import {
   HEATMAP_HIGH_RES_ID,
   HEATMAP_ID,
@@ -32,16 +35,39 @@ import {
   selectDetectionsVisualizationMode,
   selectEnvironmentVisualizationMode,
 } from 'features/_map/workspace/selectors/app.selectors'
+import { selectIsGuestUser } from 'features/_user/selectors/user.selectors'
 import { setUserSetting } from 'features/_user/user.slice'
 import { useAppDispatch } from 'features/app/app.hooks'
 import { useReplaceQueryParams } from 'router/routes.hook'
+
+export const useSetFourwingsVisualizationMode = () => {
+  const { replaceQueryParams } = useReplaceQueryParams()
+  return useCallback(
+    (category: `${DataviewCategory}`, visualizationMode: FourwingsVisualizationMode) => {
+      replaceQueryParams((prev) => ({
+        [`${category}VisualizationMode`]: visualizationMode,
+        ...(category === DataviewCategory.Detections &&
+          visualizationMode !== POSITIONS_ID && {
+            dataviewInstances: prev.dataviewInstances?.map((dataviewInstance) => {
+              if (dataviewInstance.config?.highlightedSceneId === undefined) {
+                return dataviewInstance
+              }
+              const { highlightedSceneId: _, ...config } = dataviewInstance.config
+              return { ...dataviewInstance, config }
+            }),
+          }),
+      }))
+    },
+    [replaceQueryParams]
+  )
+}
 
 export const useVisualizationsOptions = (
   category: DataviewCategory.Activity | DataviewCategory.Detections | DataviewCategory.Environment
 ) => {
   const { t } = useTranslation()
   const dispatch = useAppDispatch()
-  const { replaceQueryParams } = useReplaceQueryParams()
+  const setFourwingsVisualizationMode = useSetFourwingsVisualizationMode()
   const dataviews = useSelector(
     category === DataviewCategory.Activity
       ? selectActiveActivityDataviews
@@ -64,8 +90,9 @@ export const useVisualizationsOptions = (
         ? hasDetectionsDataviewVesselGroups
         : false
 
-  const fourwingsActivityLayer = useGetDeckLayer<FourwingsLayer>(layerId)
-  const isPositionsLayerAvailable = fourwingsActivityLayer?.instance?.getIsPositionsAvailable()
+  const guestUser = useSelector(selectIsGuestUser)
+  const isPositionsAvailable = useDeckLayerValue(layerId, selectIsPositionsAvailable)
+  const isPositionsLayerAvailable = !guestUser && isPositionsAvailable
   const activeVisualizationOption = useSelector(
     category === DataviewCategory.Detections
       ? selectDetectionsVisualizationMode
@@ -80,13 +107,12 @@ export const useVisualizationsOptions = (
 
   const onVisualizationModeChange = useCallback(
     (visualizationMode: FourwingsVisualizationMode) => {
-      const categoryQueryParam = `${category}VisualizationMode`
-      replaceQueryParams({ [categoryQueryParam]: visualizationMode })
+      setFourwingsVisualizationMode(category, visualizationMode)
       if (visualizationMode !== 'positions') {
         dispatch(setUserSetting({ [PREFERRED_FOURWINGS_VISUALISATION_MODE]: visualizationMode }))
       }
     },
-    [category, dispatch]
+    [category, dispatch, setFourwingsVisualizationMode]
   )
 
   const visualizationOptions: ChoiceOption<FourwingsVisualizationMode>[] = useMemo(() => {
@@ -123,9 +149,11 @@ export const useVisualizationsOptions = (
                   {
                     id: POSITIONS_ID,
                     label: <Icon icon={isPositionsLayerAvailable ? 'vessel' : 'vessel-disabled'} />,
-                    tooltip: isPositionsLayerAvailable
-                      ? t((t) => t.map.positions)
-                      : t((t) => t.map.positionsDisabled),
+                    tooltip: guestUser
+                      ? t((t) => t.map.positionsLogin)
+                      : isPositionsLayerAvailable
+                        ? t((t) => t.map.positions)
+                        : t((t) => t.map.positionsDisabled),
                     tooltipPlacement: 'bottom',
                     disabled: !isPositionsLayerAvailable,
                   },
@@ -134,7 +162,7 @@ export const useVisualizationsOptions = (
           ] as ChoiceOption<FourwingsVisualizationMode>[])
         : []),
     ]
-  }, [category, hasVesselGroupsFilter, isPositionsLayerAvailable, positionsSupported, t])
+  }, [category, guestUser, hasVesselGroupsFilter, isPositionsLayerAvailable, positionsSupported, t])
 
   return useMemo(
     () => ({ visualizationOptions, activeVisualizationOption, onVisualizationModeChange }),

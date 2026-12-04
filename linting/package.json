@@ -11,7 +11,6 @@
   "exports": {
     ".": "./index.js",
     "./lib": "./lib.js",
-    "./legacy": "./legacy.js",
     "./nx": "./nx.js",
     "./prettier": "./prettier.js",
     "./stylelint": "./stylelint.js"
@@ -20,7 +19,6 @@
   "files": [
     "index.js",
     "lib.js",
-    "legacy.js",
     "nx.js",
     "prettier.js",
     "stylelint.js",
@@ -35,22 +33,23 @@
     "stylelint-config"
   ],
   "dependencies": {
+    "@eslint-react/eslint-plugin": "5.x",
     "@eslint/compat": "2.x",
     "@eslint/js": "10.x",
     "eslint": "10.x",
     "eslint-config-prettier": "10.x",
-    "eslint-package-json": "1.x",
-    "eslint-plugin-import": "2.x",
-    "eslint-plugin-jsx-a11y": "6.x",
-    "eslint-plugin-react": "7.x",
+    "eslint-import-resolver-typescript": "4.x",
+    "eslint-package-json": "3.x",
+    "eslint-plugin-import-x": "4.x",
+    "eslint-plugin-jsx-a11y-x": "0.x",
     "eslint-plugin-react-hooks": "7.x",
     "eslint-plugin-react-refresh": "0.x",
     "eslint-plugin-simple-import-sort": "14.x",
     "prettier": "3.x",
     "prettier-eslint": "17.x",
-    "stylelint": "^17.14.1",
+    "stylelint": "^18.1.0",
     "stylelint-config-css-modules": "4.x",
-    "stylelint-config-standard": "40.x",
+    "stylelint-config-standard": "41.x",
     "typescript-eslint": "8.x"
   }
 }

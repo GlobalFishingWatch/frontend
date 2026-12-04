@@ -33,7 +33,7 @@ export default function ReportVesselsFilter({
     if (filter !== undefined && filter !== query) {
       setQuery(filter || '')
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [filter])
 
   const prevDebouncedQueryRef = useRef<string | null>(null)

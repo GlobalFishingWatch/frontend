@@ -6,12 +6,10 @@ import type {
   PickingInfo,
   UpdateParameters,
 } from '@deck.gl/core'
-import { CompositeLayer } from '@deck.gl/core'
 // import { CollisionFilterExtension } from '@deck.gl/extensions'
 import type {
   _Tile2DHeader as Tile2DHeader,
   _TileLoadProps as TileLoadProps,
-  GeoBoundingBox,
   TileLayerProps,
 } from '@deck.gl/geo-layers'
 import { TileLayer } from '@deck.gl/geo-layers'
@@ -22,8 +20,6 @@ import { scaleSqrt } from 'd3-scale'
 import { max } from 'simple-statistics'
 import Supercluster from 'supercluster'
 
-import type { ParsedAPIError } from '@globalfishingwatch/api-client'
-import { GFWAPI } from '@globalfishingwatch/api-client'
 import {
   type ClusterMaxZoomLevelConfig,
   EventTypes,
@@ -41,16 +37,17 @@ import {
 } from '#config/colors.config'
 import { IS_TEST_ENV, PATH_BASENAME } from '#config/layers.config'
 import { LayerGroup } from '#config/sort.config'
-import { GFWMVTLoader } from '#layers/_shared/api'
-import { transformTileCoordsToWGS84 } from '#layers/_shared/tiles.utils'
+import { getTilesFeaturesInWGS84, getViewportBounds } from '#layers/_shared/tiles.utils'
 import {
   FOURWINGS_MAX_ZOOM,
   HEATMAP_API_TILES_URL,
   MAX_ZOOM_TO_CLUSTER_POINTS,
   POSITIONS_VISUALIZATION_MAX_ZOOM,
 } from '#layers/fourwings/fourwings.config'
+import { FourwingsBaseTileLayer } from '#layers/fourwings/FourwingsBaseTileLayer'
 import { fetchFourwingsTileBuffers } from '#layers/fourwings/heatmap/fourwings-heatmap.fetch'
 import { getURLFromTemplate } from '#layers/fourwings/heatmap/fourwings-heatmap.utils'
+import { fetchPositionsTile } from '#layers/fourwings/positions/fourwings-positions.utils'
 import type { DeckLayerPickingObject } from '#types'
 import { getLayerGroupOffset, hexToDeckColor } from '#utils'
 
@@ -138,15 +135,20 @@ export function getFourwingsGeolocation(
   return clusterMode
 }
 
-export class FourwingsClustersLayer extends CompositeLayer<
-  FourwingsClustersLayerProps & TileLayerProps
+export class FourwingsClustersLayer extends FourwingsBaseTileLayer<
+  FourwingsClustersLayerProps & TileLayerProps,
+  FourwingsClustersTileLayerState,
+  FourwingsPointFeature
 > {
   static layerName = 'FourwingsClusterTileLayer'
   static defaultProps = defaultProps
-  declare state: FourwingsClustersTileLayerState
 
   get cacheHash(): string {
     return `${this.state?.viewportLoaded ?? false}`
+  }
+
+  get isLoaded(): boolean {
+    return super.isLoaded && !!this.state?.viewportLoaded && !this.internalState?.needsUpdate
   }
 
   get clusterMode(): FourwingsClusterMode {
@@ -161,10 +163,6 @@ export class FourwingsClustersLayer extends CompositeLayer<
 
   get interval(): FourwingsInterval {
     return getFourwingsInterval(this.props.startTime, this.props.endTime)
-  }
-
-  getError(): string {
-    return this.state?.error
   }
 
   initializeState(context: LayerContext) {
@@ -225,12 +223,6 @@ export class FourwingsClustersLayer extends CompositeLayer<
     super.updateState({ props, oldProps, context, changeFlags })
   }
 
-  _onLayerError = (error: Error) => {
-    console.warn(error.message)
-    this.setState({ error: error.message })
-    return true
-  }
-
   getClusterId = (feature: FourwingsClusterFeature | undefined) => {
     return `${this.id}-${feature?.properties.id || (feature?.geometry?.coordinates || []).join('-')}`
   }
@@ -284,6 +276,7 @@ export class FourwingsClustersLayer extends CompositeLayer<
     }
     const object = {
       ...(info.object || ({} as FourwingsClusterFeature)),
+      kind: 'fourwings-cluster' as const,
       id: this.getClusterId(info.object),
       ...(this.clusterMode === 'positions' &&
         info.object?.properties.id &&
@@ -323,9 +316,7 @@ export class FourwingsClustersLayer extends CompositeLayer<
       if (allClusters.length) {
         allClusters.forEach((f) => {
           // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-          f.properties.value > 1
-            ? clusters.push(f as FourwingsClusterFeature)
-            : points.push(f as FourwingsPointFeature)
+          f.properties.value > 1 ? clusters.push(f as FourwingsClusterFeature) : points.push(f)
         })
       }
 
@@ -343,13 +334,10 @@ export class FourwingsClustersLayer extends CompositeLayer<
 
   _onViewportLoad = (tiles: Tile2DHeader[]) => {
     const { zoom } = this.context.viewport
-    const data: FourwingsPointFeature[] = tiles.flatMap((tile) => {
-      return this.clusterMode === 'positions'
-        ? (tile.content || []).map((feature: FourwingsPointFeature) =>
-            transformTileCoordsToWGS84(feature, tile.bbox as GeoBoundingBox, this.context.viewport)
-          )
-        : tile.content || []
-    })
+    const data =
+      this.clusterMode === 'positions'
+        ? getTilesFeaturesInWGS84<FourwingsPointFeature>(tiles, this.context.viewport)
+        : (tiles.flatMap((tile) => tile.content || []) as FourwingsPointFeature[])
     if (this._isIndividualPoints(data)) {
       requestAnimationFrame(() => {
         this.setState({
@@ -387,7 +375,6 @@ export class FourwingsClustersLayer extends CompositeLayer<
       tile: TileLoadProps
     }
   ) => {
-    this.setState({ viewportLoaded: false })
     try {
       const { buffers, headers } = await fetchFourwingsTileBuffers({ urls: [url], signal })
 
@@ -409,40 +396,17 @@ export class FourwingsClustersLayer extends CompositeLayer<
     }
   }
 
-  _fetchPositions = async (
-    url: string,
-    {
-      signal,
-      loadOptions,
-    }: {
-      signal?: AbortSignal
-      loadOptions?: any
-    }
-  ) => {
-    this.setState({ viewportLoaded: false })
-    try {
-      const response = await GFWAPI.fetch<any>(url, {
-        signal,
-        method: 'GET',
-        responseType: 'arrayBuffer',
-      })
-      return await parse(response, GFWMVTLoader, loadOptions)
-    } catch (error: any) {
-      if ((error as ParsedAPIError).status === 404) {
-        return null
-      }
-      throw error
-    }
-  }
+  _getTileDataCacheKey = () => `${this.clusterMode}|${this.props.temporalAggregation}`
 
-  _getTileData: TileLayerProps['getTileData'] = (tile) => {
-    if (!tile.url || tile.signal?.aborted) {
+  _fetchTileData = async (tile: TileLoadProps) => {
+    this.setState({ viewportLoaded: false })
+    if (!tile.url) {
       return null
     }
-    let url = getURLFromTemplate(tile.url!, tile)
+    let url = getURLFromTemplate(tile.url, tile)
     if (this.clusterMode === 'positions') {
       url = url?.replace('{{type}}', 'position').concat(`&format=MVT`)
-      return this._fetchPositions(url!, { signal: tile.signal })
+      return fetchPositionsTile(url, { signal: tile.signal })
     }
     url = url
       ?.replace('{{type}}', 'heatmap')
@@ -450,7 +414,7 @@ export class FourwingsClustersLayer extends CompositeLayer<
     if (this.props.temporalAggregation) {
       url = url?.concat(`&temporal-aggregation=true`)
     }
-    return this._fetchClusters(url!, { signal: tile.signal, tile })
+    return this._fetchClusters(url, { signal: tile.signal, tile })
   }
 
   _getPosition = (d: FourwingsClusterFeature) => {
@@ -486,7 +450,12 @@ export class FourwingsClustersLayer extends CompositeLayer<
   }
 
   renderLayers(): Layer<Record<string, unknown>> | LayersList | null {
-    const { visible, color, tilesUrl, eventType = 'encounter' } = this.props
+    const { visible, color, tilesUrl } = this.props
+    // eventType comes from the dataset subcategory, which can be one without an icon (e.g. dark_rendezvous)
+    const eventType =
+      this.props.eventType && this.props.eventType in ICON_MAPPING
+        ? this.props.eventType
+        : 'encounter'
     const { clusters, points, radiusScale } = this.state
     const highlightedFeatures = this._getHighlightedFeatures()
 
@@ -499,70 +468,79 @@ export class FourwingsClustersLayer extends CompositeLayer<
         id: `${this.props.id}-tiles`,
         data: tilesUrl,
         maxZoom: POSITIONS_VISUALIZATION_MAX_ZOOM,
-        binary: false,
-        loaders: [GFWMVTLoader],
         debounceTime: 200,
         onTileError: this._onLayerError,
         onViewportLoad: this._onViewportLoad,
         renderSubLayers: () => null,
         getTileData: this._getTileData,
-      }),
-      new IconLayer({
-        id: `${this.props.id}-${POINTS_LAYER_ID}-icons`,
-        data: points,
-        getPosition: this._getPosition,
-        getSize: ICON_SIZE[eventType],
-        sizeUnits: 'pixels',
-        iconAtlas: `${PATH_BASENAME}events-color-sprite.png`,
-        iconMapping: ICON_MAPPING,
-        getIcon: () => eventType,
-        getColor: this._getColor,
-        getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Cluster, params),
-        pickable: true,
         updateTriggers: {
-          getColor: [highlightedFeatures],
+          getTileData: [this._getTileDataCacheKey()],
         },
       }),
-      new ScatterplotLayer({
-        id: `${this.props.id}-${CLUSTER_LAYER_ID}`,
-        data: clusters,
-        getPosition: this._getPosition,
-        getRadius: this._getRadius,
-        getFillColor: hexToDeckColor(color),
-        radiusMinPixels: MIN_CLUSTER_RADIUS,
-        radiusUnits: 'pixels',
-        getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Cluster, params),
-        getLineColor: this._getLineColor,
-        stroked: true,
-        lineWidthMinPixels: 0.5,
-        lineWidthUnits: 'pixels',
-        pickable: true,
-        updateTriggers: {
-          getRadius: [radiusScale],
-          getLineColor: [highlightedFeatures],
-        },
-      }),
-      new TextLayer({
-        id: `${this.props.id}-${CLUSTER_LAYER_ID}-counts`,
-        data: clusters,
-        getText: this._getClusterLabel,
-        getPosition: this._getPosition,
-        getColor: DEFAULT_BACKGROUND_COLOR,
-        getSize: 12,
-        getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Cluster, params),
-        sizeUnits: 'pixels',
-        getTextAnchor: 'middle',
-        getAlignmentBaseline: 'center',
-        // extensions: [new CollisionFilterExtension()],
-        // collisionTestProps: { sizeScale: 1 },
-        // getCollisionPriority: (d: any) => parseInt(d.properties.value || 1),
-        // collisionGroup: 'text',
-      }),
+      new IconLayer(
+        this.getSubLayerProps({
+          id: `${POINTS_LAYER_ID}-icons`,
+          data: points,
+          getPosition: this._getPosition,
+          getSize: ICON_SIZE[eventType],
+          sizeUnits: 'pixels',
+          iconAtlas: `${PATH_BASENAME}events-color-sprite.png`,
+          iconMapping: ICON_MAPPING,
+          getIcon: () => eventType,
+          getColor: this._getColor,
+          getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Cluster, params),
+          pickable: true,
+          updateTriggers: {
+            getColor: [highlightedFeatures, color],
+          },
+        })
+      ),
+      new ScatterplotLayer(
+        this.getSubLayerProps({
+          id: CLUSTER_LAYER_ID,
+          data: clusters,
+          getPosition: this._getPosition,
+          getRadius: this._getRadius,
+          getFillColor: hexToDeckColor(color),
+          radiusMinPixels: MIN_CLUSTER_RADIUS,
+          radiusUnits: 'pixels',
+          getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Cluster, params),
+          getLineColor: this._getLineColor,
+          stroked: true,
+          lineWidthMinPixels: 0.5,
+          lineWidthUnits: 'pixels',
+          pickable: true,
+          updateTriggers: {
+            getRadius: [radiusScale],
+            getLineColor: [highlightedFeatures],
+          },
+        })
+      ),
+      new TextLayer(
+        this.getSubLayerProps({
+          id: `${CLUSTER_LAYER_ID}-counts`,
+          data: clusters,
+          getText: this._getClusterLabel,
+          getPosition: this._getPosition,
+          getColor: DEFAULT_BACKGROUND_COLOR,
+          getSize: 12,
+          getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Cluster, params),
+          sizeUnits: 'pixels',
+          getTextAnchor: 'middle',
+          getAlignmentBaseline: 'center',
+          // the circle below already picks the cluster
+          pickable: false,
+          // extensions: [new CollisionFilterExtension()],
+          // collisionTestProps: { sizeScale: 1 },
+          // getCollisionPriority: (d: any) => parseInt(d.properties.value || 1),
+          // collisionGroup: 'text',
+        })
+      ),
     ]
   }
 
-  getData() {
-    return this.state?.data as FourwingsPointFeature[]
+  getData(): FourwingsPointFeature[] {
+    return this.state?.data ?? []
   }
 
   setHighlightedFeatures(
@@ -574,18 +552,14 @@ export class FourwingsClustersLayer extends CompositeLayer<
     this.setState({ highlightedFeatures })
   }
 
-  getViewportData() {
+  getViewportData(): FourwingsPointFeature[] {
     const data = this.getData()
-    const { viewport } = this.context
-    const [west, north] = viewport.unproject([0, 0])
-    const [east, south] = viewport.unproject([viewport.width, viewport.height])
-    if (data?.length) {
-      const dataFiltered = filterFeaturesByBounds({
-        features: data as any,
-        bounds: { north, south, west, east },
-      })
-      return dataFiltered as FourwingsPointFeature[]
+    if (!data?.length) {
+      return []
     }
-    return []
+    return filterFeaturesByBounds({
+      features: data as any,
+      bounds: getViewportBounds(this.context.viewport),
+    }) as FourwingsPointFeature[]
   }
 }

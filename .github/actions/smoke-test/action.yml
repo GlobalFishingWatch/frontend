@@ -18,6 +18,9 @@ inputs:
   test-user-name:
     description: Display name shown once test-user-email is logged in — LoginPage asserts on it
     required: true
+  report-passphrase:
+    description: Passphrase the Playwright report is encrypted with before upload
+    required: true
   port:
     description: |
       Host port to publish the container on. Nitro listens on 3000 inside — this is
@@ -68,7 +71,9 @@ runs:
     - name: Run the image
       shell: bash
       run: |
+        # No secrets here, so let the server boot without them (server/env.plugin.ts)
         docker run -d --name smoke-target \
+          -e ALLOW_MISSING_SERVER_ENV=true \
           -p ${{ inputs.port }}:3000 \
           "${{ inputs.image }}"
         # Wait until Nitro accepts connections. No -f: any HTTP status means it is listening.
@@ -97,7 +102,7 @@ runs:
 
     - name: Run smoke tests
       shell: bash
-      run: pnpm exec nx test platform-e2e -c smoke
+      run: pnpm exec nx e2e platform-e2e -c smoke
       env:
         NX_DAEMON: 'false'
         NX_CLOUD_ACCESS_TOKEN: ${{ inputs.nx-cloud-access-token }}
@@ -109,11 +114,10 @@ runs:
 
     - name: Upload Playwright report
       if: failure()
-      uses: actions/upload-artifact@v4
+      uses: ./.github/actions/upload-playwright-report
       with:
-        name: playwright-report-${{ github.run_id }}
-        path: apps/platform-e2e/playwright-report
-        retention-days: 7
+        passphrase: ${{ inputs.report-passphrase }}
+        retention-days: '7'
 
     - name: Dump container logs
       if: failure()

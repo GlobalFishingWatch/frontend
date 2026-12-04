@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { OrthographicViewState } from '@deck.gl/core'
+import type { DeckProps, OrthographicViewState } from '@deck.gl/core'
 import { OrthographicView } from '@deck.gl/core'
 import DeckGL from '@deck.gl/react'
 import { _StatsWidget as StatsWidget } from '@deck.gl/widgets'
@@ -15,8 +15,17 @@ import styles from './charts.module.css'
 
 const VIEW = new OrthographicView({ id: '2d-scene', controller: false })
 const WRAPPER_STYLE = { position: 'absolute', top: 0, left: 0 } as const
+// With no layers the canvas stays mounted (see below) but must not catch pointer events
+// meant for the timeline underneath, as it did not exist before.
+const EMPTY_WRAPPER_STYLE = { ...WRAPPER_STYLE, pointerEvents: 'none' } as const
 
-const TimebarDeckglWrapper = ({ showDeckStats = false }: { showDeckStats?: boolean }) => {
+const TimebarDeckglWrapper = ({
+  showDeckStats = false,
+  deviceProps,
+}: {
+  showDeckStats?: boolean
+  deviceProps?: DeckProps['deviceProps']
+}) => {
   const { outerWidth, graphHeight } = useTimelineContext()
   const outerScale = useOuterScale()
   const origin = useTimebarTimeOrigin()
@@ -34,14 +43,18 @@ const TimebarDeckglWrapper = ({ showDeckStats = false }: { showDeckStats?: boole
     } as OrthographicViewState
   }, [outerScale, outerWidth, graphHeight, origin])
 
-  if (!outerWidth || !graphHeight || !layers.length) {
+  if (!outerWidth || !graphHeight) {
     return null
   }
 
   return (
-    <div style={WRAPPER_STYLE} className={cx(styles.charts, { [styles.loading]: loading })}>
+    <div
+      style={layers.length ? WRAPPER_STYLE : EMPTY_WRAPPER_STYLE}
+      className={cx(styles.charts, { [styles.loading]: loading })}
+    >
       <DeckGL
         views={VIEW}
+        deviceProps={deviceProps}
         viewState={viewState}
         layers={layers}
         width={outerWidth}

@@ -30,7 +30,7 @@ export function useValueKeys(
   const valueKeysHash = Array.isArray(valueKey) ? valueKey.join(',') : valueKey
   const valueKeys = useMemo(
     () => (Array.isArray(valueKey) ? valueKey : [valueKey]),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
     [valueKeysHash]
   )
   return valueKeys
@@ -73,6 +73,7 @@ type UseResponsiveVisualizationDataProps = {
   getIndividualData?: BaseResponsiveChartProps['getIndividualData']
   getIsIndividualSupported:
     typeof getIsIndividualBarChartSupported | typeof getIsIndividualTimeseriesSupported
+  onIndividualSupportedChange?: BaseResponsiveChartProps['onIndividualSupportedChange']
 }
 
 type AggregatedDataGetter = NonNullable<BaseResponsiveChartProps['getAggregatedData']>
@@ -227,6 +228,11 @@ export function useResponsiveVisualization(
       loadData({ width, height })
     }
   }, [width, height, loadData])
+
+  const { onIndividualSupportedChange } = params
+  useEffect(() => {
+    onIndividualSupportedChange?.(isIndividualSupported)
+  }, [isIndividualSupported, onIndividualSupportedChange])
 
   return useMemo(
     () => ({ ...dimensions, data, isIndividualSupported, individualItemSize }),

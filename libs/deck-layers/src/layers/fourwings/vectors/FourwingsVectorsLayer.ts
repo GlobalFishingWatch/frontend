@@ -6,22 +6,19 @@ import type { Feature } from 'geojson'
 
 import { DataviewCategory, DataviewType } from '@globalfishingwatch/api-types'
 import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
-import { getTimeRangeKey } from '@globalfishingwatch/deck-loaders'
 
 import { COLOR_TRANSPARENT } from '#config/colors.config'
 import { PICK_ONLY_LAYER_ID_SUFFIX } from '#config/layers.config'
 import { LayerGroup } from '#config/sort.config'
 import { HEATMAP_ID } from '#layers/fourwings/fourwings.config'
 import type {
-  FourwingsDeckSublayer,
-  FourwingsHeatmapPickingObject,
   FourwingsVectorDirection,
   FourwingsVectorsLayerProps,
 } from '#layers/fourwings/fourwings.types'
+import { getCellLayerFrames, getCellPickingInfo } from '#layers/fourwings/fourwings-tile.utils'
 import { FourwingsAggregationOperation } from '#layers/fourwings/heatmap/fourwings-heatmap.types'
 import {
   aggregateSublayerValues,
-  getIntervalFrames,
   getSublayersVisibleValuesHash,
   isSublayerValueVisible,
   sliceCellValues,
@@ -31,9 +28,24 @@ import { getLayerGroupOffset, hexToDeckColor } from '#utils'
 import type { VectorsLayerProps } from './VectorsLayer'
 import VectorsLayer from './VectorsLayer'
 
+type VectorMeasure = 'velocity' | 'direction'
+
+/** Where each measure lives in the cell: `index` is also its sublayer (u first, then v) */
+const VECTOR_MEASURES = {
+  velocity: {
+    index: 0,
+    values: 'velocities',
+    aggregationOperation: FourwingsAggregationOperation.Avg,
+  },
+  direction: {
+    index: 1,
+    values: 'directions',
+    aggregationOperation: FourwingsAggregationOperation.AvgDegrees,
+  },
+} as const
+
 export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerProps> {
   static layerName = 'FourwingsVectorsLayer'
-  timeRangeKey!: string
   startFrame!: number
   endFrame!: number
 
@@ -47,156 +59,74 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
     return this.props.sublayers?.find((sublayer) => sublayer.vector === vector)
   }
 
-  getPickingInfo = ({ info }: { info: PickingInfo<FourwingsFeature> }) => {
-    const {
-      id,
-      tile,
-      startTime,
-      endTime,
-      sublayers,
-      tilesCache,
-      category,
-      subcategory,
-      availableIntervals,
-    } = this.props
-
-    const { interval } = getIntervalFrames({
-      startTime,
-      endTime,
-      bufferedStart: tilesCache.bufferedStart,
-      availableIntervals,
-    })
-    const object: FourwingsHeatmapPickingObject = {
-      ...(info.object || ({} as FourwingsFeature)),
+  getPickingInfo = ({ info }: { info: PickingInfo<FourwingsFeature> }) =>
+    getCellPickingInfo({
+      info,
+      props: this.props,
       layerId: this.root.id,
-      category: category || DataviewCategory.Environment,
-      subcategory: subcategory || DataviewType.FourwingsVector,
-      id: id,
-      title: id,
-      tile: tile.index,
-      sublayers: sublayers as unknown as FourwingsDeckSublayer[],
-      startTime,
-      endTime,
-      interval,
-      visualizationMode: HEATMAP_ID,
-    }
-    if (info.object) {
-      object.sublayers = object.sublayers?.map((sublayer, i) => ({
-        ...sublayer,
-        value: info.object?.aggregatedValues?.[i],
-      }))
-      if (
-        !object.sublayers?.filter((sublayer) => isSublayerValueVisible(sublayer.value, sublayer))
-          .length
-      ) {
-        return { ...info, object: undefined }
-      }
-    }
-    return { ...info, object }
-  }
+      object: {
+        category: this.props.category || DataviewCategory.Environment,
+        subcategory: this.props.subcategory || DataviewType.FourwingsVector,
+        visualizationMode: HEATMAP_ID,
+      },
+    })
 
-  getVelocity = (feature: FourwingsFeature, { target }: { target: number }) => {
-    const { temporalAggregation } = this.props
+  /** Also stored in `aggregatedValues` at the measure's index, for picking */
+  _getVectorValue(feature: FourwingsFeature, measure: VectorMeasure) {
+    const { index, values: valuesKey, aggregationOperation } = VECTOR_MEASURES[measure]
+    const { properties } = feature
+    const values = properties[valuesKey]
+    let value = 0
+    if (this.props.temporalAggregation) {
+      value = values?.[0] ?? 0
+    } else if (values?.length) {
+      value =
+        aggregateSublayerValues(
+          sliceCellValues({
+            values,
+            startFrame: this.startFrame,
+            endFrame: this.endFrame,
+            startOffset: properties.startOffsets[index] ?? 0,
+          }),
+          aggregationOperation
+        ) ?? 0
+    }
     if (!feature.aggregatedValues) {
       feature.aggregatedValues = []
     }
-
-    // eslint-disable-next-line no-useless-assignment
-    let value = 0
-    if (temporalAggregation) {
-      value = feature.properties.velocities?.[0] ?? 0
-    } else {
-      value =
-        feature.properties.velocities &&
-        feature.properties.velocities.length > 0 &&
-        this.startFrame !== undefined &&
-        this.endFrame !== undefined
-          ? (aggregateSublayerValues(
-              sliceCellValues({
-                values: feature.properties.velocities,
-                startFrame: this.startFrame,
-                endFrame: this.endFrame,
-                startOffset: feature.properties.startOffsets[0] ?? 0,
-              }),
-              FourwingsAggregationOperation.Avg
-            ) ?? 0)
-          : 0
-    }
-    if (Array.isArray(feature.aggregatedValues)) {
-      feature.aggregatedValues[0] = value
-    }
-
-    if (value && !isSublayerValueVisible(value, this.getSublayerByVector('u'))) {
-      target = 0
-      return target
-    }
-
-    target = value
-
-    return target
+    feature.aggregatedValues[index] = value
+    return value
   }
 
-  getDirection = (feature: FourwingsFeature, { target }: { target: number }) => {
-    const { temporalAggregation } = this.props
-    if (!feature.aggregatedValues) {
-      feature.aggregatedValues = []
-    }
-
-    // eslint-disable-next-line no-useless-assignment
-    let value = 0
-    if (temporalAggregation) {
-      value = feature.properties.directions?.[0] ?? 0
-    } else {
-      value =
-        feature.properties.directions &&
-        feature.properties.directions.length > 0 &&
-        this.startFrame !== undefined &&
-        this.endFrame !== undefined
-          ? (aggregateSublayerValues(
-              sliceCellValues({
-                values: feature.properties.directions,
-                startFrame: this.startFrame,
-                endFrame: this.endFrame,
-                startOffset: feature.properties.startOffsets[1] ?? 0,
-              }),
-              FourwingsAggregationOperation.AvgDegrees
-            ) ?? 0)
-          : 0
-    }
-
-    feature.aggregatedValues[1] = value
-    target = value
-
-    return target
+  getVelocity = (feature: FourwingsFeature) => {
+    const value = this._getVectorValue(feature, 'velocity')
+    return value && !isSublayerValueVisible(value, this.getSublayerByVector('u')) ? 0 : value
   }
+
+  getDirection = (feature: FourwingsFeature) => this._getVectorValue(feature, 'direction')
 
   renderLayers() {
-    const {
-      data,
-      endTime,
-      startTime,
-      tilesCache,
-      highlightedFeatures,
-      availableIntervals,
-      sublayers,
-    } = this.props
+    const { data, endTime, startTime, tilesCache, highlightedFeatures, sublayers, tile } =
+      this.props
     const color = hexToDeckColor(sublayers?.[0]?.color || '#ffffff')
 
     if (!data || !tilesCache) {
       return []
     }
 
-    const { startFrame, endFrame } = getIntervalFrames({
-      startTime,
-      endTime,
-      bufferedStart: tilesCache.bufferedStart,
-      availableIntervals,
-    })
-
-    this.timeRangeKey = getTimeRangeKey(startFrame, endFrame)
+    const { startFrame, endFrame } = getCellLayerFrames(this.props)
     this.startFrame = startFrame
     this.endFrame = endFrame
 
+    // every visible tile renders this layer, so each draws only the highlighted cells of its own tile
+    const tileHighlightedFeatures = highlightedFeatures?.filter(
+      (f) =>
+        f.layerId === this.root.id &&
+        'tile' in f &&
+        f.tile.x === tile.index.x &&
+        f.tile.y === tile.index.y &&
+        f.tile.z === tile.index.z
+    )
     const vectorLayerProps: VectorsLayerProps<FourwingsFeature> = {
       id: `fourwings-vectors`,
       data,
@@ -216,8 +146,8 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
       billboard: false,
       antialiasing: true,
       getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.CustomLayer, params),
-      getVelocity: this.getVelocity as any,
-      getDirection: this.getDirection as any,
+      getVelocity: this.getVelocity,
+      getDirection: this.getDirection,
       maxVelocity: this.props.maxVelocity,
       getPosition: (d: FourwingsFeature) => {
         return [
@@ -241,7 +171,6 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
           material: false,
           _normalize: false,
           positionFormat: 'XY',
-          getPickingInfo: this.getPickingInfo,
           getFillColor: () => COLOR_TRANSPARENT,
           getPolygon: (d: FourwingsFeature) => d.coordinates,
           getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.HeatmapStatic, params),
@@ -254,7 +183,7 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
           pickable: false,
         })
       ),
-      ...(highlightedFeatures && highlightedFeatures?.length > 0
+      ...(tileHighlightedFeatures?.length
         ? [
             new VectorsLayer(
               this.props,
@@ -262,7 +191,7 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
                 ...vectorLayerProps,
                 pickable: false,
                 id: `fourwings-vectors-highlighted`,
-                data: highlightedFeatures,
+                data: tileHighlightedFeatures,
                 getVelocity: (d: FourwingsFeature) => d.aggregatedValues?.[0] || 0,
                 getDirection: (d: FourwingsFeature) => d.aggregatedValues?.[1] || 0,
               })
@@ -297,6 +226,6 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
   }
 
   getData(): FourwingsFeature[] {
-    return this.props.data as FourwingsFeature[]
+    return this.props.data
   }
 }

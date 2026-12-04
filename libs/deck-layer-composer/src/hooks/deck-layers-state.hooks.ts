@@ -72,7 +72,7 @@ export const useSetDeckLayerLoadedState = () => {
           const newLoadedState = {} as DeckLayerState
           currentLayers.forEach((layer) => {
             const hasCacheHash = 'cacheHash' in layer
-            const cacheHash = hasCacheHash && layer.cacheHash ? (layer.cacheHash as string) : ''
+            const cacheHash = hasCacheHash && layer.cacheHash ? layer.cacheHash : ''
             if (hasCacheHash && !cacheHash && loadedState[layer.id]) {
               newLoadedState[layer.id] = loadedState[layer.id]
               return
@@ -109,6 +109,12 @@ export const isDeckLayersLoadingAtom = atom((get) => {
 
 export const useIsDeckLayersLoading = () => {
   return useAtomValue(isDeckLayersLoadingAtom)
+}
+
+const hasDeckLayersAtom = atom((get) => Object.keys(get(deckLayersStateAtom)).length > 0)
+
+export const useHasDeckLayers = () => {
+  return useAtomValue(hasDeckLayersAtom)
 }
 
 export const useDeckLayerLoaded = (layerId?: string) => {

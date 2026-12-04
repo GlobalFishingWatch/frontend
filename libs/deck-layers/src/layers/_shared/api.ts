@@ -14,6 +14,12 @@ export const GFWMVTLoader = {
   mimeTypes: [...MVTLoader.mimeTypes, 'application/octet-stream'],
 } as unknown as typeof MVTLoader
 
+/**
+ * Pass this, never a new `[GFWMVTLoader]`: deck compares array props item by item even with
+ * `ignore: true`, so a new array every render invalidates every cached tile.
+ */
+export const GFW_MVT_LOADERS: (typeof MVTLoader)[] = [GFWMVTLoader]
+
 type FetchWithGFWAPIContext = {
   signal?: AbortSignal
   layer?: {
@@ -21,17 +27,6 @@ type FetchWithGFWAPIContext = {
       loaders?: unknown
       loadOptions?: unknown
     }
-  }
-}
-
-export function getFetchLoadOptions(extraOptions = {}) {
-  return {
-    fetch: {
-      headers: {
-        Authorization: `Bearer ${GFWAPI.token}`,
-      },
-      ...extraOptions,
-    },
   }
 }
 
@@ -94,6 +89,21 @@ function getResponseHeader({
   return value
 }
 
+/**
+ * `onTileError` message for a tile loaded with `fetchWithGFWAPI`, or `undefined` for a 404 (empty
+ * tile). HTTP failures carry the `status`, see `fetchWithGFWAPI`.
+ */
+export function getTileErrorMessage(error: Error & { status?: number }): string | undefined {
+  return error?.status === 404 ? undefined : error?.message
+}
+
+/** `onTileError` for a tile layer with no error state: an empty (404) tile is not an error */
+export function onTileError(error: Error) {
+  if (getTileErrorMessage(error)) {
+    console.error(error)
+  }
+}
+
 export async function fetchWithGFWAPI(
   url: string,
   { signal, layer }: FetchWithGFWAPIContext = {}
@@ -106,9 +116,19 @@ export async function fetchWithGFWAPI(
     method: 'GET',
     signal,
     responseType: 'default',
+  }).catch((error: unknown) => {
+    if (error instanceof Response) {
+      throw Object.assign(
+        new Error(`${error.status} ${error.statusText}`.trim(), { cause: error }),
+        {
+          status: error.status,
+        }
+      )
+    }
+    throw error
   })
 
-  const loaders = Array.isArray(layer?.props?.loaders) ? (layer.props.loaders as any[]) : []
+  const loaders = Array.isArray(layer?.props?.loaders) ? layer.props.loaders : []
   const loader = loaders[0]
 
   if (!loader) {

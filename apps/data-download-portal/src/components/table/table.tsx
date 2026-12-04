@@ -34,11 +34,11 @@ import {
 import type { RowComponentProps } from 'react-window'
 import { List } from 'react-window'
 import { useParams } from '@tanstack/react-router'
-import escapeRegExp from 'lodash/escapeRegExp'
 
 import { GFWAPI } from '@globalfishingwatch/api-client'
 import type { UserData } from '@globalfishingwatch/api-types'
 import { useLocalStorage } from '@globalfishingwatch/react-hooks'
+import { HighlightedText } from '@globalfishingwatch/ui-components'
 
 import IconArrowDown from '../../assets/icons/arrow-down.svg'
 import IconArrowUp from '../../assets/icons/arrow-up.svg'
@@ -153,18 +153,9 @@ type HighlightedCellProps = {
 }
 
 function HighlightedCell({ cell, state }: HighlightedCellProps) {
-  if (!state.globalFilter || !state.globalFilter.trim()) {
-    return <span>{cell.value}</span>
-  }
-  const regex = new RegExp(`(${escapeRegExp(state.globalFilter)})`, 'gi')
-  const parts = cell.value.split(regex)
   return (
     <span>
-      {parts
-        .filter((part) => part)
-        .map((part, i) =>
-          regex.test(part) ? <mark key={i}>{part}</mark> : <span key={i}>{part}</span>
-        )}
+      <HighlightedText text={cell.value} highlight={state.globalFilter} />
     </span>
   )
 }
@@ -187,28 +178,32 @@ function TableRowItem({
 }: RowComponentProps<TableRowItemProps>): React.ReactElement {
   const row = rows[index]
   prepareRow(row)
+  const { key: rowKey, ...rowProps } = row.getRowProps({ style })
   return (
-    <div {...row.getRowProps({ style })} key={row.id} className={styles.tr}>
-      {row.cells.map((cell: Cell<TableData>) => (
-        <div {...cell.getCellProps()} key={cell.column.id} className={styles.td} title={cell.value}>
-          {cell.column.id === 'name' ? (
-            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-            <div
-              onClick={() =>
-                row.canExpand
-                  ? row.toggleRowExpanded(!row.isExpanded)
-                  : logged && downloadSingleFile(cell.row.original.path)
-              }
-              style={{ cursor: 'pointer' }}
-              className={row.canExpand ? styles.folder : undefined}
-            >
-              {cell.render('Cell')}
-            </div>
-          ) : (
-            cell.render('Cell')
-          )}
-        </div>
-      ))}
+    <div key={rowKey} {...rowProps} className={styles.tr}>
+      {row.cells.map((cell: Cell<TableData>) => {
+        const { key: cellKey, ...cellProps } = cell.getCellProps()
+        return (
+          <div key={cellKey} {...cellProps} className={styles.td} title={cell.value}>
+            {cell.column.id === 'name' ? (
+              // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
+              <div
+                onClick={() =>
+                  row.canExpand
+                    ? row.toggleRowExpanded(!row.isExpanded)
+                    : logged && downloadSingleFile(cell.row.original.path)
+                }
+                style={{ cursor: 'pointer' }}
+                className={row.canExpand ? styles.folder : undefined}
+              >
+                {cell.render('Cell')}
+              </div>
+            ) : (
+              cell.render('Cell')
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -218,6 +213,10 @@ type TableProps = {
   data: TableData[]
   logged: boolean
   user: UserData | null
+}
+
+function SelectionCell({ row }: any) {
+  return <IndeterminateCheckbox {...row.getToggleRowSelectedProps()} />
 }
 
 function Table({ columns, data, logged, user }: TableProps) {
@@ -261,9 +260,7 @@ function Table({ columns, data, logged, user }: TableProps) {
           id: 'selection',
           width: 20,
           Header: () => '',
-          Cell: ({ row }: any) => {
-            return <IndeterminateCheckbox {...row.getToggleRowSelectedProps()} />
-          },
+          Cell: SelectionCell,
         },
         ...columns,
       ])
@@ -365,46 +362,45 @@ function Table({ columns, data, logged, user }: TableProps) {
         </div>
 
         <div>
-          {headerGroups.map((headerGroup, index) => (
-            <div
-              {...(headerGroup as ExtendedHeaderGroup).getHeaderGroupProps()}
-              key={`${headerGroup.id}-${index}`}
-            >
-              {headerGroup.headers.map((column) => {
-                const extendedColumn = column as ExtendedHeaderGroup
-                const sortByProps = extendedColumn.getSortByToggleProps?.() || {}
-                return (
-                  <div
-                    {...column.getHeaderProps(sortByProps)}
-                    key={column.id}
-                    className={styles.th}
-                  >
-                    {column.id !== 'selection' && column.id !== 'name' && (
-                      <div
-                        {...extendedColumn.getResizerProps()}
-                        className={`${styles.resizer} ${extendedColumn.isResizing ? styles.isResizing : ''}`}
-                      />
-                    )}
-                    {column.render('Header')}
+          {headerGroups.map((headerGroup) => {
+            const { key: headerGroupKey, ...headerGroupProps } = (
+              headerGroup as ExtendedHeaderGroup
+            ).getHeaderGroupProps()
+            return (
+              <div key={headerGroupKey} {...headerGroupProps}>
+                {headerGroup.headers.map((column) => {
+                  const extendedColumn = column as ExtendedHeaderGroup
+                  const sortByProps = extendedColumn.getSortByToggleProps?.() || {}
+                  const { key: headerKey, ...headerProps } = column.getHeaderProps(sortByProps)
+                  return (
+                    <div key={headerKey} {...headerProps} className={styles.th}>
+                      {column.id !== 'selection' && column.id !== 'name' && (
+                        <div
+                          {...extendedColumn.getResizerProps()}
+                          className={`${styles.resizer} ${extendedColumn.isResizing ? styles.isResizing : ''}`}
+                        />
+                      )}
+                      {column.render('Header')}
 
-                    {column.id !== 'selection' && (
-                      <span className={styles.sort}>
-                        {extendedColumn.isSorted ? (
-                          extendedColumn.isSortedDesc ? (
-                            <IconArrowDown />
+                      {column.id !== 'selection' && (
+                        <span className={styles.sort}>
+                          {extendedColumn.isSorted ? (
+                            extendedColumn.isSortedDesc ? (
+                              <IconArrowDown />
+                            ) : (
+                              <IconArrowUp />
+                            )
                           ) : (
-                            <IconArrowUp />
-                          )
-                        ) : (
-                          ''
-                        )}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          ))}
+                            ''
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })}
         </div>
         <div {...getTableBodyProps()} style={{ height: 500 }}>
           <List

@@ -61,17 +61,9 @@ export const deckToHexColor = ([r, g, b]: Color) => {
   return '#' + componentToHex(r) + componentToHex(g) + componentToHex(b)
 }
 
-export const deckToRgbaColor = ([r, g, b, a]: Color) => {
-  return `rgba(${r},${g}, ${b}, ${a ? a : 1})`
-}
-
 export function colorToVec(c: number) {
   return parseFloat((c / 255).toFixed(2))
 }
-export const deckToVecColor = ([r, g, b, a]: Color) => {
-  return `vec4(${colorToVec(r)}, ${colorToVec(g)}, ${colorToVec(b)}, ${a ? colorToVec(a) : 1})`
-}
-
 export const rgbaStringToComponents = (color: string): [number, number, number, number] | [] => {
   if (!color) return []
   const rgba = color.match(/[.?\d]+/g)

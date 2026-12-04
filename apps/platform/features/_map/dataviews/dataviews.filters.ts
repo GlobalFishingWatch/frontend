@@ -15,6 +15,7 @@ import {
   datasetHasFilterAllowed,
   getDatasetFilterItem,
   getDatasetFiltersAllowed,
+  getDatasetSource,
 } from '@globalfishingwatch/datasets-client'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import type { MultiSelectOption } from '@globalfishingwatch/ui-components'
@@ -23,7 +24,7 @@ import { getActiveDatasetsInDataview } from 'features/_map/datasets/datasets.uti
 import i18n, { t } from 'features/i18n/i18n'
 import { formatI18nNumber } from 'features/i18n/i18nNumber.utils'
 import { getFlags, getFlagsByIds } from 'utils/flags'
-import { getVesselGearTypeLabel, getVesselShipTypeLabel } from 'utils/info'
+import { formatInfoField, getVesselGearTypeLabel, getVesselShipTypeLabel } from 'utils/info'
 import { getPorts, getPortsByIds } from 'utils/ports'
 import { sortFields } from 'utils/shared'
 
@@ -198,7 +199,9 @@ export const getCommonFiltersInDataview = (
   if (filter === 'flag') {
     return getFlags()
   } else if (filter === 'next_port_id') {
-    return getPorts()
+    // AIS events list AIS ports, VMS events VMS ports; a mixed selection lists them all
+    const sources = uniq(activeDatasets?.map((d) => getDatasetSource(d.id)) || [])
+    return getPorts(sources.length === 1 ? sources[0] : undefined)
   } else if (filter === 'vessel-groups') {
     if (activeDatasets?.every((d) => getDatasetFiltersAllowed(d)?.includes(filter))) {
       if (isGuestUser) {
@@ -248,11 +251,17 @@ export const getCommonFiltersInDataview = (
           label += ' (Experimental)'
         }
         if (label === field) {
+          const isShiptypeEventsFilter =
+            // workaround needed because events datasets are using `type` as filter inestead of vessel_type like presence
+            activeDatasets?.some((dataset) => dataset.id?.includes('events')) && filter === 'type'
           if (filter === 'geartypes' || filter === 'geartype') {
             // There is an fixed list of gearTypes independant of the dataset
             label = getVesselGearTypeLabel({ geartypes: field as string })
-          } else if (filter === 'vessel_type' || filter === 'shiptypes') {
+          } else if (isShiptypeEventsFilter || filter === 'vessel_type' || filter === 'shiptypes') {
             label = getVesselShipTypeLabel({ shiptypes: field as string })
+          } else if (filter === 'fleet_code') {
+            // Dataset i18n wins when present; otherwise reuse the vessel profile's vessel.fleetCodes
+            label = formatInfoField(field.toString(), 'fleetCode') as string
           } else if (
             dataview.category !== DataviewCategory.Context &&
             filter !== 'vessel_id' &&

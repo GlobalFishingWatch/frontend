@@ -40,7 +40,8 @@ export function resolvePMTilesDatasetTilesUrl(dataview: ResolvedDataviewInstance
 }
 
 export const resolveDeckBasemapLabelsLayerProps: DeckResolverFunction<BaseMapLabelsLayerProps> = (
-  dataview
+  dataview,
+  globalConfig
 ) => {
   const tilesUrl = resolvePMTilesDatasetTilesUrl(dataview)
   return {
@@ -49,6 +50,7 @@ export const resolveDeckBasemapLabelsLayerProps: DeckResolverFunction<BaseMapLab
     category: dataview.category!,
     visible: dataview.config?.visible ?? true,
     locale: dataview.config?.locale,
+    labelSizeScale: globalConfig?.labelSizeScale,
   }
 }
 
@@ -68,8 +70,8 @@ export const resolveDeckBasemapImageLayerProps: DeckResolverFunction<BaseMapImag
   return {
     id: dataview.id,
     visible: dataview.config?.visible ?? true,
-    tileSize: dataview.config?.tileSize as number,
-    tilesUrl: tilesUrl as string,
-    maxZoom: dataview.config?.maxZoom as number,
+    tileSize: dataview.config?.tileSize,
+    tilesUrl: tilesUrl,
+    maxZoom: dataview.config?.maxZoom,
   }
 }

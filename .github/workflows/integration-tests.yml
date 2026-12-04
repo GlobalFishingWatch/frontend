@@ -1,5 +1,9 @@
 name: Integration Tests
 
+# Lib unit tests run as `test`. The platform vitest suite runs as `integration-ci`, which the
+# @nx/vitest plugin splits into one `integration-ci--<file>` task per spec. All of them are
+# run on the runner, one spec at a time. Nx Cloud is disabled (NX_NO_CLOUD): no distributed workers.
+# Task results are cached per PR by the nx-cache action.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, closed]
@@ -11,30 +15,34 @@ concurrency:
 jobs:
   integration-tests:
     name: Run Integration Tests
-    if: github.event.action != 'closed' && github.event.pull_request.draft == false
+    # Dependabot runs get no repository secrets (only the separate Dependabot store), so skip them
+    # Crowdin's translation PRs (i18n_dev) only touch locale JSON
+    if: github.head_ref != 'i18n_dev' && github.event.action != 'closed' && github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
-      pull-requests: write
+      contents: read
+    # Job-level so every nx step skips Nx Cloud (nxCloudId in nx.json)
+    env:
+      NX_NO_CLOUD: 'true'
+      CI: '1'
+      VITE_API_GATEWAY: https://gateway.api.${{ github.event.pull_request.base.ref == 'main' && 'staging' || 'dev' }}.globalfishingwatch.org
+      VITE_WORKSPACE_ENV: development
 
     steps:
-      - name: Notify the developer about integration tests running
-        uses: marocchino/sticky-pull-request-comment@v3
-        with:
-          message: |
-            ## ⏳ Integration tests are running...
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          fetch-depth: 100
-      - name: Fetch base branch
-        run: git fetch origin ${{ github.event.pull_request.base.ref }} --depth=100
+          # Full history so nx affected always finds the merge base with the PR's base branch
+          fetch-depth: 0
+          filter: tree:0
 
-      # --- Setting up dependencies and cache ---------------------------------
+      # --- Setting up dependencies -------------------------------------------
 
       - name: Setup pnpm
         uses: pnpm/setup@v3
         with:
           install: false # the explicit --frozen-lockfile step below owns installing
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -43,119 +51,91 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Cache Nx computation
-        uses: actions/cache@v6
+      # A PR's caches are visible only to that PR, so each push restores the previous push's
+      # results. Tasks whose inputs did not change come from the cache. A failed job still saves
+      # the specs that passed.
+      - name: Nx cache
+        uses: ./.github/actions/nx-cache
         with:
-          path: .nx/cache
-          key: ${{ runner.os }}-nx-${{ hashFiles('pnpm-lock.yaml', 'nx.json') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-nx-${{ hashFiles('pnpm-lock.yaml', 'nx.json') }}-
-            ${{ runner.os }}-nx-
+          key: nx-integration-tests
 
-      # Guards two separate import graphs: the eagerly-registered slices, and routes/_platform.tsx (the
-      # layout every page renders under). deck.gl and friends must not be statically reachable from
-      # either, or the landing page and /user pay for the map in their entry chunk.
-      # Deliberately not continue-on-error — a regression here is silent in every other check.
-      - name: Check store import graph
-        run: pnpm exec nx run platform:check-store-graph
+      - name: Check load boundaries
+        run: pnpm exec nx affected -t check-load-boundaries --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD
 
+      # Recordings made locally reach a PR with no other check. A grep over ~10 MB, so it always
+      # runs. The test user's email is only checked where secrets are available (not on forks).
+      - name: Check recorded API responses for private data
+        env:
+          TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+        run: apps/platform/scripts/check-recordings.sh
+
+      # Release QA features list: 🧪 marks must match the platform-e2e feature() annotations, and
+      # every apps/platform/features folder must map to a list section. Plain node, under a second.
+      - name: Check release QA features list
+        run: pnpm exec nx features-list platform-e2e
+
+      # Only the platform suite needs a browser (lib tests run in jsdom/node). Task-based affected
+      # (`-t`) selects a target only when its inputs changed, so a PR that does not touch what
+      # platform's specs read skips it.
+      - name: Detect affected tests
+        id: affected
+        run: |
+          AFFECTED="--affected --base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD --json"
+          platform=$(pnpm exec nx show projects -t integration-ci $AFFECTED)
+          libs=$(pnpm exec nx show projects -t test $AFFECTED)
+          echo "platform=$([ "$platform" = "[]" ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+          echo "libs=$([ "$libs" = "[]" ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+          echo "Affected: platform $platform, libs $libs"
+
+      # --- Browser -----------------------------------------------------------
+      # No login: the platform specs replay recorded API responses with a fake token
+      # (apps/platform/test/utils/network/mock-network.ts). Logging in here also invalidated the
+      # token of any e2e run using the same test user.
       - name: Cache Playwright browsers
+        if: steps.affected.outputs.platform == 'true'
         id: playwright-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        if: steps.affected.outputs.platform == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
 
       # --- Running tests -----------------------------------------------------
 
+      # Two commands, so libs keep full parallelism while integration-ci runs one spec at a time.
+      # --parallel=1 runs one spec at a time, so the specs share one browser profile and its tile
+      # cache (see vitest.config.ts).
       - name: Run affected tests
         id: run-tests
+        if: steps.affected.outputs.platform == 'true' || steps.affected.outputs.libs == 'true'
         run: |
           set -euo pipefail
-          pnpm exec nx affected \
-            --target=test \
-            --exclude='*-e2e' \
-            --parallel=4 \
-            --output-style=stream \
-            --base=origin/${{ github.event.pull_request.base.ref }} \
-            --head=HEAD 2>&1 \
-            | tee test-output.txt
+          AFFECTED="--base=origin/${{ github.event.pull_request.base.ref }} --head=HEAD --output-style=static"
+          status=0
+          if [ "${{ steps.affected.outputs.libs }}" = "true" ]; then
+            pnpm exec nx affected -t test $AFFECTED 2>&1 | tee -a test-output.txt || status=1
+          fi
+          if [ "${{ steps.affected.outputs.platform }}" = "true" ]; then
+            pnpm exec nx affected -t integration-ci --parallel=1 $AFFECTED 2>&1 | tee -a test-output.txt || status=1
+          fi
+          exit $status
         env:
-          VITE_API_GATEWAY: https://gateway.api.${{ github.event.pull_request.base.ref == 'main' && 'staging' || 'dev' }}.globalfishingwatch.org
-          VITE_WORKSPACE_ENV: development
-          CI: '1'
           NX_DAEMON: 'false'
-          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-          NODE_OPTIONS: --trace-warnings
-          TEST_CHROME_ONLY: 'true'
-          TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          # Nx refuses atomized tasks (integration-ci--*) when Nx Cloud is off ("should only be run
+          # with Nx Cloud"). Running them serially on the runner is intended, so skip that check.
+          NX_SKIP_ATOMIZER_VALIDATION: 'true'
 
-      - name: Parse test results
+      # Without Nx Cloud there is no per-task summary table to parse, so report the step outcome.
+      - name: Write test summary
         if: always()
         run: |
-          sed 's/\x1b\[[0-9;]*[a-zA-Z]//g; s/\x1b\[[?][0-9]*[a-zA-Z]//g' test-output.txt | awk '
-            # With --parallel and --output-style=stream, Nx prefixes each line as:
-            #   "project-name: <log line>"
-            # We track which targets are :test targets, accumulate output per-project
-            # using the prefix, and detect pass/fail per project.
-            /^> nx run / {
-              # $4 is e.g. "platform:test" — split to get just the project name
-              split($4, parts, ":")
-              proj = parts[1]
-              if (parts[2] == "test") {
-                is_test_target[proj] = 1
-                failed[proj] = 1
-              }
-            }
-            {
-              # Match lines prefixed by a known project: "proj-name: ..."
-              if (match($0, /^([a-zA-Z0-9_-]+): /, arr)) {
-                proj = arr[1]
-                if (is_test_target[proj]) {
-                  line = substr($0, length(proj) + 3)
-                  output[proj] = (output[proj] == "" ? line : output[proj] "\n" line)
-                  if (/Tests +[0-9]+ passed/ && !/failed/) failed[proj] = 0
-                }
-              }
-            }
-            END {
-              print "## Test Results\n"
-              pass_count = 0
-              fail_count = 0
-              for (proj in is_test_target) {
-                if (!is_test_target[proj]) continue
-                status = (failed[proj] ? "❌" : "✅")
-                printf "<details>\n<summary>%s %s:test</summary>\n\n```\n%s\n```\n\n</details>\n\n", status, proj, output[proj]
-                if (failed[proj]) fail_count++; else pass_count++
-              }
-              if (pass_count == 0 && fail_count == 0) {
-                printf "---\n**Summary:** No tests were run\n"
-              } else {
-                printf "---\n**Summary:** %d passed, %d failed\n", pass_count, fail_count
-              }
-            }
-          ' >> summary.md
-
-      - name: Comment on PR with test results
-        if: always()
-        uses: marocchino/sticky-pull-request-comment@v3
-        with:
-          path: summary.md
-
-  update-comment-on-cancel:
-    name: Update comment on cancellation
-    runs-on: ubuntu-latest
-    needs: integration-tests
-    if: cancelled()
-    permissions:
-      pull-requests: write
-    steps:
-      - name: Update sticky comment to cancelled
-        uses: marocchino/sticky-pull-request-comment@v3
-        with:
-          message: |
-            ## 🚫 Integration tests were cancelled
+          {
+            echo -e "## Test Results\n"
+            case "${{ steps.run-tests.outcome }}" in
+              success) echo "All affected tests passed" ;;
+              failure) echo "Some tests failed, see the job log" ;;
+              *) echo "No tests were run" ;;
+            esac
+          } >> "$GITHUB_STEP_SUMMARY"

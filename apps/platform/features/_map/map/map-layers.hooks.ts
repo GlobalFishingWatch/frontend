@@ -24,8 +24,9 @@ import {
   selectDetectionsMergedDataviewId,
 } from 'features/_map/dataviews/selectors/dataviews.selectors'
 import { useTimebarTracksGraphExtent } from 'features/_map/map/timebar-graph.hooks'
-import { useTimerangeConnect } from 'features/_map/timebar/timebar.hooks'
 import { selectRealTimeTimerange } from 'features/_map/timebar/timebar.selectors'
+import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { useSetFourwingsVisualizationMode } from 'features/_map/workspace/activity/activity.hooks'
 import {
   selectActivityVisualizationMode,
   selectBivariateDataviews,
@@ -47,7 +48,6 @@ import {
 import { selectReportHotspotArea } from 'features/_reports/reports.config.selectors'
 import { hotspotGeometryAtom } from 'features/_reports/reports-hotspot.hooks'
 import { selectDebugOptions } from 'features/debug/debug.slice'
-import { useReplaceQueryParams } from 'router/routes.hook'
 import {
   selectIsAnyReportLocation,
   selectIsIndexLocation,
@@ -56,6 +56,7 @@ import {
 } from 'router/routes.selectors'
 import { AsyncReducerStatus } from 'utils/async-slice'
 
+import { selectLabelSizeScale } from './controls/screenshot.slice'
 import { useDrawLayerInstance } from './overlays/draw/draw.hooks'
 import { usePendingDrawOverlayLayer } from './overlays/draw/draw-pending.hooks'
 import { useMapRulerInstance } from './overlays/rulers/rulers.hooks'
@@ -83,7 +84,7 @@ export const useActivityDataviewId = (dataview: UrlDataviewInstance) => {
 
 export const useGlobalConfigConnect = () => {
   const { start, end } = useTimerangeConnect()
-  const { replaceQueryParams } = useReplaceQueryParams()
+  const setFourwingsVisualizationMode = useSetFourwingsVisualizationMode()
   const { t } = useTranslation()
   const isWorkspace = useSelector(selectIsWorkspaceLocation)
   const showTimeComparison = useSelector(selectShowTimeComparison)
@@ -101,6 +102,7 @@ export const useGlobalConfigConnect = () => {
   const isAnyReportLocation = useSelector(selectIsAnyReportLocation)
   const skipColorDomainSampling = useSelector(selectSkipColorDomainSampling)
   const timeMode = useSelector(selectTimeMode)
+  const labelSizeScale = useSelector(selectLabelSizeScale)
 
   const onPositionsMaxPointsError = useCallback(
     (layer: FourwingsLayer) => {
@@ -108,8 +110,7 @@ export const useGlobalConfigConnect = () => {
         layer.props.category === DataviewCategory.Activity ||
         layer.props.category === DataviewCategory.Detections
       ) {
-        const categoryQueryParam = `${layer.props.category}VisualizationMode`
-        replaceQueryParams({ [categoryQueryParam]: HEATMAP_ID })
+        setFourwingsVisualizationMode(layer.props.category, HEATMAP_ID)
         if (isWorkspace) {
           toast(
             t((t) => t.toasts.maxPointsVisualizationExceeded),
@@ -120,7 +121,7 @@ export const useGlobalConfigConnect = () => {
         }
       }
     },
-    [isWorkspace, replaceQueryParams, t]
+    [isWorkspace, setFourwingsVisualizationMode, t]
   )
 
   return useMemo(() => {
@@ -151,6 +152,7 @@ export const useGlobalConfigConnect = () => {
           : 'track',
       visibleEvents,
       timeMode,
+      labelSizeScale,
     }
     if (showTimeComparison && timeComparisonValues) {
       globalConfig = {
@@ -178,6 +180,7 @@ export const useGlobalConfigConnect = () => {
     timeComparisonValues,
     timeMode,
     realTimeTimerange,
+    labelSizeScale,
   ])
 }
 

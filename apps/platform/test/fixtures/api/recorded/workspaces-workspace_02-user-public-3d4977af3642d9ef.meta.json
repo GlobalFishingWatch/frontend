@@ -1,0 +1,9 @@
+{
+  "method": "GET",
+  "key": "GET /v3/workspaces/workspace_02-user-public [x-workspace-password #c2ce2b48]",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": "json"
+}

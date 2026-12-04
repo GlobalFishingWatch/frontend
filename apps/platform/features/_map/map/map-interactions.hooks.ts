@@ -20,10 +20,6 @@ import {
 import type {
   DeckLayerInteractionPickingInfo,
   DeckLayerPickingObject,
-  FourwingsClusterPickingObject,
-  FourwingsHeatmapPickingObject,
-  FourwingsPositionsPickingObject,
-  VesselEventPickingObject,
 } from '@globalfishingwatch/deck-layers'
 
 import { getIsBQEditorDataset } from 'features/_map/datasets/datasets.utils'
@@ -43,7 +39,9 @@ import {
   interactionPromisesAtom,
   useCancelInteractionPromises,
 } from 'features/_map/map/map-interactions.atoms'
+import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
 import { useMapAnnotation } from 'features/_map/map/overlays/annotations/annotations.hooks'
+import { drawLayerInstanceAtom } from 'features/_map/map/overlays/draw/draw.hooks'
 import { useMapErrorNotification } from 'features/_map/map/overlays/error-notification/error-notification.hooks'
 import { overlaysCursorAtom } from 'features/_map/map/overlays/overlays-hooks'
 import useRulers from 'features/_map/map/overlays/rulers/rulers.hooks'
@@ -53,13 +51,13 @@ import { useVesselProfileScrollToEvent } from 'features/_vessels/vessel/activity
 import type { ActivityEvent } from 'features/_vessels/vessel/activity/vessels-activity.selectors'
 import { trackEvent } from 'features/app/analytics.hooks'
 import { useAppDispatch } from 'features/app/app.hooks'
+import { selectDebugOptions } from 'features/debug/debug.slice'
 import { setHintDismissed } from 'features/hints/hints.slice'
 import type { RootState } from 'reducers'
 import { useAppSearch, useReplaceQueryParams } from 'router/routes.hook'
 import type { Bbox } from 'types'
 
 import { useMapRulersDrag } from './overlays/rulers/rulers-drag.hooks'
-import type { SliceExtendedClusterPickingObject } from './map.slice'
 import {
   fetchClusterEventThunk,
   fetchHeatmapInteractionThunk,
@@ -77,12 +75,13 @@ import {
   getNewClickedFeatures,
   getSliceInteractionEvent,
   getUpdatedClickedFeatures,
+  isRulerLayerLabel,
   isRulerLayerPoint,
   isTilesClusterLayer,
   isTilesClusterLayerCluster,
   isTrackSegment,
 } from './map-interaction.utils'
-import { useMapViewport, useSetMapCoordinates } from './map-viewport.hooks'
+import { useMapViewport } from './map-viewport.hooks'
 
 export const SUBLAYER_INTERACTION_TYPES_WITH_VESSEL_INTERACTION = [
   DataviewCategory.Activity,
@@ -124,8 +123,9 @@ const useInteractionHandlers = () => {
         return
       }
       // get temporal grid clicked features and order them by sublayerindex
-      const heatmapFeatures = (event.features as FourwingsHeatmapPickingObject[]).filter(
-        (feature) => {
+      const heatmapFeatures = event.features
+        .filter((f) => f.kind === 'fourwings-cell')
+        .filter((feature) => {
           const isBigQueryFeature = feature?.layerId?.startsWith(BIG_QUERY_4WINGS_PREFIX)
           if (isBigQueryFeature) {
             const dataset = activityDataviews.find((d) => d.id === feature.layerId)?.datasets?.[0]
@@ -133,10 +133,7 @@ const useInteractionHandlers = () => {
             return isBigQueryFeatureWithVessels
           }
 
-          if (
-            feature?.sublayers?.every((sublayer) => !sublayer.visible) ||
-            feature.visualizationMode === 'positions'
-          ) {
+          if (feature?.sublayers?.every((sublayer) => !sublayer.visible)) {
             return false
           }
           const hasVesselInteraction = SUBLAYER_INTERACTION_TYPES_WITH_VESSEL_INTERACTION.includes(
@@ -147,8 +144,7 @@ const useInteractionHandlers = () => {
             feature.subcategory === DataviewType.HeatmapAnimated ||
             feature.subcategory === DataviewType.HeatmapStatic
           return hasVesselInteraction && isHeatmap
-        }
-      )
+        })
 
       if (heatmapFeatures?.length) {
         dispatch(setHintDismissed('clickingOnAGridCellToShowVessels'))
@@ -169,18 +165,16 @@ const useInteractionHandlers = () => {
       if (!event?.features) {
         return
       }
-      const positionFeatures = (event.features as FourwingsPositionsPickingObject[]).filter(
-        (feature) => {
+      const positionFeatures = event.features
+        .filter((f) => f.kind === 'fourwings-position')
+        .filter((feature) => {
           if (feature?.sublayers?.every((sublayer) => !sublayer.visible)) {
             return false
           }
-          const hasVesselInteraction = SUBLAYER_INTERACTION_TYPES_WITH_VESSEL_INTERACTION.includes(
+          return SUBLAYER_INTERACTION_TYPES_WITH_VESSEL_INTERACTION.includes(
             feature.category as DataviewCategory
           )
-          const isPositions = feature.visualizationMode === 'positions'
-          return hasVesselInteraction && isPositions
-        }
-      )
+        })
       const realTimeFeatures = positionFeatures.filter((feature) => {
         const dataview = activityDataviews.find((d) => d.id === feature.layerId)
         return dataview ? isRealTimeDataview(dataview) : false
@@ -202,16 +196,16 @@ const useInteractionHandlers = () => {
       if (!event?.features) {
         return
       }
-      const tileClusterFeature = event.features.find(
-        (f) => f.category === DataviewCategory.Events && isTilesClusterLayer(f)
-      ) as SliceExtendedClusterPickingObject
+      const tileClusterFeature = event.features
+        .filter((f) => f.kind === 'fourwings-cluster')
+        .find((f) => f.category === DataviewCategory.Events && isTilesClusterLayer(f))
 
       if (tileClusterFeature) {
         if (!getAreClusterTilesLoading(eventsDataviews)) {
           const dataset = eventsDataviews?.find((d) => d.id === tileClusterFeature?.layerId)
             ?.datasets?.[0]
           if (!getIsBQEditorDataset(dataset!)) {
-            const eventsPromise = dispatch(fetchClusterEventThunk(tileClusterFeature as any))
+            const eventsPromise = dispatch(fetchClusterEventThunk(tileClusterFeature))
             setInteractionPromises((prev) => ({
               ...prev,
               events: eventsPromise as InteractionPromise,
@@ -228,10 +222,7 @@ const useInteractionHandlers = () => {
       if (!event?.features) {
         return
       }
-      const vesselEventFeature = event.features.find(
-        (f) =>
-          f.category === DataviewCategory.Vessels && f.subcategory === DataviewType.VesselEvents
-      ) as VesselEventPickingObject
+      const vesselEventFeature = event.features.find((f) => f.kind === 'vessel-event')
 
       if (vesselEventFeature) {
         const eventType = setEventGroup({
@@ -265,7 +256,7 @@ export const useClickedEventConnect = () => {
   const fitMapBounds = useMapFitBounds()
   const { isMapAnnotating, addMapAnnotation } = useMapAnnotation()
   const { isErrorNotificationEditing, addErrorNotification } = useMapErrorNotification()
-  const { rulersEditing, onRulerMapClick } = useRulers()
+  const { rulersEditing, onRulerMapClick, toggleRulersUnit } = useRulers()
   const getAreClusterTilesLoading = useGetAreClusterTilesLoading()
   const { replaceQueryParams } = useReplaceQueryParams()
   const {
@@ -297,6 +288,10 @@ export const useClickedEventConnect = () => {
         onRulerMapClick([deckEvent.longitude, deckEvent.latitude])
         return
       }
+      if (deckEvent.features?.some(isRulerLayerLabel)) {
+        toggleRulersUnit()
+        return
+      }
       // TODO: identify if clicked on a track correction overlay and return to stop propagation from opening events popup
       const event = getSliceInteractionEvent(deckEvent)
 
@@ -304,9 +299,9 @@ export const useClickedEventConnect = () => {
         const analyticsEvent = getAnalyticsEvent(feature)
         trackEvent(analyticsEvent as any)
       })
-      const clusterFeature = event?.features?.find(
-        (f) => (f as FourwingsClusterPickingObject).category === DataviewCategory.Events
-      ) as FourwingsClusterPickingObject
+      const clusterFeature = event?.features
+        ?.filter((f) => f.kind === 'fourwings-cluster')
+        .find((f) => f.category === DataviewCategory.Events)
 
       if (clusterFeature) {
         if (getAreClusterTilesLoading(eventsDataviews)) {
@@ -381,6 +376,7 @@ export const useClickedEventConnect = () => {
       addMapAnnotation,
       addErrorNotification,
       onRulerMapClick,
+      toggleRulersUnit,
       getAreClusterTilesLoading,
       eventsDataviews,
       setMapCoordinates,
@@ -603,9 +599,7 @@ export const useRefreshClickedEvent = () => {
   )
 }
 
-// Long enough for a cold tile load on a slow connection. On timeout we give up rather than pick
-// into half-loaded layers, which would show a partial popup the sharer never saw.
-const RESTORE_PICK_TIMEOUT = 10000
+const RESTORE_PICK_TIMEOUT = 30000
 
 /**
  * Rebuilds the clicked popup from the coordinates in the URL, so a clicked cell survives a reload
@@ -676,7 +670,7 @@ export const useClickedEventUrlSync = () => {
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [coordinatesKey, deckMap, mapViewport])
 }
 
@@ -737,6 +731,7 @@ export const useMapHoverCoordinates = () => {
 
 export const useMapMouseClick = () => {
   const getPickingInteraction = useGetPickingInteraction()
+  const { logClickedFeatures } = useSelector(selectDebugOptions)
   const { isMapDrawing } = useMapDrawConnect()
   const { dispatchClickedEvent } = useClickedEventConnect()
 
@@ -751,6 +746,9 @@ export const useMapMouseClick = () => {
         return false
       }
       const clickInteraction = getPickingInteraction(info, 'click')
+      if (logClickedFeatures) {
+        console.log('[debug] clicked features:', clickInteraction?.features)
+      }
       if (clickInteraction?.features?.length === 1 && info.object?.interactionType === 'segment') {
         return
       }
@@ -758,7 +756,7 @@ export const useMapMouseClick = () => {
         dispatchClickedEvent(clickInteraction)
       }
     },
-    [dispatchClickedEvent, getPickingInteraction, isMapDrawing]
+    [dispatchClickedEvent, getPickingInteraction, isMapDrawing, logClickedFeatures]
   )
 
   return onMapClick
@@ -780,21 +778,27 @@ export const useMapCursor = () => {
       if (overlaysCursor) {
         return overlaysCursor
       }
+      const drawLayer = store.get(drawLayerInstanceAtom)?.instance
+      if (drawLayer) {
+        return drawLayer.getCursor({ isDragging })
+      }
       if (features?.some(isRulerLayerPoint)) {
         return 'move'
       }
+      if (features?.some(isRulerLayerLabel)) {
+        return 'pointer'
+      }
       if (features?.some(isTilesClusterLayer)) {
         // Mirrors useClickedEventConnect: 'default' clusters always zoom on click
-        const isCluster = (features as FourwingsClusterPickingObject[]).some(
+        const clusterFeatures = features.filter((f) => f.kind === 'fourwings-cluster')
+        const isCluster = clusterFeatures.some(
           (f) =>
             isTilesClusterLayerCluster(f) &&
             (f.expansionBounds !== undefined ||
               f.expansionZoom !== undefined ||
               f.clusterMode === 'default')
         )
-        const isCountryClusterMode = (features as FourwingsClusterPickingObject[]).some(
-          (f) => f.clusterMode === 'country'
-        )
+        const isCountryClusterMode = clusterFeatures.some((f) => f.clusterMode === 'country')
         if (getAreClusterTilesLoading(eventsDataviews)) {
           return 'wait'
         }

@@ -1,29 +1,32 @@
 import type { DefaultProps, LayerContext, PickingInfo } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
-import type { DataFilterExtensionProps } from '@deck.gl/extensions'
 import { ClipExtension, DataFilterExtension } from '@deck.gl/extensions'
 import type {
   _Tile2DHeader as Tile2DHeader,
   GeoBoundingBox,
   TileLayerProps,
 } from '@deck.gl/geo-layers'
-import type { GeoJsonProperties } from 'geojson'
+import { PMTiles } from 'pmtiles'
 
 import { GFWAPI } from '@globalfishingwatch/api-client'
 import type { Bbox } from '@globalfishingwatch/data-transforms'
-import { unwrapFeatureLongitudes } from '@globalfishingwatch/data-transforms'
-import { isFeatureInFilters } from '@globalfishingwatch/deck-loaders'
+import { mergeFeatureParts, unwrapFeatureLongitudes } from '@globalfishingwatch/data-transforms'
+import { getFilterProperties, isFeatureInFilters } from '@globalfishingwatch/deck-loaders'
 
 import { DEFAULT_ID_PROPERTY } from '#config/layers.config'
-import { transformTileCoordsToWGS84 } from '#layers/_shared/tiles.utils'
+import { fetchWithGFWAPI, getTileErrorMessage } from '#layers/_shared/api'
+import {
+  getSelectedTilesFeatures,
+  isPMTilesUrl,
+  transformTileCoordsToWGS84,
+} from '#layers/_shared/tiles.utils'
 import {
   getContextFilterOperatorsHash,
+  getContextFiltersHash,
   getContextId,
-  getSelectedTilesFeatures,
   getValidSublayerFilters,
+  groupPickedFeatures,
   hasSublayerFilters,
-  mergePickedFeatures,
-  supportDataFilterExtension,
 } from '#layers/context/context.utils'
 import type { ContextFeature, ContextSubLayerConfig } from '#layers/context/index'
 import type { DeckLayerProps } from '#types'
@@ -38,7 +41,6 @@ import type {
   UserPolygonsLayerProps,
   UserTrackLayerProps,
 } from './user.types'
-import { getFilterExtensionSize } from './user.utils'
 
 type _UserBaseLayerProps =
   (TileLayerProps & UserPointsLayerProps) | UserTrackLayerProps | UserPointsLayerProps
@@ -47,8 +49,6 @@ const defaultProps: DefaultProps<_UserBaseLayerProps> = {
   pickable: true,
   maxRequests: 100,
   debounceTime: 500,
-  minPointSize: 3,
-  maxPointSize: 15,
 }
 
 // update this in Sat Nov 20 2286 as deck gl does not support Infinity
@@ -62,6 +62,9 @@ export type BoundsResponse = {
 
 export type UserBaseLayerState = {
   highlightedFeatures?: UserLayerPickingObject[]
+  /** Every tile of the viewport loaded since the last tile request */
+  viewportLoaded?: boolean
+  error?: string
 }
 
 type UserBaseLayerProps = DeckLayerProps<BaseUserLayerProps>
@@ -78,7 +81,62 @@ export abstract class UserBaseLayer<
     super.initializeState(context)
     this.state = {
       highlightedFeatures: [],
+      viewportLoaded: false,
+      error: '',
     }
+  }
+
+  /** Filters and operators of every sublayer, so any filter change gives a new hash */
+  get filtersHash(): string {
+    return (this.props.layers || [])
+      .flatMap((layer) =>
+        layer.sublayers.map(
+          (sublayer) =>
+            `-${getContextFiltersHash(sublayer.filters)}:${getContextFilterOperatorsHash(sublayer.filterOperators)}`
+        )
+      )
+      .join('')
+  }
+
+  get aggregatedPropertyHash(): string {
+    return (this.props.layers || [])
+      .flatMap((layer) => layer.sublayers.flatMap((sublayer) => sublayer.aggregateByProperty || []))
+      .map((property) => `-${property}`)
+      .join('')
+  }
+
+  get cacheHash(): string {
+    const { id, startTime, endTime } = this.props
+    return `${id}-${startTime}-${endTime}${this.filtersHash}${this.aggregatedPropertyHash}-${this.viewportLoaded}`
+  }
+
+  get viewportLoaded(): boolean {
+    return this.state?.viewportLoaded ?? false
+  }
+
+  getError() {
+    return this.state?.error
+  }
+
+  _onViewportLoad = (tiles: Tile2DHeader[]) => {
+    this.setState({ viewportLoaded: true })
+    ;(this.props as Partial<TileLayerProps>).onViewportLoad?.(tiles)
+  }
+
+  /** `fetchWithGFWAPI` that marks the viewport as loading, so `cacheHash` changes on every load */
+  _fetchTile = (url: string, context: Parameters<typeof fetchWithGFWAPI>[1]) => {
+    if (this.state?.viewportLoaded) {
+      this.setState({ viewportLoaded: false })
+    }
+    return fetchWithGFWAPI(url, context)
+  }
+
+  _onLayerError = (error: Error) => {
+    const message = getTileErrorMessage(error)
+    if (message) {
+      this.setState({ error: message })
+    }
+    return true
   }
 
   async getBbox(
@@ -88,7 +146,17 @@ export abstract class UserBaseLayer<
     const boundsUrl = this.props.layers?.find((l) => l.boundsUrl)?.boundsUrl
 
     if (!boundsUrl) {
-      return null
+      const pmTilesUrl = this.props.layers?.find((l) => isPMTilesUrl(l.tilesUrl))?.tilesUrl
+      if (!pmTilesUrl) {
+        return null
+      }
+      try {
+        const { minLon, minLat, maxLon, maxLat } = await new PMTiles(pmTilesUrl).getHeader()
+        return { bbox: [minLon, minLat, maxLon, maxLat] }
+      } catch (error) {
+        this.setState({ error: (error as Error).message })
+        return null
+      }
     }
 
     const boundsFilter = this.props.layers?.flatMap((l) =>
@@ -159,12 +227,18 @@ export abstract class UserBaseLayer<
       }
     >
   }): UserLayerPickingInfo => {
-    const layerId = info.sourceLayer.props.layerId
+    if (!info.object) {
+      return { ...info, object: undefined }
+    }
+    const layerId = info.sourceLayer?.props.layerId
     const layer = this.props.layers.find((l) => l.id === layerId) || this.props.layers[0]
+    if (!layer) {
+      return { ...info, object: undefined }
+    }
     const sublayerDataviewId = info.sourceTileSubLayer?.props.dataviewId
     const sublayer =
       layer?.sublayers.find((sublayer) => sublayer.dataviewId === sublayerDataviewId) ||
-      (layer?.sublayers?.[0] as ContextSubLayerConfig)
+      layer?.sublayers?.[0]
     const idProperty = layer.idProperty || DEFAULT_ID_PROPERTY
     const valueProperties = layer.valueProperties || []
 
@@ -172,13 +246,17 @@ export abstract class UserBaseLayer<
       ...(info.tile && {
         // TODO-ANTIMERIDIAN: Review if this is needed and why
         ...unwrapFeatureLongitudes(
-          transformTileCoordsToWGS84(
-            info.object as UserLayerFeature,
-            info.tile.bbox as GeoBoundingBox,
-            this.context.viewport
-          )
+          // pm-tiles features are already parsed in wgs84
+          isPMTilesUrl(layer.tilesUrl)
+            ? (info.object as UserLayerFeature)
+            : transformTileCoordsToWGS84(
+                info.object as UserLayerFeature,
+                info.tile.bbox as GeoBoundingBox,
+                this.context.viewport
+              )
         ),
       }),
+      kind: 'user',
       id: getContextId(info.object as ContextFeature, idProperty),
       value: info.object?.properties.value,
       valueProperties,
@@ -190,20 +268,16 @@ export abstract class UserBaseLayer<
       subcategory: this.props.subcategory,
     } as UserLayerPickingObject
 
-    if (sublayer && hasSublayerFilters(sublayer)) {
-      if (
-        !supportDataFilterExtension(sublayer, this._getTimeFilterProps()) &&
-        !isFeatureInFilters(object, sublayer.filters, sublayer?.filterOperators)
-      ) {
-        return { ...info, object: undefined }
-      }
-    }
     return { ...info, object }
   }
 
   getRenderedFeatures(maxFeatures: number | null = null): UserLayerFeature[] {
+    return this.getRenderedFeatureGroups(maxFeatures).map(mergeFeatureParts)
+  }
+
+  getRenderedFeatureGroups(maxFeatures: number | null = null): UserLayerFeature[][] {
     const { viewport } = this.context
-    const idProperty = this.props.layers[0].idProperty || DEFAULT_ID_PROPERTY
+    const idProperty = this.props.layers[0]?.idProperty || DEFAULT_ID_PROPERTY
     if (!viewport) return []
 
     const pickedFeatures: PickingInfo[] = []
@@ -212,7 +286,9 @@ export abstract class UserBaseLayer<
       const layer = this.props.layers.find((l) => l.id === layerId) || this.props.layers[0]
       if (!layer) return
       const valueProperties = layer.valueProperties || []
-      const features = getSelectedTilesFeatures<UserLayerFeature>(tileLayer, viewport)
+      const features = getSelectedTilesFeatures<UserLayerFeature>(tileLayer, viewport, {
+        wgs84: isPMTilesUrl(layer.tilesUrl),
+      })
       for (const feature of features) {
         if (maxFeatures !== null && pickedFeatures.length >= maxFeatures) break
         // Tile content is not filtered by the DataFilterExtension the way picked features are,
@@ -223,6 +299,7 @@ export abstract class UserBaseLayer<
         if (!sublayer) continue
         const object = {
           ...feature,
+          kind: 'user',
           id: getContextId(feature as ContextFeature, idProperty),
           value: feature.properties?.value,
           valueProperties,
@@ -237,7 +314,7 @@ export abstract class UserBaseLayer<
       }
     })
 
-    return mergePickedFeatures<UserLayerFeature>({
+    return groupPickedFeatures<UserLayerFeature>({
       pickedFeatures,
       idProperty,
       layers: this.props.layers,
@@ -247,7 +324,9 @@ export abstract class UserBaseLayer<
   _getTilesUrl(tilesUrl: string) {
     const { startTimeProperty, endTimeProperty, layers } = this.props
     const valueProperties = layers.flatMap((l) => l.valueProperties || [])
-    const filters = layers.flatMap((l) => l.sublayers?.flatMap((s) => Object.keys(s.filters || {})))
+    const filters = layers.flatMap((l) =>
+      l.sublayers?.flatMap((s) => Object.keys(s.filters || {}).flatMap(getFilterProperties))
+    )
     const aggregatedProperty = layers.flatMap((l) =>
       l.sublayers?.flatMap((s) => s.aggregateByProperty || [])
     )
@@ -274,10 +353,16 @@ export abstract class UserBaseLayer<
     return decodeURI(tilesUrlObject.toString())
   }
 
-  _getTimeFilterProps(): FilterExtensionProps {
+  /** The props the time filter accessor reads (startTime and endTime only move its range) */
+  _getTimeFilterHash() {
+    const { startTimeProperty, endTimeProperty, timeFilterType } = this.props
+    return `${startTimeProperty ?? ''}|${endTimeProperty ?? ''}|${timeFilterType ?? ''}`
+  }
+
+  _getTimeFilterProps(): Partial<FilterExtensionProps> {
     const { startTime, endTime, startTimeProperty, endTimeProperty, timeFilterType } = this.props
     if (!timeFilterType || (!startTime && !endTime && !startTimeProperty && !endTimeProperty)) {
-      return {} as ReturnType<typeof this._getTimeFilterProps>
+      return {}
     }
     // https://deck.gl/docs/api-reference/extensions/data-filter-extension#limitations
     // When using very large filter values, most commonly Epoch timestamps, 32-bit float representation could lead to an error margin of >1 minute.
@@ -287,8 +372,7 @@ export abstract class UserBaseLayer<
     if (timeFilterType === 'date') {
       if (startTimeProperty) {
         return {
-          getFilterValue: (d: UserLayerFeature) =>
-            parseInt(d.properties[startTimeProperty as string]),
+          getFilterValue: (d: UserLayerFeature) => parseInt(d.properties[startTimeProperty]),
           filterRange: [startTime!, endTime! - offsetPrecision],
           extensions: [new DataFilterExtension({ filterSize: 1 })],
         }
@@ -297,8 +381,8 @@ export abstract class UserBaseLayer<
       if (startTimeProperty && endTimeProperty) {
         return {
           getFilterValue: (d: UserLayerFeature) => {
-            const start = d.properties[startTimeProperty as string]
-            const end = d.properties[endTimeProperty as string]
+            const start = d.properties[startTimeProperty]
+            const end = d.properties[endTimeProperty]
             return [
               start ? parseInt(start) : -INFINITY_TIMERANGE_LIMIT,
               end ? parseInt(end) : INFINITY_TIMERANGE_LIMIT,
@@ -309,25 +393,23 @@ export abstract class UserBaseLayer<
         }
       } else if (endTimeProperty) {
         return {
-          getFilterValue: (d: UserLayerFeature) =>
-            parseInt(d.properties[endTimeProperty as string]),
+          getFilterValue: (d: UserLayerFeature) => parseInt(d.properties[endTimeProperty]),
           filterRange: endMatchRange,
           extensions: [new DataFilterExtension({ filterSize: 1 })],
         }
       } else if (startTimeProperty) {
         return {
-          getFilterValue: (d: UserLayerFeature) =>
-            parseInt(d.properties[startTimeProperty as string]),
+          getFilterValue: (d: UserLayerFeature) => parseInt(d.properties[startTimeProperty]),
           filterRange: startMatchRange,
           extensions: [new DataFilterExtension({ filterSize: 1 })],
         }
       }
     }
-    return {} as ReturnType<typeof this._getTimeFilterProps>
+    return {}
   }
 
-  _getSublayerFilterExtensionProps(sublayer: ContextSubLayerConfig): FilterExtensionProps {
-    if (hasSublayerFilters(sublayer) && supportDataFilterExtension(sublayer)) {
+  _getSublayerFilterExtensionProps(sublayer: ContextSubLayerConfig): Partial<FilterExtensionProps> {
+    if (hasSublayerFilters(sublayer)) {
       const validFilters = getValidSublayerFilters(sublayer)
       return {
         extensions: [new DataFilterExtension({ filterSize: 1 })],
@@ -336,121 +418,56 @@ export abstract class UserBaseLayer<
           isFeatureInFilters(d, validFilters, sublayer.filterOperators) ? 1 : 0,
       }
     }
-    return {} as ReturnType<typeof this._getSublayerFilterExtensionProps>
+    return {}
   }
 
-  _combineFilterExtensionProps(
-    timeFilterExtensionProps: ReturnType<typeof this._getTimeFilterProps>,
-    filterExtensionProps: ReturnType<typeof this._getSublayerFilterExtensionProps>
-  ): FilterExtensionProps {
-    const hasFilters = Object.keys(filterExtensionProps).length > 0
-    const hasTimeFilter = Object.keys(timeFilterExtensionProps).length > 0
-    const timeFilterSize = getFilterExtensionSize(timeFilterExtensionProps)
-    const sublayerFilterSize = getFilterExtensionSize(filterExtensionProps)
-
-    const combinedFilterSize = Math.min(timeFilterSize + sublayerFilterSize, 4) as 1 | 2 | 3 | 4
-
-    let combinedGetFilterValue: DataFilterExtensionProps['getFilterValue'] | undefined = undefined
-    if (hasFilters || hasTimeFilter) {
-      combinedGetFilterValue = (d: GeoJsonProperties) => {
-        const timeFilterValue = hasTimeFilter
-          ? (
-              timeFilterExtensionProps.getFilterValue as (d: GeoJsonProperties) => number | number[]
-            )(d)
-          : null
-        const sublayerFilterValue = hasFilters
-          ? (filterExtensionProps.getFilterValue as (d: GeoJsonProperties) => number | number[])(d)
-          : null
-
-        const values: number[] = []
-        if (hasTimeFilter) {
-          if (Array.isArray(timeFilterValue)) {
-            values.push(...timeFilterValue)
-          } else if (timeFilterValue !== null && timeFilterValue !== undefined) {
-            values.push(timeFilterValue)
-          }
-        }
-        if (hasFilters) {
-          if (Array.isArray(sublayerFilterValue)) {
-            values.push(...sublayerFilterValue)
-          } else if (sublayerFilterValue !== null && sublayerFilterValue !== undefined) {
-            values.push(sublayerFilterValue)
-          }
-        }
-
-        return combinedFilterSize === 1 ? values[0] : values
-      }
+  /** One DataFilterExtension for the time and sublayer filters: deck allows one per layer */
+  _combineFilterExtensionProps(...filters: Partial<FilterExtensionProps>[]): FilterExtensionProps {
+    const parts = filters.filter((f) => f.getFilterValue && f.filterRange)
+    if (!parts.length) {
+      return { extensions: [], filterRange: undefined, getFilterValue: undefined }
     }
-
-    let combinedFilterRange: DataFilterExtensionProps['filterRange'] = undefined
-    if (hasFilters || hasTimeFilter) {
-      const ranges: [number, number][] = []
-      if (hasTimeFilter && timeFilterExtensionProps.filterRange) {
-        const timeRange = timeFilterExtensionProps.filterRange
-        if (Array.isArray(timeRange[0])) {
-          ranges.push(...(timeRange as [number, number][]))
-        } else {
-          ranges.push(timeRange as [number, number])
-        }
-      }
-      if (hasFilters && filterExtensionProps.filterRange) {
-        const sublayerRange = filterExtensionProps.filterRange
-        if (Array.isArray(sublayerRange[0])) {
-          ranges.push(...(sublayerRange as [number, number][]))
-        } else {
-          ranges.push(sublayerRange as [number, number])
-        }
-      }
-      combinedFilterRange = combinedFilterSize === 1 ? ranges[0] : ranges
-    }
-
-    const combinedExtensions = [
-      ...(combinedFilterSize > 0
-        ? [new DataFilterExtension({ filterSize: combinedFilterSize })]
-        : []),
-    ]
-
+    const ranges = parts.flatMap((f) =>
+      Array.isArray(f.filterRange![0])
+        ? (f.filterRange as [number, number][])
+        : [f.filterRange as [number, number]]
+    )
+    const filterSize = ranges.length as 1 | 2 | 3 | 4
+    const getters = parts.map((f) => f.getFilterValue as (d: unknown) => number | number[])
     return {
-      extensions: combinedExtensions,
-      filterRange: combinedFilterRange,
-      getFilterValue: combinedGetFilterValue,
+      extensions: [new DataFilterExtension({ filterSize })],
+      filterRange: filterSize === 1 ? ranges[0] : ranges,
+      getFilterValue: (d: unknown) => {
+        const values = getters.flatMap((get) => get(d))
+        return filterSize === 1 ? values[0] : values
+      },
     }
   }
 
   _getExtensionFilterProps(
     sublayer: ContextSubLayerConfig,
-    { clip = true } = {} as { clip?: boolean }
+    { clip = true } = {}
   ): {
     extensionFilterProps: FilterExtensionProps
-    updateTrigger: { getFilterValue?: (number | string)[] }
+    updateTrigger: { getFilterValue?: string[] }
   } {
-    const timefilterProps = this._getTimeFilterProps()
-    const filtersHash = Object.values(sublayer.filters || {})
-      .flatMap((value) => value || [])
-      .join('')
-    const filterOperatorsHash = getContextFilterOperatorsHash(sublayer.filterOperators)
-    const sublayerFilterExtensionProps = this._getSublayerFilterExtensionProps(sublayer)
-    const hasFilters = Object.keys(sublayerFilterExtensionProps).length > 0
-    const hasTimeFilter = Object.keys(timefilterProps).length > 0
-    const combinedExtensions = this._combineFilterExtensionProps(
-      timefilterProps,
-      sublayerFilterExtensionProps
+    const extensionFilterProps = this._combineFilterExtensionProps(
+      this._getTimeFilterProps(),
+      this._getSublayerFilterExtensionProps(sublayer)
     )
-
     if (clip) {
-      combinedExtensions.extensions.push(new ClipExtension())
+      extensionFilterProps.extensions.push(new ClipExtension())
     }
-
-    const updateTrigger =
-      hasFilters || hasTimeFilter
-        ? {
-            getFilterValue: [
-              ...(hasFilters ? [filtersHash, filterOperatorsHash] : []),
-              ...(hasTimeFilter ? [this.props.startTime!, this.props.endTime!] : []),
-            ],
-          }
-        : {}
-
-    return { extensionFilterProps: combinedExtensions, updateTrigger }
+    // startTime and endTime only move filterRange, a uniform: no accessor reads them
+    const updateTrigger = extensionFilterProps.getFilterValue
+      ? {
+          getFilterValue: [
+            getContextFiltersHash(sublayer.filters),
+            getContextFilterOperatorsHash(sublayer.filterOperators),
+            this._getTimeFilterHash(),
+          ],
+        }
+      : {}
+    return { extensionFilterProps, updateTrigger }
   }
 }

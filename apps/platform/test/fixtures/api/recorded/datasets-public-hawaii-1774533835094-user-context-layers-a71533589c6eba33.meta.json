@@ -1,0 +1,9 @@
+{
+  "method": "GET",
+  "key": "GET /v3/datasets/public-hawaii-1774533835094/user-context-layers?cache=false&includes=bbox",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": "json"
+}

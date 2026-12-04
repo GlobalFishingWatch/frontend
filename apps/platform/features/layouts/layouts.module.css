@@ -5,6 +5,7 @@
   width: 100%;
   position: relative;
   transform: translateZ(0);
+  overflow: clip;
 }
 
 .helpHubBackground {
@@ -89,6 +90,18 @@
   top: 0;
   left: 1rem;
   z-index: 1;
+}
+
+:global(.printing) .platformContainer {
+  transform: none;
+}
+
+:global(.printing) .platformContent {
+  z-index: auto;
+}
+
+:global(.printing) .main {
+  height: 100%;
 }
 
 :global(#__root__:not(.printing)) .withTimebar {

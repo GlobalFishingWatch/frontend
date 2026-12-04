@@ -12,10 +12,8 @@ import {
 import { IconButton } from '@globalfishingwatch/ui-components'
 
 import { useMapFitBounds } from 'features/_map/map/map-bounds.hooks'
-import {
-  useTimebarUserPointsConnect,
-  useTimerangeConnect,
-} from 'features/_map/timebar/timebar.hooks'
+import { useTimebarUserPointsConnect } from 'features/_map/timebar/timebar.hooks'
+import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
 import {
   getVesselTransmissionDates,
   isTimerangeOutsideTransmissions,
@@ -24,7 +22,7 @@ import type { Bbox } from 'types'
 
 type FitBoundsProps = {
   hasError?: boolean
-  layer: VesselLayer | UserTracksLayer | UserContextTileLayer | UserPointsTileLayer
+  layer: VesselLayer | UserTracksLayer | UserContextTileLayer | UserPointsTileLayer | undefined
   infoResource?: Resource<IdentityVessel>
   className?: string
   disabled?: boolean
@@ -46,7 +44,7 @@ const useLayerFitBounds = () => {
       dataviewId,
       bbox,
     }: {
-      layer: VesselLayer | UserTracksLayer | UserPointsTileLayer | UserContextTileLayer
+      layer: VesselLayer | UserTracksLayer | UserPointsTileLayer | UserContextTileLayer | undefined
       infoResource?: Resource<IdentityVessel>
       dataviewId?: string
       bbox?: Bbox

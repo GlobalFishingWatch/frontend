@@ -43,10 +43,9 @@ function EventDescription({
   onVesselPinClick?: VesselPinOnClickCb
 }) {
   const dataviews = useSelector(selectVesselsDataviews)
-  const vesselDataview = dataviews.find(
-    (dataview) => dataview.id === (event as VesselEventPickingObject).layerId
-  )
-  const vesselId = (event as VesselEventPickingObject).vesselId
+  const pickingObject = 'kind' in event ? event : undefined
+  const vesselDataview = dataviews.find((dataview) => dataview.id === pickingObject?.layerId)
+  const vesselId = pickingObject?.vesselId
   const vesselInfoDataset = vesselDataview?.datasets?.find((d) => d.type === DatasetTypes.Vessels)
 
   const { start, end, type, encounter } = event

@@ -1,11 +1,9 @@
-import type { AccessorFunction, ChangeFlags, DefaultProps } from '@deck.gl/core'
+import type { AccessorFunction, ChangeFlags, DefaultProps, UpdateParameters } from '@deck.gl/core'
 import type { PathLayerProps } from '@deck.gl/layers'
 import { PathLayer } from '@deck.gl/layers'
 import type { NumericArray } from '@math.gl/core'
 
 import type { ThinningLevels } from '@globalfishingwatch/api-client'
-import type { TrackSegment } from '@globalfishingwatch/api-types'
-import type { Bbox } from '@globalfishingwatch/data-transforms'
 import type { VesselTrackData, VesselTrackGraphExtent } from '@globalfishingwatch/deck-loaders'
 import { toRelativeTimestamp } from '@globalfishingwatch/deck-loaders'
 
@@ -15,8 +13,23 @@ import { colorToVec, hexToDeckColor } from '#utils/colors'
 
 import type { VesselsColorByProperty } from './vessel.config'
 import { COLOR_BY, DEFAULT_HIGHLIGHT_COLOR_VEC } from './vessel.config'
-import type { GetSegmentsFromDataParams } from './vessel.utils'
-import { generateVesselGraphSteps, getSegmentsFromData, VESSEL_GRAPH_STEPS } from './vessel.utils'
+import { getTrackBbox } from './vessel.track.utils'
+import { generateVesselGraphSteps, VESSEL_GRAPH_STEPS } from './vessel.utils'
+
+/** `value<i>` / `color<i>` track uniforms for the speed or depth colour steps */
+export function getGraphStepUniforms(
+  trackGraphExtent?: VesselTrackGraphExtent,
+  colorBy?: VesselsColorByProperty
+) {
+  const steps =
+    trackGraphExtent && colorBy ? generateVesselGraphSteps(trackGraphExtent, colorBy) : []
+  const uniforms: Record<string, number | number[]> = {}
+  steps.forEach((step, index) => {
+    uniforms[`value${index}`] = step.value
+    uniforms[`color${index}`] = hexToDeckColor(step.color).map((c) => colorToVec(c)) as number[]
+  })
+  return uniforms
+}
 
 export type TrackShaderAttributeFlags = {
   includeSpeed: boolean
@@ -33,23 +46,6 @@ export type TrackShaderLayoutProps = Pick<
   | 'maxElevationFilter'
   | 'gapSegmentThreshold'
 >
-
-/**
- * Picks the narrower of two longitude spans: raw (-180..180) and shifted (0..360).
- */
-export function getNarrowestLonSpan(
-  minLon: number,
-  maxLon: number,
-  minShiftedLon: number,
-  maxShiftedLon: number
-): [number, number] {
-  if (maxShiftedLon - minShiftedLon >= maxLon - minLon) {
-    return [minLon, maxLon]
-  }
-  return minShiftedLon > 180
-    ? [minShiftedLon - 360, maxShiftedLon - 360]
-    : [minShiftedLon, maxShiftedLon]
-}
 
 export function getTrackShaderAttributeFlags(
   props: TrackShaderLayoutProps
@@ -312,7 +308,10 @@ export class VesselTrackPathLayer<
   DataT = any,
   ExtraProps = Record<string, unknown>,
 > extends PathLayer<DataT, VesselTrackPathLayerProps & ExtraProps> {
-  static layerName = 'VesselTrackLayer'
+  declare state: PathLayer<DataT>['state'] & {
+    graphStepUniforms?: ReturnType<typeof getGraphStepUniforms>
+  }
+  static layerName = 'VesselTrackPathLayer'
   static defaultProps = defaultProps
 
   getShaders() {
@@ -458,11 +457,24 @@ export class VesselTrackPathLayer<
     }
   }
 
+  updateState(params: UpdateParameters<this>) {
+    super.updateState(params)
+    const { props, oldProps } = params
+    if (
+      !this.state.graphStepUniforms ||
+      props.trackGraphExtent !== oldProps.trackGraphExtent ||
+      props.colorBy !== oldProps.colorBy
+    ) {
+      this.setState({
+        graphStepUniforms: getGraphStepUniforms(props.trackGraphExtent, props.colorBy),
+      })
+    }
+  }
+
   draw(params: any) {
     const {
       startTime,
       endTime,
-      trackGraphExtent,
       highlightStartTime = 0,
       highlightEndTime = 0,
       highlightEventStartTime = 0,
@@ -477,26 +489,7 @@ export class VesselTrackPathLayer<
       getWidth,
     } = this.props
 
-    const steps =
-      trackGraphExtent && colorBy ? generateVesselGraphSteps(trackGraphExtent, colorBy) : []
-
-    const values = steps.reduce(
-      (acc, step, index) => {
-        acc[`value${index}`] = step.value
-        return acc
-      },
-      {} as Record<string, number>
-    )
-
-    const colors = steps.reduce(
-      (acc, step, index) => {
-        acc[`color${index}`] = hexToDeckColor(step.color).map((c) => colorToVec(c)) as number[]
-        return acc
-      },
-      {} as Record<string, number[]>
-    )
-
-    const { model } = this.state
+    const { model, graphStepUniforms } = this.state
     if (!model) {
       return
     }
@@ -519,8 +512,7 @@ export class VesselTrackPathLayer<
         colorBy: colorBy ? COLOR_BY[colorBy] : COLOR_BY.track,
         gapSegmentThreshold,
         pickWidthRatio: pickWidth / (typeof getWidth === 'number' ? getWidth : TRACK_VISIBLE_WIDTH),
-        ...values,
-        ...colors,
+        ...graphStepUniforms,
       },
     })
 
@@ -531,10 +523,6 @@ export class VesselTrackPathLayer<
     return this.props.data as VesselTrackData
   }
 
-  getSegments(param = {} as GetSegmentsFromDataParams): TrackSegment[] {
-    return getSegmentsFromData(this.getData(), param)
-  }
-
   getGraphExtent(graph: 'speed' | 'elevation'): VesselTrackGraphExtent {
     const selector = graph === 'speed' ? 'getSpeed' : 'getElevation'
     const extent = this.getData().attributes?.[selector]?.extent
@@ -542,55 +530,11 @@ export class VesselTrackPathLayer<
   }
 
   getBbox(params = {} as { startDate?: number | string; endDate?: number | string }) {
-    const data = this.getData()
-    const positions = data.attributes?.getPath?.value
-    const positionsSize = data.attributes?.getPath?.size
-    const timestamps = data.attributes?.getTimestamp?.value
-    if (!timestamps?.length) return null
-
-    const startDate = params?.startDate
-      ? getUTCDateTime(params.startDate).toMillis()
-      : this.props.startTime
-    const endDate = params?.endDate ? getUTCDateTime(params.endDate).toMillis() : this.props.endTime
-    // getTimestamp values are relative to data.timestampBase - rebase the bounds to match.
-    const timestampBase = data.timestampBase ?? 0
-    const relativeStartDate = toRelativeTimestamp(startDate, timestampBase)
-    const relativeEndDate = toRelativeTimestamp(endDate, timestampBase)
-    const timestampSize = data.attributes?.getTimestamp?.size || 1
-    const pointCount = Math.floor(timestamps.length / timestampSize)
-
-    let minLon = Infinity
-    let maxLon = -Infinity
-    let minShiftedLon = Infinity
-    let maxShiftedLon = -Infinity
-    let minLat = Infinity
-    let maxLat = -Infinity
-    let pointsInRange = 0
-    // Every point is tested against the range instead of scanning between a first and a last
-    // matching index: a vessel track holds the segments of every related identity concatenated,
-    // so timestamps only ascend within a segment. An index range between the first and last match
-    // therefore swallows whole segments that fall outside the range - for an 82 minute event it
-    // was keeping 600 of 790 points and fitting the map to most of the year.
-    for (let index = 0; index < pointCount; index++) {
-      const timestamp = timestamps[index * timestampSize]
-      if (timestamp < relativeStartDate || timestamp > relativeEndDate) {
-        continue
-      }
-      pointsInRange++
-      const longitude = positions[index * positionsSize]
-      const latitude = positions[index * positionsSize + 1]
-      if (longitude < minLon) minLon = longitude
-      if (longitude > maxLon) maxLon = longitude
-      const shiftedLon = longitude < 0 ? longitude + 360 : longitude
-      if (shiftedLon < minShiftedLon) minShiftedLon = shiftedLon
-      if (shiftedLon > maxShiftedLon) maxShiftedLon = shiftedLon
-      if (latitude < minLat) minLat = latitude
-      if (latitude > maxLat) maxLat = latitude
-    }
-    if (!pointsInRange) {
-      return null
-    }
-    const [west, east] = getNarrowestLonSpan(minLon, maxLon, minShiftedLon, maxShiftedLon)
-    return [west, minLat, east, maxLat] as Bbox
+    return getTrackBbox(this.getData(), {
+      startTime: params.startDate
+        ? getUTCDateTime(params.startDate).toMillis()
+        : this.props.startTime,
+      endTime: params.endDate ? getUTCDateTime(params.endDate).toMillis() : this.props.endTime,
+    })
   }
 }

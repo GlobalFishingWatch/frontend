@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux'
 
 import { DEFAULT_TIME_RANGE } from 'data/map/config'
 import { useMapFitBounds } from 'features/_map/map/map-bounds.hooks'
-import { useSetTimerange, useTimerangeConnect } from 'features/_map/timebar/timebar.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import {
   selectVesselFitBoundsOnLoad,
   selectVesselInfoData,
@@ -28,7 +28,7 @@ export const useGetVesselProfileBbox = () => {
       return vesselLayer?.instance?.getVesselTrackBounds()
     }
     return null
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [trackLoaded])
 }
 
@@ -111,7 +111,7 @@ const useVesselFitTranmissionsBounds = () => {
   const { replaceQueryParams } = useReplaceQueryParams()
   const urlTimerange = useSelector(selectUrlTimeRange)
   const vessel = useSelector(selectVesselInfoData)
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
   const [timerangeBoundsUpdated, seTimerangeBoundsUpdated] = useState(false)
   const [trackBoundsUpdated, setTrackBoundsUpdated] = useState(false)
   const { transmissionDateFrom, transmissionDateTo } = getVesselTransmissionDates(vessel)
@@ -134,7 +134,7 @@ const useVesselFitTranmissionsBounds = () => {
         seTimerangeBoundsUpdated(true)
       })
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [needsTimerangeUpdate])
 
   // There has to wait for the timerange to be updated so the track loads with the entire track

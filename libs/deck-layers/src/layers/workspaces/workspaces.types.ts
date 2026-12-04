@@ -1,7 +1,7 @@
 import type { PickingInfo } from '@deck.gl/core'
 import type { Feature, Point } from 'geojson'
 
-import type { DeckLayerProps } from '#types'
+import type { DeckLayerProps, DeckPickingObject } from '#types'
 
 export type WorkspacesLayerProps = DeckLayerProps<Record<string, unknown>>
 
@@ -16,6 +16,6 @@ export type WorkspacesProperties = {
 }
 
 export type WorkspacesFeature = Feature<Point, WorkspacesProperties>
-export type WorkspacesPickingObject = WorkspacesFeature & { category: string }
+export type WorkspacesPickingObject = DeckPickingObject<WorkspacesFeature, 'workspace'>
 
 export type WorkspacesPickingInfo = PickingInfo<WorkspacesPickingObject>

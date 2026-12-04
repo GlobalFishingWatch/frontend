@@ -46,8 +46,7 @@ on:
         default: ''
       build-args:
         description: |
-          Newline-separated KEY=VALUE build args overriding the config's.
-          Every KEY needs a matching ARG in the Dockerfile or docker drops it.
+          Newline-separated KEY=VALUE build env overriding the config's env_vars.
         type: string
         required: false
         default: ''
@@ -55,6 +54,12 @@ on:
       apps:
         description: JSON array of the apps this run deployed
         value: ${{ jobs.resolve.outputs.apps }}
+
+env:
+  # Names the environment in Slack failure messages. One develop push fans out to three
+  # dev envs that share a ref and an env-suffix, so only the image tag tells them apart.
+  # sta and pro are already named by their ref (main, or the release tag).
+  FAILED_ENV: ${{ startsWith(inputs.env-suffix, 'dev') && (inputs.image-tag || format('latest-{0}', inputs.env-suffix)) || github.ref_name }}
 
 jobs:
   resolve:
@@ -69,16 +74,27 @@ jobs:
         if: inputs.apps == ''
         uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 0 # nx-set-shas walks back to the last successful run
+          filter: tree:0
 
-      # Branch pushes deploy every app the push touched
+      # Base is the last commit this workflow deployed successfully, not HEAD~1, so the
+      # changes of a failed or cancelled run (concurrency cancels in-progress pushes) are
+      # deployed by the next push instead of being skipped. Needs `actions: read`.
+      - name: Resolve affected range
+        id: shas
+        if: inputs.apps == '' && inputs.release-tag == ''
+        uses: nrwl/nx-set-shas@v5
+        with:
+          main-branch-name: ${{ github.ref_name }}
+
+      # Branch pushes deploy every app affected since the last successful deploy
       - name: Detect affected apps
         id: affected
         if: inputs.apps == '' && inputs.release-tag == ''
         uses: ./.github/actions/detect-affected
         with:
-          base: origin/${{ github.ref_name }}~1
-          head: HEAD
+          base: ${{ steps.shas.outputs.base }}
+          head: ${{ steps.shas.outputs.head }}
 
       # Releases deploy the single app named in the tag. Libs release into the
       # same @gfw/<project>@<version> namespace, so a name with no entry in the
@@ -112,6 +128,16 @@ jobs:
             echo "apps=[]" >> "$GITHUB_OUTPUT"
           fi
 
+      # A step, not a separate `if: failure()` job: that job would show as a skipped
+      # check on every successful run.
+      - name: Notify Slack on failure
+        if: failure()
+        uses: ./.github/actions/notify-slack
+        with:
+          channel: '#eng-cloud-build'
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          message: ":red_circle: *Build and Deploy failed* (resolving apps) on `${{ env.FAILED_ENV }}`\n<!subteam^S091F43KM6F> please take a look. <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
+
   build-and-deploy:
     name: Build and Deploy / ${{ inputs.service-prefix }} / ${{ matrix.app }}
     runs-on: ubuntu-latest
@@ -129,6 +155,9 @@ jobs:
       IMAGE: us-central1-docker.pkg.dev/gfw-int-infrastructure/frontend/${{ matrix.app }}:${{ inputs.image-tag || format('latest-{0}', inputs.env-suffix) }}
       CLOUDRUN_SA: frontend-${{ inputs.env-suffix }}@${{ inputs.cloudrun-project }}.iam.gserviceaccount.com
       RUN_SMOKE_TESTS: ${{ matrix.app == 'platform' && (inputs.env-suffix == 'sta' || inputs.env-suffix == 'pro') }}
+      # Nx Cloud read-write token only for the protected branches and releases. A workflow_dispatch
+      # from any other branch reads the cache but cannot write to it.
+      NX_CLOUD_CI_TOKEN: ${{ (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main' || github.event_name == 'release') && secrets.NX_CLOUD_ACCESS_TOKEN || secrets.NX_CLOUD_ACCESS_TOKEN_READ_ONLY }}
 
     steps:
       - name: Checkout code
@@ -146,18 +175,23 @@ jobs:
           app: ${{ matrix.app }}
           image: ${{ env.IMAGE }}
           config: ${{ inputs.config }}
-          nx-cloud-access-token: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
           extra-build-args: ${{ inputs.build-args }}
+
+      # Report only: what each page loads in the real build. Never blocks the deploy.
+      - name: Load boundaries summary
+        if: matrix.app == 'platform' && hashFiles('apps/platform/dist/load-boundaries.md') != ''
+        run: cat apps/platform/dist/load-boundaries.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run smoke tests
         if: env.RUN_SMOKE_TESTS == 'true'
         uses: ./.github/actions/smoke-test
         with:
           image: ${{ env.IMAGE }}
-          nx-cloud-access-token: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+          nx-cloud-access-token: ${{ env.NX_CLOUD_CI_TOKEN }}
           test-user-email: ${{ secrets.TEST_USER_EMAIL }}
           test-user-password: ${{ secrets.TEST_USER_PASSWORD }}
           test-user-name: ${{ secrets.TEST_USER_NAME }}
+          report-passphrase: ${{ secrets.PLAYWRIGHT_REPORT_PASSPHRASE }}
           use-local-domain-proxy: ${{ inputs.env-suffix == 'pro' }}
 
       - name: Push image
@@ -173,35 +207,12 @@ jobs:
           cloudrun-service-account: ${{ env.CLOUDRUN_SA }}
           cloudrun-project: ${{ inputs.cloudrun-project }}
 
-  notify-failure:
-    name: Notify Slack on failure
-    runs-on: ubuntu-latest
-    needs: [resolve, build-and-deploy]
-    if: failure()
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      # One develop push fans out to three dev envs that share a ref and an
-      # env-suffix, so only the image tag tells them apart. sta and pro are already
-      # named by their ref (main, or the release tag).
-      - name: Name the environment
-        id: env
-        shell: bash
-        env:
-          TAG: ${{ inputs.image-tag || format('latest-{0}', inputs.env-suffix) }}
-          SUFFIX: ${{ inputs.env-suffix }}
-          REF: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          case "$SUFFIX" in
-            dev*) echo "name=${TAG#latest-}" >> "$GITHUB_OUTPUT" ;;
-            *)    echo "name=$REF"           >> "$GITHUB_OUTPUT" ;;
-          esac
-
-      - name: Notify Slack
+      # A step, not a separate `if: failure()` job: that job would show as a skipped
+      # check on every successful run.
+      - name: Notify Slack on failure
+        if: failure()
         uses: ./.github/actions/notify-slack
         with:
           channel: '#eng-cloud-build'
           token: ${{ secrets.SLACK_BOT_TOKEN }}
-          message: ":red_circle: *Build and Deploy failed* on `${{ steps.env.outputs.name }}`\n<!subteam^S091F43KM6F> please take a look. <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
+          message: ":red_circle: *Build and Deploy failed* for `${{ matrix.app }}` on `${{ env.FAILED_ENV }}`\n<!subteam^S091F43KM6F> please take a look. <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"

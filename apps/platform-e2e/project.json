@@ -6,11 +6,9 @@
   "tags": ["e2e"],
   "implicitDependencies": ["platform"],
   "targets": {
-    "test": {
+    "e2e": {
       "cache": false,
-      "options": {
-        "grep": "^(?!.*Screenshot comparison).*"
-      },
+      "dependsOn": [],
       "configurations": {
         "smoke": {
           "grep": "@smoke",
@@ -32,15 +30,6 @@
     "test:local": {
       "cache": false,
       "parallelism": true,
-      "dependsOn": [
-        {
-          "projects": "platform",
-          "target": "start"
-        }
-      ],
-      "options": {
-        "grep": "^(?!.*Screenshot comparison).*"
-      },
       "configurations": {
         "ui": {
           "ui": true
@@ -67,10 +56,13 @@
     },
     "screenshots": {
       "cache": false,
+      "dependsOn": [],
       "options": {
-        "args": "src/screenshots/",
         "project": "chromium",
-        "workers": 2
+        "workers": 2,
+        "env": {
+          "PLAYWRIGHT_SCREENSHOTS": "true"
+        }
       },
       "configurations": {
         "update": {
@@ -82,15 +74,73 @@
         }
       }
     },
+    "screenshots:local": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["platform"],
+          "target": "serve",
+          "waitFor": "ready"
+        }
+      ],
+      "options": {
+        "command": "playwright test",
+        "cwd": "{projectRoot}",
+        "project": "chromium",
+        "workers": 2,
+        "env": {
+          "PLAYWRIGHT_SCREENSHOTS": "true",
+          "SCREENSHOTS_BASE_URL": "http://localhost:3003"
+        }
+      },
+      "configurations": {
+        "update": {
+          "update-snapshots": "changed"
+        },
+        "ui": {
+          "workers": 1,
+          "ui": true
+        }
+      }
+    },
+    "show-report": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "pnpm exec playwright show-report {projectRoot}/playwright-report"
+      }
+    },
+    "ci-report": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash {projectRoot}/scripts/ci-report.sh {args.run}"
+      }
+    },
+    "compare-envs": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node scripts/compare-envs.ts",
+        "cwd": "{projectRoot}"
+      }
+    },
     "screenshots:report": {
       "executor": "nx:run-commands",
       "options": {
         "command": "npx playwright show-report apps/platform-e2e/playwright-report"
       }
     },
-    "typecheck": {
+    "features-list": {
+      "executor": "nx:run-commands",
+      "cache": false,
       "options": {
-        "command": "tsc --noEmit --project {projectRoot}/tsconfig.json"
+        "command": "node .claude/skills/release-qa/scripts/features-list.mjs"
+      },
+      "configurations": {
+        "write": {
+          "args": "--write"
+        }
       }
     }
   }

@@ -4,8 +4,8 @@ import type { PickingInfo } from '@deck.gl/core'
 import { throttle } from 'es-toolkit'
 
 import type {
+  DeckLayerPickingObject,
   RulerData,
-  RulerPickingObject,
   RulerPointProperties,
 } from '@globalfishingwatch/deck-layers'
 
@@ -47,8 +47,8 @@ export function useMapRulersDrag() {
 
   const onRulerDragStart = useCallback(
     (info: PickingInfo) => {
-      const rulerPoint = info.object as RulerPickingObject
-      if (rulerPoint) {
+      const rulerPoint = info.object as DeckLayerPickingObject | undefined
+      if (rulerPoint?.kind === 'ruler') {
         draggedRuler.current = {
           ruler: rulers?.find((r) => Number(r.id) === rulerPoint.properties.id),
           order: rulerPoint.properties.order,

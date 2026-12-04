@@ -1,0 +1,9 @@
+{
+  "method": "GET",
+  "key": "GET /v3/workspaces/fiji-public",
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": "json"
+}

@@ -168,7 +168,7 @@ export default function ReportHotspotControls() {
             ]}
             formatValue={formatArea}
             thumbsSize="small"
-            // eslint-disable-next-line jsx-a11y/no-autofocus
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus
             autoFocus
             onChange={setArea}
           />

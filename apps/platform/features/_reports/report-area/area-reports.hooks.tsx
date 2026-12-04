@@ -30,7 +30,8 @@ import { mapSizeAtom } from 'features/_map/map/map.atoms'
 import type { FitBoundsParams } from 'features/_map/map/map-bounds.hooks'
 import { getMapCoordinatesFromBounds } from 'features/_map/map/map-bounds.hooks'
 import { useDeckMap } from 'features/_map/map/map-context.hooks'
-import { useMapViewState, useSetMapCoordinates } from 'features/_map/map/map-viewport.hooks'
+import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
+import { useMapViewState } from 'features/_map/map/map-viewport.hooks'
 import { selectScreenshotMode } from 'features/_map/workspace/selectors/app.selectors'
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
 import type { LastReportStorage } from 'features/_reports/report-area/area-reports.config'
@@ -43,7 +44,6 @@ import {
   selectIsGlobalReport,
   selectReportArea,
   selectReportAreaDataviews,
-  selectReportAreaIds,
   selectReportAreaStatus,
   selectReportBufferOperation,
   selectReportBufferUnit,
@@ -56,7 +56,10 @@ import {
   selectPortReportFootprintArea,
   selectPortReportFootprintDatasetId,
 } from 'features/_reports/report-port/ports-report.selectors'
-import { selectCurrentReport } from 'features/_reports/reports.selectors'
+import {
+  selectCurrentReport,
+  selectReportAreaIds,
+} from 'features/_reports/reports.current.selectors'
 import {
   fetchReportVesselsThunk,
   getReportQuery,
@@ -117,7 +120,7 @@ export function useReportAreaCenter(bounds?: Bbox, params = defaultParams) {
   return useMemo(() => {
     if (!bounds) return null
     return getReportAreaCenter(bounds, params, screenshotMode)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [bounds, params, screenshotMode, mapSize])
 }
 
@@ -292,7 +295,8 @@ export function useFitAreaInViewport(params = defaultParams) {
   const isNavigating = useRouterState({ select: (s) => s.status === 'pending' })
   const { id, bbox } = useReportAreaBounds()
   const pendingFitInAreaRef = useRef(false)
-  const canFit = Boolean(deckMap) && !isNavigating
+  const mapSize = useAtomValue(mapSizeAtom)
+  const canFit = Boolean(deckMap) && Boolean(mapSize) && !isNavigating
 
   const fitArea = useCallback(() => {
     if (!bbox) return
@@ -318,6 +322,23 @@ export function useFitAreaInViewport(params = defaultParams) {
   }, [canFit, fitArea])
 }
 
+export function useRefitAreaOnResize() {
+  const fitAreaInViewport = useFitAreaInViewport()
+  const isAreaInViewport = useReportAreaInViewport()
+  const mapSize = useAtomValue(mapSizeAtom)
+  const wasInViewportRef = useRef(false)
+  useEffect(() => {
+    if (wasInViewportRef.current && !isAreaInViewport) {
+      fitAreaInViewport()
+    }
+    // only on size changes; the ref below carries the state from before this one
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
+  }, [mapSize])
+  useEffect(() => {
+    wasInViewportRef.current = isAreaInViewport
+  })
+}
+
 // 0 - 20MB No simplifyTrack
 // 20 - 200MG SIMPLIFY FINE_SIMPLIFY_TOLERANCE
 // > 200 SIMPLIFY COARSE
@@ -325,7 +346,9 @@ const COARSE_SIMPLIFY_TOLERANCE = 0.1
 const FINE_SIMPLIFY_TOLERANCE = 0.001
 
 export function getSimplificationByDataview(dataview: UrlDataviewInstance | Dataview) {
-  return dataview?.slug === RFMO_DATAVIEW_SLUG ? COARSE_SIMPLIFY_TOLERANCE : FINE_SIMPLIFY_TOLERANCE
+  return dataview.id === 'seabird-risk-zones' || dataview?.slug === RFMO_DATAVIEW_SLUG
+    ? COARSE_SIMPLIFY_TOLERANCE
+    : FINE_SIMPLIFY_TOLERANCE
 }
 
 export function useFetchReportArea() {

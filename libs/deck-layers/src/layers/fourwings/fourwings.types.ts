@@ -1,5 +1,5 @@
 import type { ColorRampsIds } from '#config/colorRamps.config'
-import type { DeckLayerProps, DeckPickingObject } from '#types'
+import type { DeckLayerProps } from '#types'
 
 import type {
   FourwingsHeatmapPickingInfo,
@@ -59,6 +59,7 @@ export type FourwingsDeckSublayer = {
   maxVisibleValue?: number
   // Used only blue-planet workspace to be able to show only one detection by id
   filterIds?: string[]
+  highlightedSceneId?: string
   positionProperties?: string[]
   vesselGroups?: string | string[]
   vesselGroupsLength?: number
@@ -89,6 +90,4 @@ export type BaseFourwingsLayerProps = DeckLayerProps<{
 }>
 
 export type FourwingsPickingInfo = FourwingsHeatmapPickingInfo | FourwingsPositionsPickingInfo
-export type FourwingsPickingObject = DeckPickingObject<
-  FourwingsHeatmapPickingObject | FourwingsPositionsPickingObject
->
+export type FourwingsPickingObject = FourwingsHeatmapPickingObject | FourwingsPositionsPickingObject

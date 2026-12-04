@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { FlyToInterpolator } from '@deck.gl/core'
+import { FlyToInterpolator, WebMercatorViewport } from '@deck.gl/core'
 import { fitBounds } from '@math.gl/web-mercator'
-import { useAtom } from 'jotai'
+import { useAtom, useAtomValue } from 'jotai'
 
 import { useDebounce } from '@globalfishingwatch/react-hooks'
 import type { MiniglobeBounds } from '@globalfishingwatch/ui-components'
 
 import { FOOTER_HEIGHT } from 'features/_map/footer/Footer'
-import { boundsAtom } from 'features/_map/map/map.atoms'
-import { useMapSetViewState, useMapViewport } from 'features/_map/map/map-viewport.hooks'
+import { boundsAtom, mapSizeAtom } from 'features/_map/map/map.atoms'
+import { useMapSetViewState } from 'features/_map/map/map-view-state.hooks'
+import { useMapViewport, useMapViewState } from 'features/_map/map/map-viewport.hooks'
 import { DEFAULT_TIMEBAR_HEIGHT } from 'features/_map/timebar/timebar.config'
 import type { Bbox } from 'types'
 import { getIsBrowser, getSafeElementById } from 'utils/dom'
@@ -37,13 +38,17 @@ export const useMapBounds = (): { bounds: MiniglobeBounds } => {
 }
 
 export const useMapBoundsLive = (): { bounds: MiniglobeBounds | undefined } => {
-  const viewport = useMapViewport()
+  const viewState = useMapViewState()
+  const mapSize = useAtomValue(mapSizeAtom)
+  const { longitude, latitude, zoom } = viewState
+  const { width, height } = mapSize || {}
   return useMemo(() => {
-    if (!viewport) return { bounds: undefined }
+    if (!width || !height) return { bounds: undefined }
+    const viewport = new WebMercatorViewport({ longitude, latitude, zoom, width, height })
     const wn = viewport.unproject([0, 0])
-    const es = viewport.unproject([viewport.width, viewport.height])
+    const es = viewport.unproject([width, height])
     return { bounds: { north: wn[1], south: es[1], west: wn[0], east: es[0] } }
-  }, [viewport])
+  }, [longitude, latitude, zoom, width, height])
 }
 
 export type FitBoundsParams = {
@@ -66,14 +71,15 @@ export const getMapCoordinatesFromBounds = (bounds: Bbox, params: FitBoundsParam
     mapHeight ||
     mapRect?.height ||
     (isBrowser ? window.innerHeight - DEFAULT_TIMEBAR_HEIGHT - FOOTER_HEIGHT : 600)
+  const safePadding = Math.max(0, Math.min(padding, (Math.min(width, height) - 1) / 2))
   const { latitude, longitude, zoom } = fitBounds({
     bounds: [
       [bounds[0], bounds[1]],
       [bounds[2], bounds[3]],
     ],
-    width,
-    height,
-    padding,
+    width: Math.max(width, 1),
+    height: Math.max(height, 1),
+    padding: safePadding,
   })
   const wrappedLongitude = ((((longitude + 180) % 360) + 360) % 360) - 180
   return { latitude, longitude: wrappedLongitude, zoom }

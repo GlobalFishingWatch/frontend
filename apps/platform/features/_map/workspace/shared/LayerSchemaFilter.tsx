@@ -5,6 +5,7 @@ import type { FilterOperator } from '@globalfishingwatch/api-types'
 import { EXCLUDE_FILTER_ID, INCLUDE_FILTER_ID } from '@globalfishingwatch/api-types'
 import type { SupportedDatasetFilter } from '@globalfishingwatch/datasets-client'
 import { getOperationLabel } from '@globalfishingwatch/dataviews-client'
+import { BATHYMETRY_DEPTH_GROUPS } from '@globalfishingwatch/deck-layers/config'
 import type {
   ChoiceOption,
   MultiSelectOption,
@@ -18,6 +19,7 @@ import {
   SliderRange,
   Tooltip,
 } from '@globalfishingwatch/ui-components'
+import { getLayerSchemaFilterTestId } from '@platform/config/selectors/map'
 
 import type { DataviewFilterConfig } from 'features/_map/dataviews/dataviews.filters'
 import type { OnSelectFilterArgs } from 'features/_map/workspace/shared/LayerFilters.utils'
@@ -183,6 +185,29 @@ const getRangeBySchema = (schemaFilter: DataviewFilterConfig): number[] => {
 }
 
 const UNSORTED_FILTERS: SupportedDatasetFilter[] = ['speed', 'elevation', 'vessel-groups', 'depth']
+
+const getDepthOptionsWithHeaders = (options: MultiSelectOption[]): MultiSelectOption[] => {
+  const isGroup = (option: MultiSelectOption) => Object.hasOwn(BATHYMETRY_DEPTH_GROUPS, option.id)
+  const getHeader = (id: string, label: string): MultiSelectOption => ({
+    id,
+    label,
+    disableSelection: true,
+    className: styles.optionsGroupHeader,
+    height: 28,
+  })
+  return [
+    getHeader(
+      'depth-groups-header',
+      t((t) => t.layer.depthLineGroups)
+    ),
+    ...options.filter(isGroup),
+    getHeader(
+      'depth-single-header',
+      t((t) => t.layer.depthSingleLines)
+    ),
+    ...options.filter((option) => !isGroup(option)),
+  ]
+}
 
 function LayerSchemaFilter({
   schemaFilter,
@@ -355,13 +380,14 @@ function LayerSchemaFilter({
       ) : (
         <MultiSelect
           key={id}
+          testId={getLayerSchemaFilterTestId(id)}
           disabled={disabled}
           placeholder={getPlaceholderBySelections({
             selection: optionsSelected.map(({ id }) => id),
             options,
             filterOperator,
           })}
-          options={options}
+          options={id === 'depth' ? getDepthOptionsWithHeaders(options) : options}
           selectedOptions={optionsSelected}
           onSelect={(selection) => onSelect({ filterKey: id, selection })}
           labelContainerClassName={styles.labelContainer}

@@ -1,15 +1,9 @@
-import type { PickingInfo, Viewport } from '@deck.gl/core'
-import type { _Tile2DHeader as Tile2DHeader, GeoBoundingBox } from '@deck.gl/geo-layers'
-import type { Feature, MultiPolygon, Polygon } from 'geojson'
-
-import type { PolygonGeomCoords } from '@globalfishingwatch/data-transforms'
-import { getPolygonsUnion, unwrapFeatureLongitudes } from '@globalfishingwatch/data-transforms'
+import type { PickingInfo } from '@deck.gl/core'
+import type { Feature } from 'geojson'
 
 import { DEFAULT_ID_PROPERTY } from '#config/layers.config'
-import { transformTileCoordsToWGS84 } from '#layers/_shared/tiles.utils'
-import type { FilterExtensionProps } from '#layers/user/user.types'
-import { getFilterExtensionSize } from '#layers/user/user.utils'
 
+import { HIDDEN_RFMO_IDS } from './context.config'
 import type {
   ContextFeature,
   ContextLayerConfigFilter,
@@ -22,11 +16,12 @@ export const getContextId = (feature: ContextFeature, idProperty = DEFAULT_ID_PR
   if (!feature) return ''
   return (
     feature.properties?.[idProperty] ||
+    feature.properties?.[idProperty.toLowerCase()] ||
     feature.properties?.gfw_id ||
     feature.properties?.id ||
     // Precomputed tilesets aggregate the polygons too small to survive simplification into one
     // feature, which by construction has no source id. Without this they all share a falsy key
-    // and mergePickedFeatures collapses every one of them into a single feature.
+    // and groupPickedFeatures collapses every one of them into a single feature.
     feature.properties?.featureId
   )
 }
@@ -45,6 +40,15 @@ export const getContextFilterOperatorsHash = (
     .join('-')
 }
 
+/** Everything about the sublayers a `renderSubLayers` closure draws with */
+export const getContextSublayersHash = (sublayers: ContextSubLayerConfig[] = []) =>
+  sublayers
+    .map(
+      (s) =>
+        `${s.id}:${s.dataviewId}:${s.color}:${s.thickness}:${getContextFiltersHash(s.filters)}:${getContextFilterOperatorsHash(s.filterOperators)}`
+    )
+    .join(',')
+
 export function getValidSublayerFilters(sublayer: ContextSubLayerConfig) {
   const filters: ContextLayerConfigFilter = {}
   Object.entries(sublayer.filters || {}).forEach(([key, value]) => {
@@ -59,20 +63,33 @@ export function hasSublayerFilters(sublayer: ContextSubLayerConfig) {
   return sublayer?.filters ? Object.keys(getValidSublayerFilters(sublayer)).length > 0 : false
 }
 
-// https://deck.gl/docs/api-reference/extensions/data-filter-extension#filtercategories
-// The maximum number of supported is determined by the categorySize:
-// If categorySize is 1: 128 categories
-// If categorySize is 2: 64 categories per dimension
-// If categorySize is 3 or 4: 32 categories per dimension
-export function supportDataFilterExtension(
-  sublayer: ContextSubLayerConfig,
-  timeFilterExtensionProps?: FilterExtensionProps
-) {
-  const timeFilterSize = timeFilterExtensionProps
-    ? getFilterExtensionSize(timeFilterExtensionProps)
-    : 0
-  const sublayerFilterSize = hasSublayerFilters(sublayer) ? 1 : 0
-  return sublayerFilterSize + timeFilterSize <= 4
+const HIDDEN_FEATURE_IDS: Partial<Record<string, string[]>> = {
+  [ContextLayerId.TunaRfmo]: HIDDEN_RFMO_IDS,
+}
+
+const isHiddenFeature = (feature: ContextFeature | undefined, layerId: string) =>
+  HIDDEN_FEATURE_IDS[layerId]?.includes(feature?.properties?.ID) ?? false
+
+const filteredDataCache = new WeakMap<object, unknown>()
+
+export function filterHiddenFeatures<T>(data: T, layerId: string): T {
+  if (!HIDDEN_FEATURE_IDS[layerId] || !data || typeof data !== 'object') return data
+  const cached = filteredDataCache.get(data)
+  if (cached) return cached as T
+  let filtered: T = data
+  if (Array.isArray(data)) {
+    filtered = data.filter((feature) => !isHiddenFeature(feature, layerId)) as T
+  } else {
+    const features = (data as { features?: ContextFeature[] }).features
+    if (features) {
+      filtered = {
+        ...data,
+        features: features.filter((feature) => !isHiddenFeature(feature, layerId)),
+      }
+    }
+  }
+  filteredDataCache.set(data, filtered)
+  return filtered
 }
 
 const RFMO_LINKS: Record<string, string> = {
@@ -127,7 +144,7 @@ export const getContextLink = (feature: ContextPickingObject) => {
       return `https://www.marineregions.org/eezdetails.php?mrgid=${id}`
     }
     case ContextLayerId.ProtectedSeas: {
-      const id = feature.properties?.id || feature.id
+      const id = feature.properties?.polygon_id || feature.id
       return `https://map.navigatormap.org/site-detail?site_id=${id}`
     }
     case ContextLayerId.FAO: {
@@ -140,48 +157,16 @@ export const getContextLink = (feature: ContextPickingObject) => {
 }
 
 /**
- * Reads the features of every tile the TileLayer selected for the current viewport, in WGS84.
- *
- * Deliberately not `deck.pickObjects`: GPU picking only sees a feature that rasterizes over a
- * pixel center, so any polygon smaller than a screen pixel is invisible to it. At zoom 4 a pixel
- * is ~10km, which silently dropped 6 of 11 features of a small-polygons dataset.
+ * Groups the parts of each feature that tiling split apart, without merging them, so the
+ * expensive geometry union can run off the main thread (see mergeFeatureParts).
  */
-export function getSelectedTilesFeatures<T extends Feature>(
-  tileLayer: unknown,
-  viewport: Viewport,
-  { wgs84 = false } = {} as { wgs84?: boolean }
-): T[] {
-  const tiles = (tileLayer as { state?: { tileset?: { selectedTiles?: Tile2DHeader[] } } })?.state
-    ?.tileset?.selectedTiles
-  if (!tiles?.length) return []
-  return tiles.flatMap((tile) => {
-    // GFWMVTLoader emits a feature array in local tile coords, PMTilesSource a
-    // geojson-table (`{features}`) already in wgs84
-    const content = tile.content as T[] | { features?: T[] } | undefined
-    const features = Array.isArray(content) ? content : (content?.features ?? [])
-    if (!features.length) {
-      return []
-    }
-    if (wgs84) {
-      return features.filter(Boolean).map(unwrapFeatureLongitudes)
-    }
-    return features.flatMap((feature) =>
-      feature
-        ? unwrapFeatureLongitudes(
-            transformTileCoordsToWGS84(feature, tile.bbox as GeoBoundingBox, viewport)
-          )
-        : []
-    )
-  })
-}
-
-export function mergePickedFeatures<T extends Feature>(
+export function groupPickedFeatures<T extends Feature>(
   { pickedFeatures, idProperty = DEFAULT_ID_PROPERTY, layers } = {} as {
     pickedFeatures: PickingInfo[]
     idProperty: string
     layers: { id: string }[]
   }
-): T[] {
+): T[][] {
   const featureGroups = new Map<string, T[]>()
 
   for (const f of pickedFeatures) {
@@ -201,28 +186,47 @@ export function mergePickedFeatures<T extends Feature>(
     featureGroups.get(cacheKey)!.push(obj)
   }
 
-  const merged: T[] = []
-  for (const group of featureGroups.values()) {
-    if (group.length === 1) {
-      merged.push(group[0])
-      continue
+  return [...featureGroups.values()]
+}
+
+/**
+ * Ids of the EEZ areas to highlight, read from features that belong to the areas layer.
+ * Mirrors getPickedFeatureToHighlight: the feature id, plus the areaIds of multi-area reports
+ * whose datasetIds entry is the areas dataset.
+ */
+export function getEEZBoundaryHighlightIds(
+  highlightedFeatures: ContextPickingObject[],
+  { datasetId }: { datasetId?: string } = {}
+): string[] {
+  const ids = new Set<string>()
+  for (const feature of highlightedFeatures) {
+    if (feature.id != null) {
+      ids.add(String(feature.id))
     }
-    const first = group[0]
-    const geometryType = first.geometry?.type
-    if (geometryType === 'Polygon' || geometryType === 'MultiPolygon') {
-      const geoms = group.map(
-        (g) => (g.geometry as Polygon | MultiPolygon).coordinates as PolygonGeomCoords
-      )
-      merged.push({
-        ...first,
-        geometry: {
-          type: 'MultiPolygon',
-          coordinates: getPolygonsUnion(geoms),
-        } as MultiPolygon,
-      })
-    } else {
-      merged.push(first)
-    }
+    const datasetIds = feature.properties?.datasetIds as string[] | undefined
+    const areaIds = feature.properties?.areaIds as string[] | undefined
+    datasetIds?.forEach((id, index) => {
+      if (datasetId && id === datasetId && areaIds?.[index] != null) {
+        ids.add(String(areaIds[index]))
+      }
+    })
   }
-  return merged
+  return [...ids]
+}
+
+/** A boundary line belongs to every EEZ listed in its comma-separated MRGID_EEZ property */
+export function isEEZBoundaryHighlighted(
+  properties: ContextFeature['properties'] | undefined,
+  highlightedIds: Set<string>
+): boolean {
+  if (!highlightedIds.size) {
+    return false
+  }
+  const eezIds = properties?.MRGID_EEZ
+  if (eezIds == null) {
+    return false
+  }
+  return String(eezIds)
+    .split(',')
+    .some((id) => highlightedIds.has(id.trim()))
 }

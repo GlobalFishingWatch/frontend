@@ -66,7 +66,7 @@ function Workspace() {
     if (workspaceVesselGroupsIds.length) {
       dispatch(fetchWorkspaceVesselGroupsThunk(workspaceVesselGroupsIds))
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [workspaceVesselGroupsIdsHash, dispatch])
 
   const handleDragEnd = useCallback(
@@ -111,7 +111,7 @@ function Workspace() {
       <Fragment>
         <ActivitySection />
         {timeMode === 'historical' && <DetectionsSection />}
-        {timeMode === 'historical' && <EventsSection />}
+        <EventsSection />
         <VesselsSection />
         {timeMode === 'historical' && <VesselGroupSection />}
         {timeMode === 'historical' && <EnvironmentalSection />}

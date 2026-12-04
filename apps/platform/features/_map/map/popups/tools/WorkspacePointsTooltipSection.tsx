@@ -8,7 +8,7 @@ import { ROUTE_PATHS } from '@platform/config/routes'
 
 import { PRIVATE_ICON, PRIVATE_PASSWORD_ICON } from 'data/map/config'
 import { useClickedEventConnect } from 'features/_map/map/map-interactions.hooks'
-import { useSetMapCoordinates } from 'features/_map/map/map-viewport.hooks'
+import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
 import type { MapCoordinates } from 'types'
 
 import PopupSectionLayout from '../shared/PopupSectionLayout'
@@ -18,6 +18,16 @@ import styles from '../Popup.module.css'
 type WorkspacePointsTooltipSectionProps = {
   features: WorkspacesPickingObject[]
   showFeaturesDetails?: boolean
+}
+
+function WorkspaceLabel({ label, viewAccess }: Partial<WorkspacesPickingObject['properties']>) {
+  return (
+    <span className={styles.workspaceLabel}>
+      {viewAccess === 'private' && `${PRIVATE_ICON} `}
+      {viewAccess === 'password' && `${PRIVATE_PASSWORD_ICON} `}
+      {label}
+    </span>
+  )
 }
 
 function WorkspacePointsTooltipSection({
@@ -36,19 +46,6 @@ function WorkspacePointsTooltipSection({
     },
     [dispatchClickedEvent, setMapCoordinates]
   )
-
-  const WorkspaceLabel = ({
-    label,
-    viewAccess,
-  }: Partial<WorkspacesPickingObject['properties']>) => {
-    return (
-      <span className={styles.workspaceLabel}>
-        {viewAccess === 'private' && `${PRIVATE_ICON} `}
-        {viewAccess === 'password' && `${PRIVATE_PASSWORD_ICON} `}
-        {label}
-      </span>
-    )
-  }
 
   return (
     <Fragment>

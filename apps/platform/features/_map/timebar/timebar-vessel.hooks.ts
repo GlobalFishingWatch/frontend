@@ -6,7 +6,7 @@ import type { TrackSegment } from '@globalfishingwatch/api-types'
 import { DatasetTypes, ResourceStatus } from '@globalfishingwatch/api-types'
 import type { DatasetEventSource } from '@globalfishingwatch/datasets-client'
 import { getDatasetSource } from '@globalfishingwatch/datasets-client'
-import { useGetDeckLayers } from '@globalfishingwatch/deck-layer-composer'
+import { useTrackLayers, useVesselLayers } from '@globalfishingwatch/deck-layer-composer'
 import type { UserTracksLayer, VesselLayer } from '@globalfishingwatch/deck-layers'
 import type {
   HighlighterCallbackFnArgs,
@@ -41,22 +41,12 @@ const hasUniqueChunks = (segments: TrackSegment[]) => {
   return segments?.[0]?.some((segment) => segment.id)
 }
 
-export const hasTracksWithNoData = (tracks = [] as VesselTrackAtom) => {
-  if (!tracks) {
-    return false
-  }
-  return tracks.some(
-    ({ chunks, status }) => status !== ResourceStatus.Loading && chunks.length === 0
-  )
-}
-
 export const useVesselTracksLayers = () => {
   const dataviews = useSelector(selectTimebarVesselsDataviews)
   const ids = useMemo(() => {
     return dataviews.map((d) => d.id)
   }, [dataviews])
-  const vessels = useGetDeckLayers<VesselLayer>(ids)
-  return vessels
+  return useVesselLayers(ids)
 }
 
 export const useTimebarTracksLayers = () => {
@@ -64,8 +54,7 @@ export const useTimebarTracksLayers = () => {
   const ids = useMemo(() => {
     return dataviews.map((d) => d.id)
   }, [dataviews])
-  const vessels = useGetDeckLayers<VesselLayer | UserTracksLayer>(ids)
-  return vessels
+  return useTrackLayers(ids)
 }
 
 export const useTimebarLayers = () => {
@@ -139,7 +128,7 @@ export const useTimebarVesselTracks = () => {
         }
       })
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksColorHash, timebarVisualisation])
 
   useEffect(() => {
@@ -194,7 +183,7 @@ export const useTimebarVesselTracks = () => {
         setVesselTracks(undefined)
       }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksLoaded, timebarGraph, tracksColorHash, timebarVisualisation])
 
   return tracks
@@ -247,7 +236,7 @@ export const useTimebarVesselTracksGraph = () => {
         }
       })
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksColor, timebarVisualisation])
 
   useEffect(() => {
@@ -311,7 +300,7 @@ export const useTimebarVesselTracksGraph = () => {
       }
     })
     return () => cancelAnimationFrame(frame)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksLoaded, timebarGraph, timebarVisualisation])
 
   const tracksFiltersHash = useMemo(() => {
@@ -340,7 +329,7 @@ export const useTimebarVesselTracksGraph = () => {
         } as TimebarChartItem
       })
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [tracksFiltersHash])
 
   return tracksGraph
@@ -412,7 +401,7 @@ export const useTimebarVesselEvents = () => {
         setTimebarVesselEvents(null)
       }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [vesselsWithEventsLoaded, timebarGraph, visibleEvents, eventsColor, timebarVisualisation])
 
   return timebarVesselEvents

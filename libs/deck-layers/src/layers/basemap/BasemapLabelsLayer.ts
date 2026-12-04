@@ -1,4 +1,4 @@
-import type { Color } from '@deck.gl/core'
+import type { Color, UpdateParameters } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
 import { CollisionFilterExtension } from '@deck.gl/extensions'
 import type { TileLayerProps } from '@deck.gl/geo-layers'
@@ -7,6 +7,7 @@ import { TileLayer } from '@deck.gl/geo-layers'
 import { Locale } from '@globalfishingwatch/api-types'
 
 import { LayerGroup } from '#config/sort.config'
+import { isPMTilesUrl } from '#layers/_shared/tiles.utils'
 import { LabelLayer } from '#layers/labels/LabelLayer'
 import { PMTilesLayer } from '#layers/pm-tiles/index'
 import { getLayerGroupOffset } from '#utils'
@@ -15,10 +16,26 @@ import type { _BasemapLabelsLayerProps, BasemapLayerFeature } from './basemap.ty
 
 export type BaseMapLabelsLayerProps = Omit<TileLayerProps, 'data'> & _BasemapLabelsLayerProps
 
+/** Below this zoom, country names near the antimeridian are shifted west to stay whole */
+const ANTIMERIDIAN_OFFSET_MAX_ZOOM = 5
+
 export class BaseMapLabelsLayer extends CompositeLayer<BaseMapLabelsLayerProps> {
   static layerName = 'BasemapLabelsLayer'
   static defaultProps = {
     locale: Locale.en,
+    labelSizeScale: 1,
+  }
+  declare state: { isLowZoom?: boolean }
+
+  _getIsLowZoom = () => this.context.viewport.zoom < ANTIMERIDIAN_OFFSET_MAX_ZOOM
+
+  // getPixelOffset depends on the zoom: re-render when it crosses the threshold, not every frame
+  shouldUpdateState(params: UpdateParameters<this>) {
+    return super.shouldUpdateState(params) || this._getIsLowZoom() !== this.state?.isLowZoom
+  }
+
+  updateState() {
+    this.setState({ isLowZoom: this._getIsLowZoom() })
   }
 
   _getColor(d: BasemapLayerFeature): Color {
@@ -37,7 +54,9 @@ export class BaseMapLabelsLayer extends CompositeLayer<BaseMapLabelsLayerProps> 
     if (!this.props.tilesUrl?.length) {
       return []
     }
-    const Layer = (this.props.tilesUrl as string)?.includes('.pmtile')
+    const labelSizeScale = this.props.labelSizeScale ?? 1
+    const isLowZoom = this._getIsLowZoom()
+    const Layer = isPMTilesUrl(this.props.tilesUrl)
       ? this.getSubLayerClass('pmTiles', PMTilesLayer)
       : this.getSubLayerClass('tile', TileLayer)
 
@@ -49,7 +68,9 @@ export class BaseMapLabelsLayer extends CompositeLayer<BaseMapLabelsLayerProps> 
         maxZoom: 12,
         maxRequests: 100,
         debounceTime: 200,
-        locale: this.props.locale,
+        updateTriggers: {
+          renderSubLayers: [this.props.locale, labelSizeScale, isLowZoom],
+        },
         renderSubLayers: (props: any) => {
           return [
             new LabelLayer<BasemapLayerFeature>({
@@ -64,7 +85,7 @@ export class BaseMapLabelsLayer extends CompositeLayer<BaseMapLabelsLayerProps> 
               transitions: {},
               getPixelOffset: (d) => {
                 if (
-                  this.context.viewport.zoom < 5 &&
+                  isLowZoom &&
                   d.properties.type === 'country' &&
                   d.geometry.coordinates[0] + Math.min(d.properties.name?.length, 8) / 2 >= 175
                 ) {
@@ -73,13 +94,17 @@ export class BaseMapLabelsLayer extends CompositeLayer<BaseMapLabelsLayerProps> 
                 }
                 return [0, 0]
               },
-              collisionTestProps: { sizeScale: 5 },
+              // sizeScale is a uniform, so changing it doesn't recompute label attributes;
+              // the collision boxes are scaled by the same factor to stay in step with the text
+              sizeScale: labelSizeScale,
+              collisionTestProps: { sizeScale: 5 * labelSizeScale },
               getColor: (d) => this._getColor(d),
               maxWidth: 8,
               getSize: (d) => d.properties?.size,
               getCollisionPriority: (d) => d.properties?.populationRank || 0,
               updateTriggers: {
                 getText: [this.props.locale],
+                getPixelOffset: [isLowZoom],
               },
             }),
           ]

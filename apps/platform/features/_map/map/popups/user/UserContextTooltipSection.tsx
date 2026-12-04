@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux'
 import { groupBy } from 'es-toolkit'
 
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import type { UserLayerPickingObject } from '@globalfishingwatch/deck-layers'
+import type { ContextPickingObject, UserLayerPickingObject } from '@globalfishingwatch/deck-layers'
 
 import { getDatasetLabel } from 'features/_map/datasets/datasets.utils'
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
@@ -15,7 +15,7 @@ import { getContextLayerId, getUserContextLayerLabel } from '../map-popups.utils
 import PopupSectionLayout from '../shared/PopupSectionLayout'
 
 type UserContextTooltipSectionProps = {
-  features: UserLayerPickingObject[]
+  features: (ContextPickingObject | UserLayerPickingObject)[]
   showFeaturesDetails: boolean
 }
 

@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import type { FilterContext, MapView, ViewStateChangeParameters } from '@deck.gl/core'
 import type { DeckGLRef } from '@deck.gl/react'
@@ -9,6 +10,7 @@ import { useSetAtom } from 'jotai'
 import { useSetDeckLayerLoadedState } from '@globalfishingwatch/deck-layer-composer'
 import { PICK_ONLY_LAYER_ID_SUFFIX } from '@globalfishingwatch/deck-layers/config'
 
+import { DECK_DEVICE_PROPS } from 'data/map/config'
 import { useDatasetDrag } from 'features/_map/map/drag-dataset.hooks'
 import { mapSizeAtom } from 'features/_map/map/map.atoms'
 import { MAP_CANVAS_ID } from 'features/_map/map/map.config'
@@ -21,11 +23,12 @@ import {
   useMapMouseHover,
 } from 'features/_map/map/map-interactions.hooks'
 import { useMapLayers } from 'features/_map/map/map-layers.hooks'
+import { useMapSetViewState } from 'features/_map/map/map-view-state.hooks'
 import {
   MAP_VIEW,
-  useMapSetViewState,
   useMapViewState,
   useMapViewStateUrlSync,
+  useUpdateViewStateUrlParams,
 } from 'features/_map/map/map-viewport.hooks'
 import MapAnnotations from 'features/_map/map/overlays/annotations/Annotations'
 import TrackCorrectionsOverlay from 'features/_map/map/overlays/track-corrections/TrackCorrectionsOverlay'
@@ -35,8 +38,11 @@ import { useAppDispatch } from 'features/app/app.hooks'
 import { DebugOption, selectDebugOptions, setDebugOption } from 'features/debug/debug.slice'
 import { selectIsAnyReportLocation } from 'router/routes.selectors'
 
+import styles from './Map.module.css'
+
 const DeckGLWrapper = () => {
   const viewStateSynced = useMapViewStateUrlSync()
+  useUpdateViewStateUrlParams(viewStateSynced)
   const deckRef = useRef<DeckGLRef<MapView>>(null)
   useSetMapInstance(deckRef)
   // drag-and-drop dataset upload — only while the map is mounted
@@ -47,6 +53,21 @@ const DeckGLWrapper = () => {
   const showDeckStats = useSelector(selectDebugOptions)?.deckStats
   const areReportFeaturesLoading = useReportFeaturesLoading()
   const setMapSize = useSetAtom(mapSizeAtom)
+
+  useEffect(() => () => setMapSize(undefined), [setMapSize])
+
+  const { t } = useTranslation()
+  const [webglUnavailable, setWebglUnavailable] = useState(false)
+
+  // The GPU is blocklisted, disabled or out of contexts (FRONTEND-G5, FRONTEND-XM). Nothing in the
+  // app can recover from that, so tell the user instead of leaving a blank map.
+  const onDeckError = useCallback((error: Error) => {
+    if (error.message.startsWith('Failed to create WebGL context')) {
+      setWebglUnavailable(true)
+    } else {
+      console.error(error)
+    }
+  }, [])
 
   const onViewStateChange = useCallback(
     (params: ViewStateChangeParameters<any>) => {
@@ -131,12 +152,16 @@ const DeckGLWrapper = () => {
     return null
   }
 
+  if (webglUnavailable) {
+    return <p className={styles.webglUnavailable}>{t((t) => t.map.webglUnavailable)}</p>
+  }
+
   return (
     <DeckGL
       id={MAP_CANVAS_ID}
       ref={deckRef}
       views={MAP_VIEW}
-      deviceProps={{ debug: process.env.DEBUG_DECK_LUMA === 'true' }}
+      deviceProps={DECK_DEVICE_PROPS}
       layers={deckRef ? layers : []}
       onAfterRender={onAfterRenderHandler}
       style={mapStyles}
@@ -151,6 +176,7 @@ const DeckGLWrapper = () => {
       onDrag={onMapDrag}
       onDragEnd={onMapDragEnd}
       onLoad={onMapLoad}
+      onError={onDeckError}
       onResize={setMapSize}
       widgets={
         showDeckStats

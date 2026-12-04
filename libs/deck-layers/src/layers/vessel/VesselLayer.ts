@@ -1,12 +1,11 @@
 import type { Layer, LayerProps, PickingInfo, UpdateParameters } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
-import { bbox, featureCollection, point, rhumbBearing } from '@turf/turf'
+import { point, rhumbBearing } from '@turf/turf'
 import { uniq } from 'es-toolkit'
-import type { Position } from 'geojson'
 import { extent } from 'simple-statistics'
 
 import type { ThinningLevels } from '@globalfishingwatch/api-client'
-import { THINNING_LEVELS } from '@globalfishingwatch/api-client'
+import { getIsRateLimitExceeded, THINNING_LEVELS } from '@globalfishingwatch/api-client'
 import type { EventTypes } from '@globalfishingwatch/api-types'
 import { DataviewCategory, DataviewType } from '@globalfishingwatch/api-types'
 import { type Bbox, getUTCDateTime } from '@globalfishingwatch/data-transforms'
@@ -24,6 +23,7 @@ import { LayerGroup } from '#config/sort.config'
 import { fetchWithGFWAPI } from '#layers/_shared/api'
 import type { DeckLayerPickingObject, DeckLayerProps } from '#types'
 import { getLayerGroupOffset } from '#utils'
+import { mergeBboxes } from '#utils/bounds'
 import { deckToHexColor } from '#utils/colors'
 
 import {
@@ -62,47 +62,34 @@ export type VesselLayerProps = DeckLayerProps<
     _VesselLayerProps
 >
 
+type SublayerType = EventTypes | 'track'
+
 type VesselLayerState = {
-  errors: {
-    [key in EventTypes | 'track']?: string
-  }
+  /**
+   * Keyed by sublayer id, so an error belongs to one chunk: once the time range moves on and
+   * that chunk is gone, its error no longer counts. deck wraps the fetch error, so the HTTP
+   * status sits on `error.cause` (see `getErrorStatus`).
+   */
+  errors: Partial<Record<string, { type: SublayerType; error: Error }>>
+  // Bumped per sublayer type by reloadErroredSublayers, part of the chunk ids so deck refetches them
+  reloads?: Partial<Record<SublayerType, number>>
   highlightedFeatures: DeckLayerPickingObject[]
   highlightStartTime?: number
   highlightEndTime?: number
   highlightEventIds?: string[]
+  /** Thinning level of the track urls, so a zoom only updates when it crosses a level */
+  trackThinningLevel?: ThinningLevels
+  /** Last `getVesselEventsData` result, keyed by the event layers and their load state */
+  eventsCache?: { key: string; value: ReturnType<typeof getEvents> }
 }
-/**
- * Each bbox is shifted by ±360 when that keeps the union narrower,
- * so tracks crossing the antimeridian don't span the whole world.
- */
-export function mergeBboxes(bboxes: Bbox[]): Bbox {
-  return bboxes.reduce((merged, current) => {
-    const [west, south, east, north] = current
-    const candidates: Bbox[] = [
-      current,
-      [west + 360, south, east + 360, north],
-      [west - 360, south, east - 360, north],
-    ]
-    const best = candidates.reduce((a, b) =>
-      Math.max(merged[2], b[2]) - Math.min(merged[0], b[0]) <
-      Math.max(merged[2], a[2]) - Math.min(merged[0], a[0])
-        ? b
-        : a
-    )
-    return [
-      Math.min(merged[0], best[0]),
-      Math.min(merged[1], best[1]),
-      Math.max(merged[2], best[2]),
-      Math.max(merged[3], best[3]),
-    ] as Bbox
-  })
-}
+/** deck wraps a sublayer's fetch error, so the status of `fetchWithGFWAPI` is on the cause */
+const getErrorStatus = (error?: Error & { status?: number }) =>
+  error?.status ?? (error?.cause as { status?: number } | undefined)?.status
 
 let warnLogged = false
 export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
   static layerName = 'VesselLayer'
   declare state: VesselLayerState
-  _lastTrackThinningLevel?: ThinningLevels
 
   initializeState() {
     super.initializeState(this.context)
@@ -119,7 +106,7 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
   get cacheHash(): string {
     const { id, color, gapSegmentThreshold } = this.props
     const filters = this.getFilters()
-    return `${id}-${color.join('')}-${Object.values(filters).filter(Boolean).join('-')}-${gapSegmentThreshold}`
+    return `${id}-${color.join('')}-${Object.values(filters).filter(Boolean).join('-')}-${gapSegmentThreshold}-${this.getVesselLayersRateLimited()}`
   }
 
   getPickingInfo = ({
@@ -144,9 +131,9 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
       info.sourceLayer instanceof VesselTrackPositionLayer
     ) {
       const { timestamp, speed, depth, course } =
-        info.sourceLayer instanceof VesselTrackLayer
+        (info.sourceLayer instanceof VesselTrackLayer
           ? (info.object as VesselTrackProperties)
-          : (info.object as VesselPositionProperties).properties
+          : (info.object as VesselPositionProperties | undefined)?.properties) ?? {}
       const interactionType =
         (info.object as VesselPositionProperties)?.interactionType !== undefined
           ? (info.object as VesselTrackProperties)?.interactionType
@@ -157,6 +144,7 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
         ...info,
         object: {
           ...baseObject,
+          kind: 'vessel-track',
           subcategory: DataviewType.Track,
           timestamp,
           speed,
@@ -169,24 +157,32 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
 
     const object = {
       ...baseObject,
+      kind: 'vessel-event',
       id: (info.object as VesselEventProperties)?.id,
       subcategory: DataviewType.VesselEvents,
-    }
+    } as VesselEventPickingObject
     if (!info.object) {
       info.object = {} as VesselEventPickingObject
     }
     // info.object.getDetail = async () => {
     //   return GFWAPI.fetch(`/events/${info.object?.properties.id}`)
     // }
-    return { ...info, object } as VesselEventPickingInfo
+    return { ...info, object }
   }
 
-  onSublayerError = (type: EventTypes | 'track', error: any) => {
+  onSublayerError = (type: SublayerType, sublayerId: string, error: Error) => {
     console.warn(error)
     this.setState({
-      errors: { ...this.state.errors, [type]: error },
+      errors: { ...this._getCurrentErrors(), [sublayerId]: { type, error } },
     })
     return true
+  }
+
+  /** Errors of the sublayers rendered now, keyed by their id */
+  _getCurrentErrors() {
+    const errors = this.state?.errors ?? {}
+    const ids = new Set(this.getSubLayers().map((layer) => layer.id))
+    return Object.fromEntries(Object.entries(errors).filter(([id]) => ids.has(id)))
   }
 
   shouldUpdateState({ changeFlags }: UpdateParameters<Layer<VesselLayerProps & LayerProps>>) {
@@ -200,10 +196,21 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
       }
       return (
         this._getTrackThinningLevel(viewport.zoom, this.props.trackThinningZoomConfig) !==
-        this._lastTrackThinningLevel
+        this.state.trackThinningLevel
       )
     }
     return false
+  }
+
+  // Runs even when the track is not drawn (guests, hidden), so shouldUpdateState settles
+  updateState() {
+    const trackThinningLevel = this._getTrackThinningLevel(
+      this.context.viewport.zoom,
+      this.props.trackThinningZoomConfig
+    )
+    if (trackThinningLevel !== this.state.trackThinningLevel) {
+      this.setState({ trackThinningLevel })
+    }
   }
 
   _getTrackThinningLevel(
@@ -236,7 +243,7 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
     const thinningLevel = this._getTrackThinningLevel(zoom, trackThinningZoomConfig)
 
     Object.entries(THINNING_LEVELS[thinningLevel]).forEach(([key, value]) => {
-      trackUrlObject.searchParams.set(key, value?.toString() as string)
+      trackUrlObject.searchParams.set(key, value?.toString())
     })
     const format = trackUrlObject.searchParams.get('format') || 'DECKGL'
     if (format !== 'DECKGL' && !warnLogged) {
@@ -303,12 +310,11 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
         (f as VesselTrackPickingObject).subcategory === DataviewType.Track
     )
 
+    // No trackUrl is a valid state, e.g. guest users can't load vessel tracks
     if (!trackUrl || !visible) {
-      if (!trackUrl) console.warn('trackUrl needed for vessel layer')
       return []
     }
     const { zoom } = this.context.viewport
-    this._lastTrackThinningLevel = this._getTrackThinningLevel(zoom, trackThinningZoomConfig)
     const chunks = this._getVesselChunks()
     return chunks.flatMap(({ start, end }) => {
       if (!start || !end) {
@@ -317,53 +323,53 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
       // Only the on/off state is part of the identity: the gap value is applied at render time
       // (shader uniform + segment helper), so changing it must not trigger a reparse/reload.
       const computeGaps = Boolean(gapSegmentThreshold)
-      const chunkId = `${TRACK_LAYER_TYPE}-${start}-${end}-${computeGaps ? 'gaps' : ''}`
-      return new VesselTrackLayer(
-        this.getSubLayerProps({
-          id: chunkId,
-          visible,
-          data: this._getTracksUrl({
-            start,
-            end,
-            trackUrl,
-            zoom,
-            trackThinningZoomConfig,
-          }),
-          fetch: fetchWithGFWAPI,
-          loadOptions: {
-            worker: false,
-            [VESSEL_TRACKS_LOADER_ID]: {
-              computeGaps,
-            },
+      const chunkId = `${TRACK_LAYER_TYPE}-${start}-${end}-${computeGaps ? 'gaps' : ''}${this._getReloadSuffix('track')}`
+      const sublayerProps = this.getSubLayerProps({
+        id: chunkId,
+        visible,
+        data: this._getTracksUrl({
+          start,
+          end,
+          trackUrl,
+          zoom,
+          trackThinningZoomConfig,
+        }),
+        fetch: fetchWithGFWAPI,
+        loadOptions: {
+          worker: false,
+          [VESSEL_TRACKS_LOADER_ID]: {
+            computeGaps,
           },
-          gapSegmentThreshold,
-          visualizationMode: trackVisualizationMode,
-          trackGraphExtent,
-          type: TRACK_LAYER_TYPE,
-          loaders: [VesselTrackLoader],
-          _pathType: 'open',
-          widthUnits: 'pixels',
-          widthScale: 1,
-          wrapLongitude: true,
-          jointRounded: true,
-          capRounded: true,
-          getColor: color,
-          colorBy,
-          startTime,
-          endTime,
-          highlightStartTime,
-          highlightEndTime,
-          highlightEventStartTime,
-          highlightEventEndTime,
-          minSpeedFilter,
-          maxSpeedFilter,
-          minElevationFilter,
-          maxElevationFilter,
-          hoveredTime: hoveredFeature?.timestamp,
-          getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Track, params),
-          onError: (e: any) => this.onSublayerError('track', e),
-        } as VesselTrackLayerProps)
-      )
+        },
+        gapSegmentThreshold,
+        visualizationMode: trackVisualizationMode,
+        trackGraphExtent,
+        type: TRACK_LAYER_TYPE,
+        loaders: [VesselTrackLoader],
+        _pathType: 'open',
+        widthUnits: 'pixels',
+        widthScale: 1,
+        // No wrapLongitude: with _pathType deck skips path normalization, so it would be a
+        // no-op. The API DECKGL format already splits paths at the antimeridian.
+        jointRounded: true,
+        capRounded: true,
+        getColor: color,
+        colorBy,
+        startTime,
+        endTime,
+        highlightStartTime,
+        highlightEndTime,
+        highlightEventStartTime,
+        highlightEventEndTime,
+        minSpeedFilter,
+        maxSpeedFilter,
+        minElevationFilter,
+        maxElevationFilter,
+        hoveredTime: hoveredFeature?.timestamp,
+        getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Track, params),
+        onError: (e: Error) => this.onSublayerError('track', sublayerProps.id, e),
+      })
+      return new VesselTrackLayer(sublayerProps)
     })
   }
 
@@ -377,15 +383,15 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
     }
 
     const chunks = this._getVesselChunks()
+    const rateLimited = this.getVesselLayersRateLimited()
     // return one layer with all events if we are consuming the data object from app resources
     return events?.flatMap(({ url, type, datasetId }) => {
-      const visible = visibleEvents?.includes(type)
-      if (!visible) {
+      if (!visibleEvents?.includes(type)) {
         return []
       }
       return chunks.flatMap(({ start, end }) => {
-        const chunkId = `${this.props.id}-${EVENT_LAYER_TYPE}-${type}-${datasetId}-${start}-${end}`
-        const eventUrl = new URL(url as string)
+        const chunkId = `${this.props.id}-${EVENT_LAYER_TYPE}-${type}-${datasetId}-${start}-${end}${this._getReloadSuffix(type)}`
+        const eventUrl = new URL(url)
         eventUrl.searchParams.append('start-date', start as string)
         eventUrl.searchParams.append('end-date', end as string)
 
@@ -395,10 +401,10 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
           data: eventUrl.toString(),
           fetch: fetchWithGFWAPI,
           type,
-          visible,
+          visible: !rateLimited,
           highlightEventIds: mergedHighlightEventIds,
           loaders: [VesselEventsLoader],
-          onError: (e: any) => this.onSublayerError(type, e),
+          onError: (e: Error) => this.onSublayerError(type, chunkId, e),
         })
       })
     })
@@ -571,11 +577,11 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
   }
 
   getTrackLayers() {
-    return this.getSubLayers().filter((l) => l.id.includes(TRACK_LAYER_TYPE)) as VesselTrackLayer[]
+    return this.getSubLayers().filter((l) => l instanceof VesselTrackLayer)
   }
 
   getEventLayers() {
-    return this.getSubLayers().filter((l) => l.id.includes(EVENT_LAYER_TYPE)) as VesselEventsLayer[]
+    return this.getSubLayers().filter((l) => l instanceof VesselEventsLayer)
   }
 
   getVesselName() {
@@ -596,16 +602,18 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
     }
   }
 
-  getVesselsData() {
-    return this.getSubLayers().map((l) => l.props.data)
-  }
-
   getVesselEventsData(types?: EventTypes[]) {
-    return getEvents(this.getEventLayers(), {
-      types,
-      startTime: this.props.startTime,
-      endTime: this.props.endTime,
-    })
+    // Same as the map: no events while any of the vessel requests is rate limited
+    if (this.getVesselLayersRateLimited()) {
+      return []
+    }
+    const layers = this.getEventLayers()
+    const key = [types?.join(','), ...layers.map((l) => `${l.id}:${l.isLoaded}`)].join('|')
+    if (this.state.eventsCache?.key !== key) {
+      // a cache, not render state: no setState, so reading it never schedules an update
+      this.state.eventsCache = { key, value: getEvents(layers, { types }) }
+    }
+    return this.state.eventsCache.value
   }
 
   getVesselTrackData() {
@@ -634,19 +642,6 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
     return mergeBboxes(trackLayerBboxes as Bbox[])
   }
 
-  getVesselEventsBounds() {
-    const { startTime, endTime } = this.props
-    const events = this.getVesselEventsData()
-    const filteredEvents = events
-      .filter(
-        (event) =>
-          (!endTime || (event.start as number) < endTime) &&
-          (!startTime || (event.end as number) > startTime)
-      )
-      .map((e) => point(e.coordinates as Position))
-    return (filteredEvents ? bbox(featureCollection([...filteredEvents])) : []) as Bbox
-  }
-
   getVesselEventsLayersLoaded() {
     const eventLayers = this.getEventLayers()
     if (!eventLayers.length) return true
@@ -669,10 +664,39 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
     if (!this.state) {
       return false
     }
-    if (type === 'events') {
-      return Object.entries(this.state.errors).some(([key, value]) => key !== 'track' && value)
+    return Object.values(this._getCurrentErrors()).some((entry) =>
+      type === 'events' ? entry?.type !== 'track' : entry?.type === type
+    )
+  }
+
+  getVesselLayersRateLimited(): boolean {
+    if (!this.state) {
+      return false
     }
-    return this.state.errors?.[type] !== undefined
+    return Object.values(this._getCurrentErrors()).some((entry) =>
+      getIsRateLimitExceeded({ status: getErrorStatus(entry?.error) })
+    )
+  }
+
+  reloadErroredSublayers() {
+    const { reloads = {} } = this.state
+    const erroredTypes = uniq(
+      Object.values(this._getCurrentErrors()).flatMap((entry) => entry?.type ?? [])
+    )
+    if (erroredTypes.length) {
+      this.setState({
+        errors: {},
+        reloads: {
+          ...reloads,
+          ...Object.fromEntries(erroredTypes.map((type) => [type, (reloads[type] ?? 0) + 1])),
+        },
+      })
+    }
+  }
+
+  private _getReloadSuffix(type: SublayerType) {
+    const reload = this.state?.reloads?.[type]
+    return reload ? `-reload-${reload}` : ''
   }
 
   getAllSublayersLoaded() {

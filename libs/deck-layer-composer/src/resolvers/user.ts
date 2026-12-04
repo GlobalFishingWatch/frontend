@@ -10,7 +10,6 @@ import {
 import { getDatasetRangeSteps } from '@globalfishingwatch/datasets-client/datasets.ranges'
 import type {
   BaseUserLayerProps,
-  DeckLayerProps,
   DeckLayerSubcategory,
   UserPointsLayerProps,
   UserPolygonsLayerProps,
@@ -20,6 +19,8 @@ import { getUTCDateTime } from '@globalfishingwatch/deck-layers/utils'
 
 import type { ResolvedContextDataviewInstance } from '../types/dataviews'
 import type { DeckResolverFunction } from '../types/resolvers'
+
+import { resolvePMTilesUrl } from './basemap'
 
 export const getUserContextTimeFilterProps = ({
   dataset,
@@ -141,10 +142,10 @@ export const resolveDeckUserLayerProps: DeckResolverFunction<
 
   const baseDataset = dataview.datasets?.find((d) => d.id === dataview.config?.layers?.[0]?.dataset)
   if (!baseDataset) {
-    return { ...baseLayerProps, layers: [] } as DeckLayerProps<BaseUserLayerProps>
+    return { ...baseLayerProps, layers: [] }
   }
 
-  const timeFilters = getUserContextTimeFilterProps({ dataset: baseDataset!, start, end })
+  const timeFilters = getUserContextTimeFilterProps({ dataset: baseDataset, start, end })
   if (baseDataset?.source === DRAW_DATASET_SOURCE) {
     const geometryType = getDatasetConfigurationProperty({
       dataset: baseDataset,
@@ -165,7 +166,10 @@ export const resolveDeckUserLayerProps: DeckResolverFunction<
     }
     const datasetContextConfig = getDatasetConfiguration(dataset, 'userContextLayerV1')
 
-    let tilesUrl = resolveEndpoint(dataset, datasetConfig, { absolute: true }) as string
+    let tilesUrl =
+      dataset.type === DatasetTypes.PMTiles
+        ? resolvePMTilesUrl(dataset)
+        : (resolveEndpoint(dataset, datasetConfig, { absolute: true }) as string)
     if (!tilesUrl) {
       console.warn('No url found for user context')
     }
@@ -222,14 +226,15 @@ export const resolveDeckUserLayerProps: DeckResolverFunction<
     layers,
     ...(timeFilters || {}),
     ...(dataview.config?.maxZoom && { maxZoom: dataview.config.maxZoom }),
-  } as DeckLayerProps<BaseUserLayerProps>
+  }
 }
 
 export const resolveDeckUserContextLayerProps: DeckResolverFunction<
   UserPolygonsLayerProps,
   ResolvedContextDataviewInstance
 > = (dataview, globalConfig) => {
-  const dataset = findDatasetByType(dataview.datasets, DatasetTypes.UserContext) as Dataset
+  const dataset = (findDatasetByType(dataview.datasets, DatasetTypes.UserContext) ||
+    findDatasetByType(dataview.datasets, DatasetTypes.PMTiles)) as Dataset
   const polygonColor = getUserPolygonColorProps({ dataset })
   return {
     ...resolveDeckUserLayerProps(dataview, globalConfig),

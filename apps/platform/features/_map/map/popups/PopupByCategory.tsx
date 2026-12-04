@@ -6,21 +6,10 @@ import { groupBy, uniqBy } from 'es-toolkit'
 import type { DatasetSubCategory } from '@globalfishingwatch/api-types'
 import { DataviewCategory, DataviewType } from '@globalfishingwatch/api-types'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import type { InteractionEvent } from '@globalfishingwatch/deck-layer-composer'
-import type {
-  BathymetryContourPickingObject,
-  ContextPickingObject,
-  FourwingsHeatmapPickingObject,
-  PolygonPickingObject,
-  RulerPickingObject,
-  UserLayerPickingObject,
-  VesselEventPickingObject,
-} from '@globalfishingwatch/deck-layers'
-import {
-  FOOTPRINT_ID,
-  FourwingsComparisonMode,
-  POSITIONS_ID,
-} from '@globalfishingwatch/deck-layers'
+import { isContextDataview } from '@globalfishingwatch/dataviews-client'
+import type { ContextPickingObject, UserLayerPickingObject } from '@globalfishingwatch/deck-layers'
+import { FOOTPRINT_ID, FourwingsComparisonMode } from '@globalfishingwatch/deck-layers'
+import { PORTS_GLOBAL_DATAVIEW_SLUG } from '@platform/config/map/dataviews'
 
 import { POPUP_CATEGORY_ORDER } from 'data/map/config'
 import { getDatasetTitleByDataview } from 'features/_map/datasets/datasets.utils'
@@ -29,10 +18,7 @@ import { PORTS_LAYER_ID, REPORT_HOTSPOT_ID } from 'features/_map/map/map.config'
 import { useMapViewport } from 'features/_map/map/map-viewport.hooks'
 import { AsyncReducerStatus } from 'utils/async-slice'
 
-import type {
-  SliceExtendedClusterPickingObject,
-  SliceExtendedFourwingsPickingObject,
-} from '../map.slice'
+import type { SliceExtendedFeature } from '../map.slice'
 import {
   selectActivityInteractionError,
   selectActivityInteractionStatus,
@@ -43,7 +29,6 @@ import {
   selectRealTimePositionsInteractionError,
   selectRealTimePositionsInteractionStatus,
 } from '../map.slice'
-import { isBathymetryContour } from '../map-interaction.utils'
 
 import ActivityTooltipRow from './activity/ActivityTooltipRow'
 import ComparisonTooltipRow from './activity/ComparisonTooltipRow'
@@ -55,6 +40,7 @@ import BathymetryContourTooltipSection from './environment/BathymetryContourTool
 import GriddedValueTooltipSection from './environment/GriddedValueTooltipSection'
 import VectorsTooltipRow from './environment/VectorsTooltipRow'
 import EventsClusterTooltipSection from './events/EventsClusterTooltipSection'
+import PopupSectionLayout from './shared/PopupSectionLayout'
 import HotspotTooltipSection from './tools/HotspotTooltipSection'
 import ReportBufferTooltipSection from './tools/ReportBufferTooltipSection'
 import RulerTooltipSection from './tools/RulerTooltipSection'
@@ -69,7 +55,7 @@ import VesselTracksTooltipSection from './vessels/VesselTracksTooltipSection'
 import styles from './Popup.module.css'
 
 type PopupByCategoryProps = {
-  interaction: InteractionEvent | null
+  interaction: { features?: SliceExtendedFeature[] } | null
   type?: 'hover' | 'click'
 }
 
@@ -80,6 +66,9 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
   // Assuming only timeComparison heatmap is visible, so timerange description apply to all
   const mapViewport = useMapViewport()
   const dataviews = useSelector(selectAllDataviewInstancesResolved) as UrlDataviewInstance[]
+  const portsDataviewIds = new Set(
+    dataviews.flatMap((d) => (d.dataviewId === PORTS_GLOBAL_DATAVIEW_SLUG ? d.id : []))
+  )
   const activityInteractionStatus = useSelector(selectActivityInteractionStatus)
   const activityInteractionError = useSelector(selectActivityInteractionError)
   const detectionPositionsInteractionStatus = useSelector(selectDetectionPositionsInteractionStatus)
@@ -120,13 +109,11 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
         switch (featureCategory) {
           case DataviewCategory.Activity:
           case DataviewCategory.Detections: {
-            const positionFeatures = (features as SliceExtendedFourwingsPickingObject[]).filter(
-              (feature) => feature.visualizationMode === POSITIONS_ID
-            )
+            const positionFeatures = features.filter((f) => f.kind === 'fourwings-position')
             const uniqPositionFeatures = uniqBy(positionFeatures, (f) => f.properties.id)
-            const heatmapFeatures = (features as SliceExtendedFourwingsPickingObject[]).filter(
-              (feature) => feature.visualizationMode?.includes('heatmap')
-            )
+            const heatmapFeatures = features
+              .filter((f) => f.kind === 'fourwings-cell')
+              .filter((f) => f.visualizationMode?.includes('heatmap'))
             const isDetectionsCategory = featureCategory === DataviewCategory.Detections
             const isPositionInteraction = uniqPositionFeatures.length > 0
             const TooltipComponent = isDetectionsCategory
@@ -151,7 +138,7 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
                     return (
                       <ComparisonTooltipRow
                         key={featureCategory}
-                        feature={features[0] as FourwingsHeatmapPickingObject}
+                        feature={feature}
                         showFeaturesDetails={type === 'click'}
                       />
                     )
@@ -187,9 +174,9 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
             )
           }
           case DataviewCategory.VesselGroups: {
-            const heatmapFeatures = (features as SliceExtendedFourwingsPickingObject[]).filter(
-              (feature) => feature.visualizationMode === FOOTPRINT_ID
-            )
+            const heatmapFeatures = features
+              .filter((f) => f.kind === 'fourwings-cell')
+              .filter((f) => f.visualizationMode === FOOTPRINT_ID)
             return heatmapFeatures.map((feature, i) => {
               return feature.sublayers?.map((sublayer, j) => {
                 const vesselGroup = dataviews.find((d) => d.id === sublayer.id)?.vesselGroup
@@ -212,7 +199,7 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
             return (
               <EventsClusterTooltipSection
                 key={featureCategory}
-                features={features as SliceExtendedClusterPickingObject[]}
+                features={features.filter((f) => f.kind === 'fourwings-cluster')}
                 showFeaturesDetails={type === 'click'}
                 error={
                   apiEventStatus === AsyncReducerStatus.Error
@@ -224,22 +211,24 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
             )
           }
           case DataviewCategory.Environment: {
-            const contextFeatures = (features as UserLayerPickingObject[]).filter(
-              (feature) => feature.subcategory === DataviewType.UserContext
-            )
-            const vectorsFeatures = (features as FourwingsHeatmapPickingObject[]).filter(
+            const isContextFeature = (feature: (typeof features)[number]) => {
+              if (feature.subcategory === DataviewType.UserContext) return true
+              const dataview = dataviews.find((d) => d.id === feature.layerId)
+              return dataview ? isContextDataview(dataview) : false
+            }
+            const contextFeatures = features
+              .filter((f) => f.kind === 'context' || f.kind === 'user')
+              .filter(isContextFeature)
+            const cellFeatures = features.filter((f) => f.kind === 'fourwings-cell')
+            const vectorsFeatures = cellFeatures.filter(
               (feature) => feature.subcategory === DataviewType.FourwingsVector
             )
             const bathymetryContourFeatures = features
-              .filter((feature) => isBathymetryContour(feature))
-              .slice(0, 1) as unknown as BathymetryContourPickingObject[]
-            const environmentalFeatures = (
-              features as SliceExtendedFourwingsPickingObject[]
-            ).filter(
+              .filter((f) => f.kind === 'bathymetry-contour')
+              .slice(0, 1)
+            const environmentalFeatures = cellFeatures.filter(
               (feature) =>
-                feature.subcategory !== DataviewType.UserContext &&
-                feature.subcategory !== DataviewType.FourwingsVector &&
-                !isBathymetryContour(feature)
+                !isContextFeature(feature) && feature.subcategory !== DataviewType.FourwingsVector
             )
             return (
               <Fragment key={featureCategory}>
@@ -266,22 +255,27 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
             )
           }
           case DataviewCategory.Context: {
-            const portFeatures: UserLayerPickingObject[] = []
-            const pointFeatures: UserLayerPickingObject[] = []
-            const contextFeatures: ContextPickingObject[] = []
+            const portFeatures: (ContextPickingObject | UserLayerPickingObject)[] = []
+            const pointFeatures: (ContextPickingObject | UserLayerPickingObject)[] = []
+            const contextFeatures: (ContextPickingObject | UserLayerPickingObject)[] = []
             const userContextFeatures: UserLayerPickingObject[] = []
             for (const feature of features) {
-              if (feature.layerId.startsWith(PORTS_LAYER_ID)) {
-                portFeatures.push(feature as UserLayerPickingObject)
-              } else if (
-                (feature as UserLayerPickingObject).subcategory === DataviewType.UserPoints
+              if (feature.kind !== 'context' && feature.kind !== 'user') continue
+              if (
+                feature.layerId.startsWith(PORTS_LAYER_ID) ||
+                portsDataviewIds.has(feature.layerId)
               ) {
-                pointFeatures.push(feature as UserLayerPickingObject)
-              } else if (feature.subcategory === DataviewType.UserContext) {
+                portFeatures.push(feature)
+              } else if (feature.subcategory === DataviewType.UserPoints) {
+                pointFeatures.push(feature)
+              } else if (
+                feature.kind === 'user' &&
+                feature.subcategory === DataviewType.UserContext
+              ) {
                 // Workaround to show user context features in the context section
-                userContextFeatures.push(feature as UserLayerPickingObject)
+                userContextFeatures.push(feature)
               } else {
-                contextFeatures.push(feature as ContextPickingObject)
+                contextFeatures.push(feature)
               }
             }
 
@@ -310,32 +304,34 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
             return (
               <ReportBufferTooltipSection
                 key={featureCategory}
-                features={features as PolygonPickingObject[]}
+                features={features.filter((f) => f.kind === 'polygon')}
               />
             )
           }
           case DataviewCategory.User: {
-            const userPointFeatures = (features as UserLayerPickingObject[]).filter(
+            const userFeatures = features.filter((f) => f.kind === 'user')
+            const cellFeatures = features.filter((f) => f.kind === 'fourwings-cell')
+            const userPointFeatures = userFeatures.filter(
               (feature) =>
                 feature.subcategory === DataviewType.UserPoints ||
                 feature.subcategory === 'draw-points'
             )
-            const userContextFeatures = (features as UserLayerPickingObject[]).filter(
+            const userContextFeatures = userFeatures.filter(
               (feature) =>
                 feature.subcategory === DataviewType.UserContext ||
                 feature.subcategory === 'draw-polygons'
             )
-            const userTrackFeatures = (features as UserLayerPickingObject[]).filter(
+            const userTrackFeatures = userFeatures.filter(
               (feature) => feature.subcategory === DataviewType.Track
             )
-            const userBQHeatmapFeatures = (features as FourwingsHeatmapPickingObject[]).filter(
+            const userBQHeatmapFeatures = cellFeatures.filter(
               (feature) =>
                 feature.subcategory === DataviewType.UserContext ||
                 feature.subcategory === DataviewType.HeatmapAnimated
             )
-            const userStaticHeatmapFeatures = (
-              features as SliceExtendedFourwingsPickingObject[]
-            ).filter((feature) => feature.subcategory === DataviewType.HeatmapStatic)
+            const userStaticHeatmapFeatures = cellFeatures.filter(
+              (feature) => feature.subcategory === DataviewType.HeatmapStatic
+            )
             return (
               <Fragment key={featureCategory}>
                 <UserPointsTooltipSection
@@ -379,12 +375,8 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
             )
           }
           case DataviewCategory.Vessels: {
-            const trackFeatures = (features as VesselEventPickingObject[]).filter(
-              (feature) => feature.subcategory === DataviewType.Track
-            )
-            const eventFeatures = (features as VesselEventPickingObject[]).filter(
-              (feature) => feature.subcategory === DataviewType.VesselEvents
-            )
+            const trackFeatures = features.filter((f) => f.kind === 'vessel-track')
+            const eventFeatures = features.filter((f) => f.kind === 'vessel-event')
             const eventLayerIds = new Set(eventFeatures.map((feature) => feature.layerId))
             const visibleTrackFeatures = trackFeatures.filter(
               (feature) => !eventLayerIds.has(feature.layerId)
@@ -406,15 +398,22 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
             return (
               <WorkspacePointsTooltipSection
                 key={featureCategory}
-                features={features as any}
+                features={features.filter((f) => f.kind === 'workspace')}
                 showFeaturesDetails={type === 'click'}
               />
             )
           }
           case 'rulers': {
-            const rulersFeatures = (features as RulerPickingObject[]).filter(
-              (f) => f.properties.order === 'start' || f.properties.order === 'end'
-            )
+            const rulersFeatures = features
+              .filter((f) => f.kind === 'ruler')
+              .filter((f) => f.properties.order === 'start' || f.properties.order === 'end')
+            if (!rulersFeatures.length) {
+              return type === 'hover' ? (
+                <PopupSectionLayout key={featureCategory} className={styles.withoutIcon}>
+                  <span className={styles.rowText}>{t((t) => t.map.rulersUnitToggle)}</span>
+                </PopupSectionLayout>
+              ) : null
+            }
             return (
               <RulerTooltipSection
                 key={featureCategory}

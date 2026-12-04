@@ -77,7 +77,7 @@ function DetectionsTooltipRow({
           {t((t) => (t.common as any)[feature?.unit ?? 'detections'], {
             defaultValue: 'detections',
             count: feature.value, // neded to select the plural automatically
-          } as any)}{' '}
+          })}{' '}
           {feature?.vessels && showFeaturesDetails && notMatchedDetectionsCount > 0 && (
             <Fragment>
               {' - '}

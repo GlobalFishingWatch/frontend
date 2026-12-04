@@ -5,7 +5,9 @@ import { MapView } from '@deck.gl/core'
 import { debounce } from 'es-toolkit'
 import { useAtomValue, useSetAtom } from 'jotai'
 
-import { viewStateAtom } from 'features/_map/map/map.atoms'
+import { MAP_VIEW_ID } from '@platform/config/selectors/map'
+
+import { mapSizeAtom, viewStateAtom } from 'features/_map/map/map.atoms'
 import { useDeckMap } from 'features/_map/map/map-context.hooks'
 import { selectIsWorkspaceReady } from 'features/_map/workspace/workspace.selectors'
 import { useReplaceQueryParams } from 'router/routes.hook'
@@ -39,13 +41,10 @@ export const useMapViewStateUrlSync = () => {
   }, [])
   return synced
 }
-// Moved to map-view-state.hooks so always-loaded callers (MainNav) can set the camera without pulling
-// @deck.gl/core, which this module imports as a value for MAP_VIEW. Re-exported for existing consumers.
-export { useMapSetViewState, useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
 
 const VIEW_STATE_URL_DEBOUNCE = 300
 
-export const useUpdateViewStateUrlParams = () => {
+export const useUpdateViewStateUrlParams = (enabled: boolean) => {
   const viewState = useAtomValue(viewStateAtom)
   const isWorkspaceReady = useSelector(selectIsWorkspaceReady)
   const { replaceQueryParams } = useReplaceQueryParams()
@@ -59,18 +58,17 @@ export const useUpdateViewStateUrlParams = () => {
   )
 
   useEffect(() => {
-    if (isWorkspaceReady) {
+    if (enabled && isWorkspaceReady) {
       const { longitude, latitude, zoom } = viewState
       debouncedReplace({ longitude, latitude, zoom })
     }
     return () => {
       debouncedReplace.cancel()
     }
-  }, [viewState, isWorkspaceReady, debouncedReplace])
+  }, [enabled, viewState, isWorkspaceReady, debouncedReplace])
 }
 
 export const MAP_CONTAINER_ID = 'map-container'
-export const MAP_VIEW_ID = 'mapViewport'
 export const MAP_VIEW = new MapView({
   id: MAP_VIEW_ID,
   repeat: true,
@@ -91,5 +89,7 @@ export function getMapViewport(deckMap: Deck | undefined) {
 
 export function useMapViewport() {
   const deckMap = useDeckMap()
+  // Subscribing to the map size forces a fresh read
+  useAtomValue(mapSizeAtom)
   return getMapViewport(deckMap)
 }

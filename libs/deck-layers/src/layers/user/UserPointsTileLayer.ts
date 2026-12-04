@@ -1,15 +1,5 @@
-import type {
-  Accessor,
-  DefaultProps,
-  LayerContext,
-  Position,
-  UpdateParameters,
-} from '@deck.gl/core'
-import type {
-  _Tile2DHeader as Tile2DHeader,
-  GeoBoundingBox,
-  TileLayerProps,
-} from '@deck.gl/geo-layers'
+import type { Accessor, DefaultProps, Position, UpdateParameters } from '@deck.gl/core'
+import type { TileLayerProps } from '@deck.gl/geo-layers'
 import { TileLayer } from '@deck.gl/geo-layers'
 import { ScatterplotLayer } from '@deck.gl/layers'
 import type { ScalePower } from 'd3-scale'
@@ -20,14 +10,12 @@ import { isFeatureInFilters } from '@globalfishingwatch/deck-loaders'
 
 import { COLOR_HIGHLIGHT_LINE, DEFAULT_LINE_COLOR } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
-import { getFetchLoadOptions, GFWMVTLoader } from '#layers/_shared/api'
-import { getMVTSublayerProps, transformTileCoordsToWGS84 } from '#layers/_shared/tiles.utils'
-import type { ContextSublayerCallbackParams } from '#layers/context/context.types'
+import { GFW_MVT_LOADERS } from '#layers/_shared/api'
+import { getMVTSublayerProps, getSelectedTilesFeatures } from '#layers/_shared/tiles.utils'
 import {
-  getContextFilterOperatorsHash,
   getContextFiltersHash,
+  getContextSublayersHash,
   hasSublayerFilters,
-  supportDataFilterExtension,
 } from '#layers/context/context.utils'
 import { filteredPositionsByViewport } from '#layers/fourwings/index'
 import { getLayerGroupOffset, hexToDeckColor } from '#utils'
@@ -42,9 +30,6 @@ type _UserPointsLayerProps = TileLayerProps & UserPointsLayerProps
 
 export const DEFAULT_POINT_RADIUS = 6
 const defaultProps: DefaultProps<_UserPointsLayerProps> = {
-  pickable: true,
-  maxRequests: 100,
-  debounceTime: 500,
   minPointSize: 3,
   maxPointSize: 15,
   maxZoom: DEFAULT_USER_TILES_MAX_ZOOM,
@@ -56,10 +41,9 @@ type GetUserPointsDataParams = {
 }
 
 type UserPointsLayerState = UserBaseLayerState & {
-  error: string
-  viewportLoaded: boolean
   scale?: ScalePower<number, number, never>
 }
+
 export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserBaseLayer<
   _UserPointsLayerProps & PropsT
 > {
@@ -67,94 +51,26 @@ export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserB
   static defaultProps = defaultProps
   declare state: UserPointsLayerState
 
-  initializeState(context: LayerContext) {
-    super.initializeState(context)
-    const {
-      minPointSize = defaultProps.minPointSize,
-      maxPointSize = defaultProps.maxPointSize,
-      circleRadiusRange,
-    } = this.props
-    if (circleRadiusRange && circleRadiusRange?.length) {
-      this.state = {
-        ...this.state,
-        error: '',
-        viewportLoaded: false,
-        scale: scaleSqrt(circleRadiusRange as [number, number], [
-          minPointSize as number,
-          maxPointSize as number,
-        ]),
-      }
-    } else {
-      this.setState({ viewportLoaded: false })
-    }
-  }
-
-  get filtersHash(): string {
-    const filters =
-      this.props.layers?.flatMap((layer) =>
-        layer.sublayers.flatMap((sublayer) => sublayer.filters || {})
-      ) || {}
-    return filters.length > 0
-      ? filters.reduce((acc, filter) => `${acc}-${getContextFiltersHash(filter)}`, '')
-      : ''
-  }
-
-  get aggregatedPropertyHash(): string {
-    const aggregatedProperty =
-      this.props.layers?.flatMap((layer) =>
-        layer.sublayers.flatMap((sublayer) => sublayer.aggregateByProperty || [])
-      ) || []
-    return aggregatedProperty.length > 0
-      ? aggregatedProperty.reduce((acc, property) => `${acc}-${property}`, '')
-      : ''
-  }
-
-  get cacheHash(): string {
-    const { id, startTime, endTime } = this.props
-    return `${id}-${startTime}-${endTime}${this.filtersHash}${this.aggregatedPropertyHash}-${this.viewportLoaded}`
-  }
-
   get debounceTime(): number {
     return this.props.debounceTime ?? 0
   }
 
-  get viewportLoaded(): boolean {
-    return this.state?.viewportLoaded ?? false
-  }
-
-  _onViewportLoad = (tiles: Tile2DHeader[]) => {
-    this.setState({ viewportLoaded: true })
-    this.props.onViewportLoad?.(tiles)
-  }
-
-  updateState({ props, oldProps, changeFlags }: UpdateParameters<this>) {
+  updateState({ props, oldProps }: UpdateParameters<this>) {
     const { minPointSize, maxPointSize, circleRadiusRange } = props
-    const deferredStateUpdates: Partial<UserPointsLayerState> = {}
-
-    if (changeFlags.dataChanged) {
-      deferredStateUpdates.viewportLoaded = false
-    }
-
     const newPointRange =
       circleRadiusRange?.[0] !== oldProps.circleRadiusRange?.[0] ||
       circleRadiusRange?.[1] !== oldProps.circleRadiusRange?.[1]
     const newPointSize =
       minPointSize !== oldProps.minPointSize || maxPointSize !== oldProps.maxPointSize
-
     if (newPointRange || newPointSize) {
-      if (circleRadiusRange?.length) {
-        const scale = scaleSqrt(circleRadiusRange as [number, number], [
-          minPointSize as number,
-          maxPointSize as number,
-        ])
-        deferredStateUpdates.scale = scale
-      } else if (this.state?.scale) {
-        deferredStateUpdates.scale = undefined
-      }
-    }
-
-    if (Object.keys(deferredStateUpdates).length > 0) {
-      this.setState(deferredStateUpdates)
+      this.setState({
+        scale: circleRadiusRange?.length
+          ? scaleSqrt(circleRadiusRange as [number, number], [
+              minPointSize as number,
+              maxPointSize as number,
+            ])
+          : undefined,
+      })
     }
   }
 
@@ -196,15 +112,23 @@ export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserB
     return pointRadius
   }
 
-  _getPointRadius = (d: GeoJsonProperties, { sublayer }: ContextSublayerCallbackParams) => {
-    if (
-      hasSublayerFilters(sublayer) &&
-      !supportDataFilterExtension(sublayer, this._getTimeFilterProps()) &&
-      !isFeatureInFilters(d, sublayer.filters, sublayer.filterOperators)
-    ) {
-      return 0
-    }
-    return this._getPointRadiusValue(d)
+  /** Every prop `_getPointRadiusValue` reads, through the props or the scale */
+  _getRadiusHash() {
+    const {
+      staticPointRadius,
+      circleRadiusProperty,
+      circleRadiusRange,
+      minPointSize,
+      maxPointSize,
+    } = this.props
+    return [
+      staticPointRadius,
+      circleRadiusProperty,
+      circleRadiusRange?.join(','),
+      minPointSize,
+      maxPointSize,
+      this._getZoomLevel(),
+    ].join('|')
   }
 
   getLayerInstance() {
@@ -212,69 +136,39 @@ export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserB
     return this.getSubLayers()?.[0] as TileLayer<UserLayerFeature>
   }
 
-  getError() {
-    return this.state?.error
-  }
-
   _getData = (): Feature<Point>[] => {
     const viewport = this.context?.viewport
     if (!viewport) {
       return []
     }
-    // Use Math.round() to match deck.gl's tile zoom selection logic
-    const roundedZoom = Math.round(viewport.zoom)
-    const zoom =
-      roundedZoom > DEFAULT_USER_TILES_MAX_ZOOM ? DEFAULT_USER_TILES_MAX_ZOOM : roundedZoom
-    return (this.getLayerInstance()?.state.tileset?.tiles || []).flatMap((tile) => {
-      return tile.content && tile.zoom === zoom
-        ? tile.content.flatMap((feature: any) => {
-            return feature
-              ? (transformTileCoordsToWGS84(
-                  feature,
-                  tile.bbox as GeoBoundingBox,
-                  viewport
-                ) as Feature<Point>)
-              : []
-          })
-        : []
-    })
+    return getSelectedTilesFeatures<Feature<Point>>(this.getLayerInstance(), viewport)
   }
-  getData = ({
-    skipTemporalFilter = false,
-    includeNonTemporalFeatures = false,
-  }: GetUserPointsDataParams = {}): Feature<Point>[] => {
-    const data = this._getData().flatMap((feature) => {
-      const values = new Array(this.props.layers?.[0]?.sublayers?.length).fill(0)
-      this.props.layers?.[0]?.sublayers?.forEach((sublayer, index) => {
-        const { aggregateByProperty } = sublayer
-        const matchesTimeFilter = skipTemporalFilter
-          ? true
-          : isFeatureInRange(feature, this.props as IsFeatureInRangeParams)
-        if (includeNonTemporalFeatures || matchesTimeFilter) {
-          const matchesFilters = hasSublayerFilters(sublayer)
-            ? isFeatureInFilters(feature, sublayer.filters, sublayer.filterOperators)
-            : true
 
-          values[index] =
-            matchesFilters && matchesTimeFilter
-              ? aggregateByProperty
-                ? Number(feature.properties?.[aggregateByProperty] ?? 0)
-                : 1
-              : 0
+  // ponytail: `includeNonTemporalFeatures` never changed the result (an out-of-range feature always
+  // got 0 values and was dropped). Kept in the type for callers; give it a meaning or delete it.
+  getData = ({ skipTemporalFilter = false }: GetUserPointsDataParams = {}): Feature<Point>[] => {
+    const sublayers = this.props.layers?.[0]?.sublayers || []
+    return this._getData().flatMap((feature) => {
+      const matchesTimeFilter = skipTemporalFilter
+        ? true
+        : isFeatureInRange(feature, this.props as IsFeatureInRangeParams)
+      const values = sublayers.map(({ aggregateByProperty, filters, filterOperators }, index) => {
+        if (!matchesTimeFilter) {
+          return 0
         }
+        const matchesFilters = hasSublayerFilters(sublayers[index])
+          ? isFeatureInFilters(feature, filters, filterOperators)
+          : true
+        if (!matchesFilters) {
+          return 0
+        }
+        return aggregateByProperty ? Number(feature.properties?.[aggregateByProperty] ?? 0) : 1
       })
       if (values.every((value) => value === 0)) {
         return []
       }
-      return {
-        ...feature,
-        properties: {
-          ...feature.properties,
-          values,
-        },
-      }
+      return { ...feature, properties: { ...feature.properties, values } }
     })
-    return data
   }
 
   getViewportData = (params: GetUserPointsDataParams = {}) => {
@@ -289,29 +183,33 @@ export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserB
     return this.props.layers?.[0]?.sublayers?.[0]?.color
   }
 
-  _onLayerError = (error: Error) => {
-    if (!error.message.includes('404')) {
-      this.setState({ error: error.message })
-    }
-    return true
-  }
-
   renderLayers() {
-    const { layers, pickable, maxPointSize, maxZoom } = this.props
-    const zoom = this._getZoomLevel()
+    const { layers, pickable, maxPointSize, maxZoom, startTime, endTime } = this.props
     const highlightedFeatures = this._getHighlightedFeatures()
+    const radiusHash = this._getRadiusHash()
     const pointsLayers = layers.map((layer) => {
       return new TileLayer<TileLayerProps<UserLayerFeature>, { layerId: string }>({
         id: `${layer.id}-base-layer`,
         layerId: layer.id,
         data: this._getTilesUrl(layer.tilesUrl),
-        loaders: [GFWMVTLoader],
+        loaders: GFW_MVT_LOADERS,
         maxZoom,
-        loadOptions: {
-          ...getFetchLoadOptions(),
-        },
+        fetch: this._fetchTile,
         onTileError: this._onLayerError,
         onViewportLoad: this._onViewportLoad,
+        // deck keeps each tile's sublayers until a trigger changes: list everything the
+        // closure below reads. startTime and endTime move the filterRange.
+        updateTriggers: {
+          renderSubLayers: [
+            getContextSublayersHash(layer.sublayers),
+            startTime,
+            endTime,
+            this._getTimeFilterHash(),
+            radiusHash,
+            pickable,
+            layer.pickable,
+          ],
+        },
         renderSubLayers: (props) => {
           const mvtSublayerProps = {
             ...props,
@@ -319,7 +217,6 @@ export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserB
           }
           return layer.sublayers.map((sublayer) => {
             const filtersHash = getContextFiltersHash(sublayer.filters)
-            const filterOperatorsHash = getContextFilterOperatorsHash(sublayer.filterOperators)
             const { extensionFilterProps, updateTrigger } = this._getExtensionFilterProps(sublayer)
             return [
               new ScatterplotLayer<GeoJsonProperties, { data: any; dataviewId: string }>(
@@ -327,7 +224,7 @@ export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserB
                 {
                   id: `${props.id}-${sublayer.dataviewId}-points-${filtersHash}`,
                   dataviewId: sublayer.dataviewId,
-                  pickable: pickable,
+                  pickable: layer.pickable ?? pickable,
                   radiusMinPixels: 0,
                   radiusMaxPixels: maxPointSize,
                   filled: true,
@@ -336,15 +233,14 @@ export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserB
                   getPosition: this._getPosition,
                   ...extensionFilterProps,
                   getPolygonOffset: (params) => getLayerGroupOffset(LayerGroup.Default, params),
-                  getRadius: (d) => this._getPointRadius(d, { layer, sublayer }),
+                  getRadius: this._getPointRadiusValue,
                   lineWidthUnits: 'pixels',
                   lineWidthMinPixels: 1,
                   getLineWidth: 1,
                   getLineColor: DEFAULT_LINE_COLOR,
                   getFillColor: hexToDeckColor(sublayer.color, 0.7),
                   updateTriggers: {
-                    getFillColor: [sublayer.color],
-                    getRadius: [filtersHash, filterOperatorsHash, zoom],
+                    getRadius: [radiusHash],
                     ...updateTrigger,
                   },
                 }
@@ -357,8 +253,8 @@ export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserB
     const interactionLayer = new ScatterplotLayer<GeoJsonProperties, { data: any }>(this.props, {
       id: `${this.props.id}-highlight-points`,
       pickable: false,
-      data: highlightedFeatures?.length ? highlightedFeatures : [],
-      visible: highlightedFeatures && highlightedFeatures?.length > 0,
+      data: highlightedFeatures,
+      visible: highlightedFeatures.length > 0,
       radiusMinPixels: 0,
       radiusMaxPixels: maxPointSize,
       filled: true,
@@ -368,6 +264,7 @@ export class UserPointsTileLayer<PropsT = Record<string, unknown>> extends UserB
         getLayerGroupOffset(LayerGroup.OutlinePolygonsHighlighted, params),
       getRadius: this._getPointRadiusValue,
       getFillColor: COLOR_HIGHLIGHT_LINE,
+      updateTriggers: { getRadius: [radiusHash] },
     })
     return [...pointsLayers, interactionLayer]
   }

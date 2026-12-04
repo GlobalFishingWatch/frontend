@@ -96,7 +96,7 @@ describe('resolvers', () => {
         frontend: {},
         ...(type === DatasetTypes.UserContext ? { userContextLayerV1: {} } : {}),
         ...(type === DatasetTypes.PMTiles ? { pmTilesV1: {} } : {}),
-      } as Dataset['configuration'],
+      },
       documentation: {},
       relatedDatasets: [],
       filters: {},
@@ -378,7 +378,7 @@ describe('resolvers', () => {
     describe('Error handling', () => {
       it('should throw error for unknown dataview type', () => {
         const dataview = createMockDataview({
-          config: { type: 'UnknownType' as any },
+          config: { type: 'UnknownType' },
         })
         const globalConfig = createMockGlobalConfig()
 
@@ -389,7 +389,7 @@ describe('resolvers', () => {
 
       it('should throw error when config type is undefined', () => {
         const dataview = createMockDataview({
-          config: {} as any,
+          config: {},
         })
         const globalConfig = createMockGlobalConfig()
 

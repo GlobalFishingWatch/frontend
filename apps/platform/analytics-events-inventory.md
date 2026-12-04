@@ -327,7 +327,7 @@ All three share Action `` `Click on ${filterKey} filter` `` under `ActivityData`
 
 - **`features/_user/vessel-groups/VesselGroupModal.tsx:231`** — `VesselGroups`
   - Action: `` `match vessels from ${ids ? 'IDs' : csvData && 'CSV'} to create a vessel group` ``
-  - Label: ``getEventLabel([transmissionDateFrom && `active after: ${transmissionDateFrom}`, transmissionDateTo && `active before: ${transmissionDateTo}`, datasets && `datasets: ${datasets.join(', ')}`, searchIdField && `id field: ${searchIdField}`])``
+  - Label: ``getEventLabel([activeAfter && `active after: ${activeAfter}`, activeBefore && `active before: ${activeBefore}`, datasets && `datasets: ${datasets.join(', ')}`, searchIdField && `id field: ${searchIdField}`])``
 
 - **`features/_user/vessel-groups/VesselGroupModal.tsx:430`** — `VesselGroups`
   - Action: `` `${editingVesselGroupId ? 'Edit' : 'Create new'} vessel group` ``

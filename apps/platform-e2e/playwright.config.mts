@@ -16,12 +16,19 @@ const baseURL = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:300
 // Only the smoke-test action's local-ssl-proxy setup sets this: its cert is self-signed.
 // Everywhere else a bad cert must still fail the run.
 const ignoreHTTPSErrors = process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === 'true'
+// Only the `screenshots` target sets this (project.json). Nx builds the graph without it, so the
+// per-file `e2e-ci--*` tasks never include the pixel comparisons, whose baselines are local.
+const screenshots = process.env.PLAYWRIGHT_SCREENSHOTS === 'true'
+// Only `screenshots:local` sets this. Without it the screenshot suite photographs production and
+// needs no local server; with it, it photographs `platform:serve` and keeps its own baselines,
+// because dev-API data never matches the committed production PNGs.
+const screenshotsLocal = screenshots && !!process.env.SCREENSHOTS_BASE_URL
 
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  testDir: './src',
+  testDir: screenshots ? './src/screenshots' : './src/tests',
   testMatch: /.*\.e2e\.spec\.(ts|tsx)$/,
 
   /* Run tests in files in parallel */
@@ -36,11 +43,12 @@ export default defineConfig({
       maxDiffPixelRatio: 0.01,
     },
   },
-  snapshotPathTemplate: '{testDir}/{testFileDir}/__screenshots__/{arg}{ext}',
+  snapshotPathTemplate: screenshotsLocal
+    ? '{testDir}/__screenshots__/local/{arg}{ext}'
+    : '{testDir}/__screenshots__/{arg}{ext}',
   /* Retry on CI only */
   retries: process.env.CI ? 1 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: undefined,
+  workers: process.env.CI ? undefined : 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
@@ -48,8 +56,7 @@ export default defineConfig({
     /* Origin only; tests navigate to /platform/map via appPath() / MAP_PATH. */
     baseURL,
     ignoreHTTPSErrors,
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
     /* Screenshot on failure */
     screenshot: 'only-on-failure',
     /* Video on failure */
@@ -71,11 +78,22 @@ export default defineConfig({
     const allProjects = [
       {
         name: 'chromium',
-        use: { ...devices['Desktop Chrome'] },
+        use: {
+          ...devices['Desktop Chrome'],
+          // Over HTTP/2, Chromium never completes the basic-auth challenge from the deployed
+          // envs' Google Frontend: the navigation hangs, then ERR_ABORTED. HTTP/1.1 works.
+          ...(process.env.BASIC_AUTH_USER && {
+            launchOptions: { args: ['--disable-http2'] },
+          }),
+        },
       },
       {
         name: 'firefox',
-        use: { ...devices['Desktop Firefox'] },
+        use: {
+          ...devices['Desktop Firefox'],
+          // Headless Firefox on a GPU-less Linux box cannot create a WebGL context
+          headless: process.env.PLAYWRIGHT_FIREFOX_HEADED !== 'true',
+        },
       },
       {
         name: 'webkit',
@@ -96,18 +114,32 @@ export default defineConfig({
   })(),
 
   /*
-   * The dev server is started by Nx's `dependsOn: platform:start` (project.json), not by this
-   * config — but that only guarantees the process was launched, not that it's accepting
-   * connections yet. `command` here is a no-op that just idles: reuseExistingServer means it's
-   * only spawned if Nx's server isn't already listening on the port, and it must not exit before
-   * `url` responds or Playwright treats that as a startup failure. Either way, the real wait
-   * happens on `url`.
+   * `command` is an `nx run` call, so the Nx Playwright plugin turns it into a real task
+   * dependency: every inferred target waits for `platform:serve` to be ready (its `readyWhen`
+   * matches nitro's "Listening on" log). `serve` runs the production build (`build:app`, cached)
+   * instead of the Vite dev server, so there are no watchers and no on-demand transforms. Keep it
+   * a bare `nx run`, with no `env` or `wait` here, or the plugin stops inferring that. The smoke
+   * run (`e2e`, against the built image and its TLS proxy) opts out in project.json; there
+   * reuseExistingServer finds the image already listening on `url`, so the command never runs.
+   * Production screenshots load absolute production URLs, so they get no server at all; the
+   * graph is built without PLAYWRIGHT_SCREENSHOTS, so the inference above is unaffected.
    */
-  webServer: {
-    command: 'node -e "setInterval(() => {}, 60000)"',
-    url: baseURL,
-    ignoreHTTPSErrors,
-    reuseExistingServer: true,
-    timeout: 120 * 1000,
-  },
+  webServer:
+    screenshots && !screenshotsLocal
+      ? undefined
+      : {
+          command: 'pnpm nx run platform:serve',
+          url: baseURL,
+          ignoreHTTPSErrors,
+          reuseExistingServer: true,
+          timeout: 120 * 1000,
+          // Playwright ignores the server's stdout by default, which hides Nx's task lines and Vite's
+          // startup: only the stderr spinners showed, then nothing until the first test.
+          stdout: 'pipe',
+          // Without this Playwright SIGKILLs the command's process group, so Nx never stops its
+          // continuous tasks: they run outside that group and Vite kept listening on 3003 (plus the
+          // i18n watcher) after the run. SIGINT is Nx's Ctrl-C path: it stops them silently, while
+          // SIGTERM also works but prints every task as failed. SIGKILL after 10s if Nx hangs.
+          gracefulShutdown: { signal: 'SIGINT', timeout: 10_000 },
+        },
 })

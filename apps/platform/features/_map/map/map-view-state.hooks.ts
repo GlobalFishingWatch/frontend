@@ -1,9 +1,8 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback } from 'react'
 import type { MapView, ViewStateMap } from '@deck.gl/core'
-import { throttle } from 'es-toolkit'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom, useStore } from 'jotai'
 
-import { boundsAtom, viewStateAtom } from 'features/_map/map/map.atoms'
+import { boundsAtom, mapInstanceAtom, viewStateAtom } from 'features/_map/map/map.atoms'
 import { useDeckMap } from 'features/_map/map/map-context.hooks'
 
 // Web Mercator is only defined up to ±85.051129°; at ±90 the projection goes to infinity.
@@ -28,15 +27,29 @@ export const getSafeViewState = (coordinates: Partial<ViewStateMap<MapView>>) =>
   return Object.fromEntries(entries)
 }
 
+// Synchronous on purpose. A throttled or debounced writer can fire a queued (older) viewState
+// after a newer write from another caller and put the old camera back.
 export const useMapSetViewState = () => {
   const setViewState = useSetAtom(viewStateAtom)
-  return useMemo(
-    () =>
-      throttle((coordinates: Partial<ViewStateMap<MapView>>) => {
-        setViewState((prev) => ({ ...prev, ...getSafeViewState(coordinates) }))
-      }, 1),
+  return useCallback(
+    (coordinates: Partial<ViewStateMap<MapView>>) => {
+      setViewState((prev) => ({ ...prev, ...getSafeViewState(coordinates) }))
+    },
     [setViewState]
   )
+}
+
+/** useSetMapCoordinates outside React, e.g. from the assistant's navigate tool */
+export function setMapCoordinates(
+  jotaiStore: ReturnType<typeof useStore>,
+  coordinates: Partial<ViewStateMap<MapView>>
+) {
+  if (jotaiStore.get(boundsAtom).isTransitioning) {
+    return
+  }
+  jotaiStore.set(viewStateAtom, (prev) => ({ ...prev, ...getSafeViewState(coordinates) }))
+  const viewState = jotaiStore.get(viewStateAtom) as ViewStateMap<MapView>
+  jotaiStore.get(mapInstanceAtom)?.setProps({ viewState })
 }
 
 // Hook to set only the map coordinates (longitude, latitude and zoom)
@@ -45,17 +58,23 @@ export function useSetMapCoordinates() {
   const setMapViewState = useMapSetViewState()
   const { isTransitioning } = useAtomValue(boundsAtom)
   const deckMap = useDeckMap()
+  const store = useStore()
   return useCallback(
     (coordinates: Partial<ViewStateMap<MapView>>) => {
       if (!isTransitioning) {
         setMapViewState(coordinates)
         if (deckMap) {
-          const viewState = getSafeViewState(coordinates) as ViewStateMap<MapView>
+          // Deck needs a full viewState: a partial one (e.g. only `zoom` from the zoom buttons)
+          // makes MapState assert on the missing longitude/latitude
+          const viewState = {
+            ...store.get(viewStateAtom),
+            ...getSafeViewState(coordinates),
+          } as ViewStateMap<MapView>
           // Can't find why this is needed to properly update the view state
           deckMap.setProps({ viewState })
         }
       }
     },
-    [deckMap, isTransitioning, setMapViewState]
+    [deckMap, isTransitioning, setMapViewState, store]
   )
 }

@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { VesselLayer } from '@globalfishingwatch/deck-layers'
+import { GFWAPI } from '@globalfishingwatch/api-client'
+import { useRateLimitChallengeState } from '@globalfishingwatch/api-client/hooks'
+import { useVesselLayer } from '@globalfishingwatch/deck-layer-composer'
 
 import { selectVesselProfileDataview } from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
 import { useAppDispatch } from 'features/app/app.hooks'
@@ -12,7 +13,7 @@ import { setVesselEvents } from './vessel.slice'
 
 const useVesselProfileLayer = () => {
   const vesselDataview = useSelector(selectVesselProfileDataview)
-  return useGetDeckLayer<VesselLayer>(vesselDataview?.id as string)
+  return useVesselLayer(vesselDataview?.id)
 }
 
 const useVesselProfileEvents = () => {
@@ -23,7 +24,7 @@ const useVesselProfileEvents = () => {
     if (dataLoaded) {
       return vesselLayer?.instance?.getVesselEventsData()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [dataLoaded, eventLayersCount])
 }
 
@@ -35,6 +36,29 @@ export const useVesselProfileEventsLoading = () => {
 export const useVesselProfileEventsError = () => {
   const vesselInstance = useVesselProfileLayer()
   return vesselInstance?.instance?.getVesselLayersError('events') ?? false
+}
+
+/** Blocked when the track or any events request hit the rate limit, or the user cancelled the challenge */
+export const useVesselProfileRateLimit = () => {
+  const vesselInstance = useVesselProfileLayer()
+  const challengeCancelled = useRateLimitChallengeState() === 'cancelled'
+  const rateLimited = vesselInstance?.instance?.getVesselLayersRateLimited() ?? false
+
+  // Refetch them once any rate limit reset succeeds, wherever the challenge was started from
+  useEffect(() => {
+    if (rateLimited) {
+      return GFWAPI.onRateLimitReset(() => vesselInstance?.instance?.reloadErroredSublayers())
+    }
+  }, [rateLimited, vesselInstance])
+
+  const [verifying, setVerifying] = useState(false)
+  const verify = useCallback(() => {
+    setVerifying(true)
+    GFWAPI.startRateLimitChallenge()
+      .catch(() => {})
+      .finally(() => setVerifying(false))
+  }, [])
+  return { blocked: rateLimited || challengeCancelled || verifying, verifying, verify }
 }
 
 export const useSetVesselProfileEvents = () => {

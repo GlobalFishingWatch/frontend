@@ -79,16 +79,9 @@ export type TrackLabelerPoint = {
 }
 
 export type VesselEventPickingObject = VesselEventProperties &
-  DeckPickingObject<Record<string, unknown>>
+  DeckPickingObject<Record<string, unknown>, 'vessel-event'>
 export type VesselEventPickingInfo = PickingInfo<VesselEventPickingObject, { tile?: Tile2DHeader }>
 
 export type VesselTrackPickingObject = VesselTrackProperties &
-  DeckPickingObject<Record<string, unknown>>
+  DeckPickingObject<Record<string, unknown>, 'vessel-track'>
 export type VesselTrackPickingInfo = PickingInfo<VesselTrackPickingObject, { tile?: Tile2DHeader }>
-
-export type VesselPositionPickingObject = VesselPositionProperties &
-  DeckPickingObject<Record<string, unknown>>
-export type VesselPositionPickingInfo = PickingInfo<
-  VesselPositionPickingObject,
-  { tile?: Tile2DHeader }
->

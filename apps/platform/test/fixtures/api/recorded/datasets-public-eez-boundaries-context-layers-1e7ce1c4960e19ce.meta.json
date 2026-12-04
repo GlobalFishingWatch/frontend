@@ -1,0 +1,9 @@
+{
+  "method": "GET",
+  "key": "GET /v3/datasets/public-eez-boundaries/context-layers/5/13/13",
+  "status": 404,
+  "headers": {
+    "content-type": "application/vnd.mapbox-vector-tile; charset=utf-8"
+  },
+  "body": "bin"
+}

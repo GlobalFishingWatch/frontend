@@ -16,7 +16,7 @@ export function ThicknessSelector(props: ThicknessSelectorProps) {
   return (
     <ul className={styles.wrapper}>
       {THICKNESS_OPTIONS.map((thickness) => (
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+        // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
         <li
           className={cx(styles.option, {
             [styles.selected]: thickness.value === selectedThickness,

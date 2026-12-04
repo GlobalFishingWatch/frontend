@@ -80,7 +80,7 @@ export const getBivariateRamp = (colorRampsIds: ColorRampId[]) => {
 }
 
 export const getBlend = (color1: RGBA, color2: RGBA) => {
-  return normal({ ...hexToRgb(BLEND_BACKGROUND), a: 1 }, screen(color1 as RGBA, color2 as RGBA))
+  return normal({ ...hexToRgb(BLEND_BACKGROUND), a: 1 }, screen(color1, color2))
 }
 
 export const getBivariateRampLegend = (colorRampsIds: ColorRampId[]) => {

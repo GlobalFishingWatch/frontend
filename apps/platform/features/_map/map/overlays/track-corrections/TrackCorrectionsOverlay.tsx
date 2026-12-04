@@ -9,9 +9,10 @@ import { toLngLatCoordinates } from '@globalfishingwatch/data-transforms'
 import { IconButton } from '@globalfishingwatch/ui-components'
 
 import { selectVesselsDatasets } from 'features/_map/datasets/datasets.selectors'
-import { useMapViewport, useSetMapCoordinates } from 'features/_map/map/map-viewport.hooks'
+import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
+import { useMapViewport } from 'features/_map/map/map-viewport.hooks'
 import { overlaysCursorAtom } from 'features/_map/map/overlays/overlays-hooks'
-import { useTimerangeConnect } from 'features/_map/timebar/timebar.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import { useSetTrackCorrectionId } from 'features/_vessels/track-correction/track-correction.hooks'
 import {
   setTrackCorrectionDataviewId,
@@ -34,7 +35,7 @@ const TrackCorrectionOverlayIssue = ({ issue }: { issue: TrackCorrection }) => {
   const vesselDatasets = useSelector(selectVesselsDatasets)
   const currentTrackCorrectionId = useSelector(selectCurrentTrackCorrectionIssue)?.issueId
   const setTrackCorrectionId = useSetTrackCorrectionId()
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
   const setMapCoordinates = useSetMapCoordinates()
 
   const handleMouseEnter = useCallback(() => {
@@ -101,9 +102,7 @@ const TrackCorrectionOverlayIssue = ({ issue }: { issue: TrackCorrection }) => {
       tooltip={t((t) => t.trackCorrection.mapTooltip, {
         vesselName: issue.vesselName ?? '',
         date: formatI18nDate(issue.lastUpdated),
-        type: t(
-          (t) => t.trackCorrection[issue.type as keyof typeof t.trackCorrection]
-        ).toLocaleLowerCase(),
+        type: t((t) => t.trackCorrection[issue.type]).toLocaleLowerCase(),
       })}
     />
   )

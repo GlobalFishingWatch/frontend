@@ -18,6 +18,10 @@ import type { SelectOption } from '@globalfishingwatch/ui-components'
 import { Button, InputText, Modal, Select } from '@globalfishingwatch/ui-components'
 import { WorkspaceCategory } from '@platform/config/map/workspaces'
 import { ROUTE_PATHS } from '@platform/config/routes'
+import {
+  CREATE_WORKSPACE_NAME_TESTID,
+  WORKSPACE_PASSWORD_INPUT_TESTID,
+} from '@platform/config/selectors/workspace'
 
 import { selectPrivateDatasetsInWorkspace } from 'features/_map/dataviews/selectors/dataviews.selectors'
 import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
@@ -251,10 +255,10 @@ function CreateWorkspaceModal({ title, onFinish }: CreateWorkspaceModalProps) {
           <InputText
             value={name}
             className={styles.input}
-            testId="create-workspace-name"
+            testId={CREATE_WORKSPACE_NAME_TESTID}
             label={t((t) => t.common.name)}
             onChange={onNameChange}
-            // eslint-disable-next-line jsx-a11y/no-autofocus
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus
             autoFocus
           />
         </div>
@@ -320,7 +324,7 @@ function CreateWorkspaceModal({ title, onFinish }: CreateWorkspaceModalProps) {
               value={password}
               className={styles.select}
               type="password"
-              testId="create-workspace-password"
+              testId={WORKSPACE_PASSWORD_INPUT_TESTID}
               label={t((t) => t.common.setNewPassword)}
               onChange={(e) => setPassword(e.target.value)}
             />

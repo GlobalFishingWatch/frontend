@@ -30,7 +30,7 @@ import {
 } from 'features/_map/download/downloadActivity.slice'
 import DownloadActivityProductsBanner from 'features/_map/download/DownloadActivityProductsBanner'
 import TimelineDatesRange from 'features/_map/map/controls/TimelineDatesRange'
-import { useTimerangeConnect } from 'features/_map/timebar/timebar.hooks'
+import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
 import { getSourcesSelectedInDataview } from 'features/_map/workspace/activity/activity.utils'
 import { ENTIRE_WORLD_REPORT_AREA_ID } from 'features/_reports/report-area/area-reports.config'
 import { selectIsGlobalReport } from 'features/_reports/report-area/area-reports.selectors'
@@ -231,8 +231,8 @@ function DownloadActivityByVessel({ onDownloadCallback }: { onDownloadCallback?:
                 defaultValue: "You don't have permissions to download the following datasets:",
               })}{' '}
               {datasetsDownloadNotSupported.map((dataset, index) => (
-                <Fragment>
-                  <DatasetLabel key={dataset} dataset={{ id: dataset }} />
+                <Fragment key={dataset}>
+                  <DatasetLabel dataset={{ id: dataset }} />
                   {index < datasetsDownloadNotSupported.length - 1 && ', '}
                 </Fragment>
               ))}

@@ -13,16 +13,18 @@ import { useSelector } from 'react-redux'
 import cx from 'classnames'
 
 import { DataviewType } from '@globalfishingwatch/api-types'
-import { useIsDeckLayersLoading } from '@globalfishingwatch/deck-layer-composer'
+import { useHasDeckLayers, useIsDeckLayersLoading } from '@globalfishingwatch/deck-layer-composer'
 import { BasemapType } from '@globalfishingwatch/deck-layers'
 import { IconButton, MiniGlobe } from '@globalfishingwatch/ui-components'
+import { MAP_LOADING_SPINNER_TESTID } from '@platform/config/selectors/map'
 
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
 import BasemapSwitcher from 'features/_map/map/controls/BasemapSwitcher'
 import ReferenceLayersControl from 'features/_map/map/controls/ReferenceLayersControl'
 import ReportControls from 'features/_map/map/controls/ReportControl'
 import { useMapBoundsLive } from 'features/_map/map/map-bounds.hooks'
-import { useMapViewState, useSetMapCoordinates } from 'features/_map/map/map-viewport.hooks'
+import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
+import { useMapViewState } from 'features/_map/map/map-viewport.hooks'
 import { selectScreenshotMode } from 'features/_map/workspace/selectors/app.selectors'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import { selectReportAreaStatus } from 'features/_reports/report-area/area-reports.selectors'
@@ -66,6 +68,7 @@ const MapControls = ({
     [isAreaReportLocation, reportAreaStatus]
   )
   const mapLoading = isDeckLayersLoading || isReportAreaLoading
+  const hasDeckLayers = useHasDeckLayers()
   const { upsertDataviewInstance } = useDataviewInstancesConnect()
   const isWorkspaceLocation = useSelector(selectIsWorkspaceLocation)
   const isAnyReportLocation = useSelector(selectIsAnyReportLocation)
@@ -121,6 +124,21 @@ const MapControls = ({
     return null
   }
 
+  // Always rendered so e2e can read `aria-busy`.
+  // Reports busy before the first layer registers.
+  // Visual state still follows `mapLoading` only.
+  const loadingIndicator = (
+    <IconButton
+      testId={MAP_LOADING_SPINNER_TESTID}
+      type="map-tool"
+      tooltip={t((t) => t.map.loading)}
+      tooltipPlacement="left"
+      loading={mapLoading}
+      aria-busy={mapLoading || !hasDeckLayers}
+      className={cx(styles.loadingBtn, { [styles.visible]: mapLoading && !screenshotMode })}
+    />
+  )
+
   return (
     <Fragment>
       <div className={styles.mapControls} onMouseEnter={onMouseEnter}>
@@ -151,6 +169,7 @@ const MapControls = ({
               icon="plus"
               type="map-tool"
               tooltip={t((t) => t.map.zoom_in)}
+              tooltipPlacement="left"
               onClick={onZoomInClick}
               data-testid="map-control-zoom-in"
             />
@@ -158,6 +177,7 @@ const MapControls = ({
               icon="minus"
               type="map-tool"
               tooltip={t((t) => t.map.zoom_out)}
+              tooltipPlacement="left"
               onClick={onZoomOutClick}
               data-testid="map-control-zoom-out"
             />
@@ -177,15 +197,10 @@ const MapControls = ({
               </Fragment>
             )}
             {(isAnyVesselLocation || isAnyReportLocation) && <ReferenceLayersControl />}
-            <IconButton
-              testId="map-loading-spinner"
-              type="map-tool"
-              tooltip={t((t) => t.map.loading)}
-              loading={mapLoading}
-              className={cx(styles.loadingBtn, { [styles.visible]: mapLoading })}
-            />
+            {loadingIndicator}
           </div>
         )}
+        {screenshotMode && loadingIndicator}
       </div>
     </Fragment>
   )

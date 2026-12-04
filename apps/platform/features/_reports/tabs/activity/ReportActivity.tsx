@@ -5,7 +5,7 @@ import cx from 'classnames'
 import { isEqual } from 'es-toolkit'
 
 import {
-  getIsConcurrentError,
+  getIsRateLimitExceeded,
   getIsTimeoutError,
   isAuthError,
 } from '@globalfishingwatch/api-client'
@@ -37,10 +37,12 @@ import { selectReportDataviewsWithPermissions } from 'features/_reports/report-a
 import { parseReportUrl } from 'features/_reports/report-area/area-reports.utils'
 import { selectReportActivityGraph } from 'features/_reports/reports.config.selectors'
 import {
-  selectActiveReportSubCategories,
   selectReportAreaId,
-  selectReportCategory,
   selectReportDatasetId,
+} from 'features/_reports/reports.current.selectors'
+import {
+  selectActiveReportSubCategories,
+  selectReportCategory,
 } from 'features/_reports/reports.selectors'
 import { ReportCategory } from 'features/_reports/reports.types'
 import ReportVesselsPlaceholder from 'features/_reports/shared/placeholders/ReportVesselsPlaceholder'
@@ -103,6 +105,9 @@ function ActivityReport() {
   const reportLoadVessels = useSelector(selectReportLoadVessels)
   // TODO get this from datasets config
   const activityUnit = reportCategory === ReportCategory.Activity ? 'hour' : 'detection'
+  const hasValuesFiltered = dataviews?.some(
+    (d) => d.config?.minVisibleValue !== undefined || d.config?.maxVisibleValue !== undefined
+  )
 
   const reportLoading = reportStatus === AsyncReducerStatus.Loading
   const reportError = reportStatus === AsyncReducerStatus.Error
@@ -129,7 +134,7 @@ function ActivityReport() {
         return isEqual(currentReportParams, reportParams)
       })
     : undefined
-  const concurrentReportError = getIsConcurrentError(statusError!)
+  const concurrentReportError = getIsRateLimitExceeded(statusError!)
   const isSameWorkspaceReport =
     concurrentReportError && window?.location.href === lastReport?.workspaceUrl
   const isBQEditorDataset = dataviews.some((dataview) =>
@@ -273,7 +278,7 @@ function ActivityReport() {
       )
     }
     if (workspaceStatus === AsyncReducerStatus.Loading || reportLoading) {
-      return <ReportVesselsPlaceholder className="print-hidden" />
+      return <ReportVesselsPlaceholder showSlowLoading className="print-hidden" />
     }
     if (timerangeTooLong) {
       return (
@@ -294,6 +299,16 @@ function ActivityReport() {
         <ReportVesselsPlaceholder animate={false} className="print-hidden">
           <div className={cx(styles.cover, styles.center, styles.top)}>
             <p>{htmlSafeParse(t((t) => t.analysis.onlyEvolutionSupported))}</p>
+          </div>
+        </ReportVesselsPlaceholder>
+      )
+    }
+
+    if (hasValuesFiltered) {
+      return (
+        <ReportVesselsPlaceholder animate={false} className="print-hidden">
+          <div className={cx(styles.cover, styles.center, styles.top)}>
+            <p>{htmlSafeParse(t((t) => t.analysis.noFilterValuesSupported))}</p>
           </div>
         </ReportVesselsPlaceholder>
       )
@@ -356,8 +371,8 @@ function ActivityReport() {
             <p className={styles.secondary}>
               {t((t) => t.analysis.datasetsNotAllowed)}{' '}
               {datasetsDownloadNotSupported.map((dataset, index) => (
-                <Fragment>
-                  <DatasetLabel key={dataset} dataset={{ id: dataset }} />
+                <Fragment key={dataset}>
+                  <DatasetLabel dataset={{ id: dataset }} />
                   {index < datasetsDownloadNotSupported.length - 1 && ', '}
                 </Fragment>
               ))}
@@ -405,7 +420,6 @@ function ActivityReport() {
       <div className={cx('card', styles.subsection, styles.front)}>
         <ReportSummary
           activityUnit={activityUnit}
-          reportStatus={reportStatus}
           // without tags in vessel goup reports because filtering doesn't work in injected dataviews
           showTags={!isVesselGroupReportLocation}
         />
