@@ -51,7 +51,13 @@ type Toast = { text: string; comparison?: number }
 
 type MirroredInput =
   | { type: 'move'; x: number; y: number }
-  | { type: 'down' | 'up'; x: number; y: number; button: 'left' | 'middle' | 'right' }
+  | {
+      type: 'down' | 'up'
+      x: number
+      y: number
+      button: 'left' | 'middle' | 'right'
+      modifiers: string[]
+    }
   | { type: 'wheel'; x: number; y: number; deltaX: number; deltaY: number }
   | { type: 'keydown' | 'keyup'; key: string }
   | { type: 'leave' }
@@ -401,6 +407,8 @@ async function compare(leader: Page, follower: Page) {
  */
 function captureInput(toolbarId: string) {
   const buttons = ['left', 'middle', 'right'] as const
+  const modifiers = (event: MouseEvent) =>
+    ['Alt', 'Control', 'Meta', 'Shift'].filter((key) => event.getModifierState(key))
   const fromToolbar = (event: Event) =>
     event.composedPath().some((node) => (node as Element).id === toolbarId)
   // One move per frame at most: each call is a round trip to the script.
@@ -454,7 +462,7 @@ function captureInput(toolbarId: string) {
       if (event.pointerType !== 'mouse' || fromToolbar(event)) return
       const [x, y, button] = [event.clientX, event.clientY, buttons[event.button] ?? 'left']
       if (onMap(event)) mapPress = { x, y }
-      else send({ type: 'down', x, y, button })
+      else send({ type: 'down', x, y, button, modifiers: modifiers(event) })
     },
     options
   )
@@ -463,12 +471,13 @@ function captureInput(toolbarId: string) {
     (event) => {
       if (event.pointerType !== 'mouse' || fromToolbar(event)) return
       const [x, y, button] = [event.clientX, event.clientY, buttons[event.button] ?? 'left']
+      const keys = modifiers(event)
       const press = mapPress
       mapPress = undefined
-      if (!press) return send({ type: 'up', x, y, button })
+      if (!press) return send({ type: 'up', x, y, button, modifiers: keys })
       if (Math.hypot(x - press.x, y - press.y) <= CLICK_TOLERANCE_PX) {
-        send({ type: 'down', x: press.x, y: press.y, button })
-        send({ type: 'up', x, y, button })
+        send({ type: 'down', x: press.x, y: press.y, button, modifiers: keys })
+        send({ type: 'up', x, y, button, modifiers: keys })
       }
     },
     options
@@ -493,20 +502,37 @@ function captureInput(toolbarId: string) {
   }
 }
 
+/**
+ * Keys held down in the follower. A key released while the leader is not focused (a macOS
+ * shortcut such as Ctrl+Space, a switch to another window) never sends its keyup. A stuck Control
+ * turns every replayed click into a right click on macOS, and Chrome opens that context menu
+ * under the real pointer, over the leader.
+ */
+const heldKeys = new Set<string>()
+
 async function replay(page: Page, input: MirroredInput) {
   switch (input.type) {
     case 'move':
       return page.mouse.move(input.x, input.y)
     case 'down':
     case 'up':
+      // A click carries the leader's modifier state: release what the leader no longer holds.
+      for (const key of heldKeys) {
+        if (['Alt', 'Control', 'Meta', 'Shift'].includes(key) && !input.modifiers.includes(key)) {
+          heldKeys.delete(key)
+          await page.keyboard.up(key)
+        }
+      }
       await page.mouse.move(input.x, input.y)
       return page.mouse[input.type]({ button: input.button })
     case 'wheel':
       await page.mouse.move(input.x, input.y)
       return page.mouse.wheel(input.deltaX, input.deltaY)
     case 'keydown':
+      heldKeys.add(input.key)
       return page.keyboard.down(input.key)
     case 'keyup':
+      heldKeys.delete(input.key)
       return page.keyboard.up(input.key)
     case 'leave':
       // Outside the viewport: Chrome sends the pointer-leave events a real exit would.
