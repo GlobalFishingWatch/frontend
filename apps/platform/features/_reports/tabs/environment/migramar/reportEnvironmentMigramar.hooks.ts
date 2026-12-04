@@ -1,22 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSelector } from 'react-redux'
 
+import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import type { SelectOption } from '@globalfishingwatch/ui-components'
 
 import { PATH_BASENAME } from 'data/map/config'
+import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
+import { isMigramarDataview } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
+import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import type { MigramarRow } from 'routes/api/migramar/$areaId'
 import type { MigramarIndicator, MigramarSpecies } from 'routes/api/migramar/options'
 
-export const YEAR_REGEX = /^\d{4}$/
-
-function hasYearData(row: MigramarRow): boolean {
-  return Object.keys(row).some(
-    (key) =>
-      YEAR_REGEX.test(key) &&
-      (row as Record<string, string>)[key] != null &&
-      (row as Record<string, string>)[key] !== ''
-  )
-}
+import { hasYearData } from './migramar.utils'
 
 export function useMigramar(areaId?: string) {
   const { i18n } = useTranslation()
@@ -30,6 +26,12 @@ export function useMigramar(areaId?: string) {
 
   const [selectedSpecies, setSelectedSpecies] = useState<SelectOption | undefined>()
   const [selectedIndicator, setSelectedIndicator] = useState<SelectOption | undefined>()
+
+  const { upsertDataviewInstance } = useDataviewInstancesConnect()
+  const dataviews = useSelector(selectDataviewInstancesResolved) as UrlDataviewInstance[]
+  const migramarDataview = dataviews?.find(isMigramarDataview)
+  const layerSpeciesId = migramarDataview?.config?.migramarSpecies
+  const layerIndicatorId = migramarDataview?.config?.migramarIndicator
 
   useEffect(() => {
     fetch(`${PATH_BASENAME}/api/migramar/options`)
@@ -59,10 +61,10 @@ export function useMigramar(areaId?: string) {
 
   const effectiveSpecies = useMemo(
     () =>
-      selectedSpecies && speciesOptions.some((s) => s.id === selectedSpecies.id)
-        ? selectedSpecies
-        : speciesOptions[0],
-    [selectedSpecies, speciesOptions]
+      (selectedSpecies && speciesOptions.find((s) => s.id === selectedSpecies.id)) ||
+      speciesOptions.find((s) => s.id === layerSpeciesId) ||
+      speciesOptions[0],
+    [selectedSpecies, speciesOptions, layerSpeciesId]
   )
 
   const indicatorOptions: SelectOption[] = useMemo(
@@ -85,10 +87,10 @@ export function useMigramar(areaId?: string) {
 
   const effectiveIndicator = useMemo(
     () =>
-      selectedIndicator && indicatorOptions.some((i) => i.id === selectedIndicator.id)
-        ? selectedIndicator
-        : indicatorOptions[0],
-    [selectedIndicator, indicatorOptions]
+      (selectedIndicator && indicatorOptions.find((i) => i.id === selectedIndicator.id)) ||
+      indicatorOptions.find((i) => i.id === layerIndicatorId) ||
+      indicatorOptions[0],
+    [selectedIndicator, indicatorOptions, layerIndicatorId]
   )
 
   const graphData = useMemo(
@@ -104,6 +106,22 @@ export function useMigramar(areaId?: string) {
   const selectSpecies = (option: SelectOption) => {
     setSelectedSpecies(option)
     setSelectedIndicator(undefined)
+    if (migramarDataview) {
+      upsertDataviewInstance({
+        id: migramarDataview.id,
+        config: { migramarSpecies: option.id as string, migramarIndicator: undefined },
+      })
+    }
+  }
+
+  const selectIndicator = (option: SelectOption) => {
+    setSelectedIndicator(option)
+    if (migramarDataview) {
+      upsertDataviewInstance({
+        id: migramarDataview.id,
+        config: { migramarIndicator: option.id as string },
+      })
+    }
   }
 
   return {
@@ -112,7 +130,7 @@ export function useMigramar(areaId?: string) {
     effectiveSpecies,
     effectiveIndicator,
     selectSpecies,
-    selectIndicator: setSelectedIndicator,
+    selectIndicator,
     graphData,
     loading: optionsLoading || dataLoading,
   }

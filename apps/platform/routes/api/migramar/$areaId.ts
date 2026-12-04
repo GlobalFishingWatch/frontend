@@ -46,7 +46,9 @@ export type MigramarRow = {
   Estimated_final_value: string
   Net_percent_range: string
   data_owner: string
-  contact_info: string
+  data_owner_website?: string
+  y_axis_en?: string
+  y_axis_es?: string
 } & Record<MigramarRowYear, string>
 
 export type MigramarApiResponse = MigramarRow[] | { success: false; message: string }
@@ -58,21 +60,14 @@ export const Route = createFileRoute('/api/migramar/$areaId')({
         const { areaId } = params
 
         try {
-          const { loadSpreadsheetDoc } = await import('server/api/utils/spreadsheets')
-          const { serverEnv } = await import('server/env.server')
-          const doc = await loadSpreadsheetDoc(serverEnv.MIGRAMAR_SPREADSHEET_ID)
-          const sheet = doc.sheetsByTitle['data']
-          if (!sheet) {
+          const { getMigramarRows } = await import('server/api/migramar.server')
+          const filtered = await getMigramarRows(areaId)
+          if (!filtered) {
             return Response.json(
               { success: false, message: 'Data sheet not found' },
               { status: 500 }
             )
           }
-
-          const rows = await sheet.getRows()
-          const filtered = rows
-            .filter((row) => row.get('area') === areaId)
-            .map((row) => row.toObject() as MigramarRow)
 
           return Response.json(filtered satisfies MigramarApiResponse)
         } catch (error: any) {

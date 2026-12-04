@@ -37,6 +37,8 @@ export type ContextSubLayerConfig = {
   filters?: ContextLayerConfigFilter
   filterOperators?: FilterOperators
   aggregateByProperty?: string
+  featureColors?: Record<string, string>
+  featureColorProperty?: string
 }
 export type ContextLayerConfig<Id = string> = {
   id: Id

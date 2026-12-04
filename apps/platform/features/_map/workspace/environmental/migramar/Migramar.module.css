@@ -1,0 +1,72 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-S);
+  width: 30rem;
+  max-width: calc(100vw - 4rem);
+}
+
+.selectors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-XS);
+}
+
+.selectors label {
+  font: var(--font-XS);
+  text-transform: uppercase;
+  color: var(--color-secondary-blue);
+}
+
+.select {
+  width: 100%;
+  height: auto;
+  min-height: var(--size-M);
+  line-height: 1.4;
+}
+
+.select > [role='button'] {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: unset;
+  padding: var(--space-XS) var(--space-S);
+}
+
+.select li {
+  white-space: normal;
+  text-overflow: unset;
+}
+
+.singleOption {
+  font: var(--font-S);
+  line-height: 1.4;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-XS) var(--space-S);
+  color: var(--color-secondary-blue);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-XS);
+  font: var(--font-XS);
+}
+
+.dot {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.5rem;
+  flex-shrink: 0;
+}
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-S);
+  width: 100%;
+}

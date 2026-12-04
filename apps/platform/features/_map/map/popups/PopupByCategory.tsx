@@ -1,7 +1,7 @@
 import { Fragment, memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import { groupBy, uniqBy } from 'es-toolkit'
+import { groupBy, partition, uniqBy } from 'es-toolkit'
 
 import type { DatasetSubCategory } from '@globalfishingwatch/api-types'
 import { DataviewCategory, DataviewType } from '@globalfishingwatch/api-types'
@@ -16,6 +16,7 @@ import { getDatasetTitleByDataview } from 'features/_map/datasets/datasets.utils
 import { selectAllDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
 import { PORTS_LAYER_ID, REPORT_HOTSPOT_ID } from 'features/_map/map/map.config'
 import { useMapViewport } from 'features/_map/map/map-viewport.hooks'
+import { isMigramarDataview } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { AsyncReducerStatus } from 'utils/async-slice'
 
 import type { SliceExtendedFeature } from '../map.slice'
@@ -38,6 +39,7 @@ import ContextTooltipSection from './context/ContextTooltipSection'
 import PortsTooltipSection from './context/PortsTooltipSection'
 import BathymetryContourTooltipSection from './environment/BathymetryContourTooltipSection'
 import GriddedValueTooltipSection from './environment/GriddedValueTooltipSection'
+import MigramarTooltipSection from './environment/MigramarTooltipSection'
 import VectorsTooltipRow from './environment/VectorsTooltipRow'
 import EventsClusterTooltipSection from './events/EventsClusterTooltipSection'
 import PopupSectionLayout from './shared/PopupSectionLayout'
@@ -66,6 +68,25 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
   // Assuming only timeComparison heatmap is visible, so timerange description apply to all
   const mapViewport = useMapViewport()
   const dataviews = useSelector(selectAllDataviewInstancesResolved) as UrlDataviewInstance[]
+
+  // Migramar areas get their own section: indicator value instead of the activity sparkline
+  const renderUserContextSections = (
+    features: (ContextPickingObject | UserLayerPickingObject)[],
+    showFeaturesDetails: boolean
+  ) => {
+    const [migramar, rest] = partition(
+      features,
+      (f): f is UserLayerPickingObject =>
+        f.kind === 'user' && isMigramarDataview(dataviews.find((d) => d.id === f.dataviewId))
+    )
+    return (
+      <Fragment>
+        <UserContextTooltipSection features={rest} showFeaturesDetails={showFeaturesDetails} />
+        <MigramarTooltipSection features={migramar} showFeaturesDetails={showFeaturesDetails} />
+      </Fragment>
+    )
+  }
+
   const portsDataviewIds = new Set(
     dataviews.flatMap((d) => (d.dataviewId === PORTS_GLOBAL_DATAVIEW_SLUG ? d.id : []))
   )
@@ -243,10 +264,7 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
                   features={bathymetryContourFeatures}
                   showFeaturesDetails={type === 'click'}
                 />
-                <UserContextTooltipSection
-                  features={contextFeatures}
-                  showFeaturesDetails={type === 'click'}
-                />
+                {renderUserContextSections(contextFeatures, type === 'click')}
                 <GriddedValueTooltipSection
                   features={environmentalFeatures}
                   showFeaturesDetails={type === 'click'}
@@ -289,10 +307,7 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
                   features={pointFeatures}
                   showFeaturesDetails={type === 'click'}
                 />
-                <UserContextTooltipSection
-                  features={userContextFeatures}
-                  showFeaturesDetails={type === 'click'}
-                />
+                {renderUserContextSections(userContextFeatures, type === 'click')}
                 <PortsTooltipSection
                   features={portFeatures}
                   showFeaturesDetails={type === 'click'}
@@ -342,10 +357,7 @@ function PopupByCategory({ interaction, type = 'hover' }: PopupByCategoryProps) 
                   features={userTrackFeatures}
                   showFeaturesDetails={type === 'click'}
                 />
-                <UserContextTooltipSection
-                  features={userContextFeatures}
-                  showFeaturesDetails={type === 'click'}
-                />
+                {renderUserContextSections(userContextFeatures, type === 'click')}
                 <GriddedValueTooltipSection
                   features={userStaticHeatmapFeatures}
                   showFeaturesDetails={type === 'click'}

@@ -29,9 +29,17 @@ function ReportEnvironmentMigramar() {
     loading,
   } = useMigramar(reportArea?.properties?.id)
   const graphRef = useRef<HTMLDivElement>(null)
+  const dataOwnerUrl = graphData?.data_owner_website?.trim()
   const dataSource = graphData?.data_owner && (
     <span>
-      {t((t) => t.analysis.dataSource)}: {graphData.data_owner}
+      {t((t) => t.analysis.dataSource)}:{' '}
+      {dataOwnerUrl && /^https?:\/\//.test(dataOwnerUrl) ? (
+        <a href={dataOwnerUrl} target="_blank" rel="noopener noreferrer">
+          {graphData.data_owner}
+        </a>
+      ) : (
+        graphData.data_owner
+      )}
     </span>
   )
 

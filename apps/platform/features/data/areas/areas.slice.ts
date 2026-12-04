@@ -7,7 +7,11 @@ import { GFWAPI, parseAPIError } from '@globalfishingwatch/api-client'
 import type { Dataset, TileContextAreaFeature } from '@globalfishingwatch/api-types'
 import { EndpointId } from '@globalfishingwatch/api-types'
 import type { PolygonGeomCoords } from '@globalfishingwatch/data-transforms'
-import { resolveEndpoint } from '@globalfishingwatch/datasets-client'
+import {
+  getDatasetConfiguration,
+  getDatasetConfigurationProperty,
+  resolveEndpoint,
+} from '@globalfishingwatch/datasets-client'
 
 import { fetchDatasetByIdThunk, selectDatasetById } from 'features/_map/datasets/datasets.slice'
 import { t } from 'features/i18n/i18n'
@@ -164,9 +168,22 @@ async function fetchAreaDetail({
   if (geometry) {
     geometry.bbox = getTurfBbox(geometry)
   }
+  // User datasets keep the area name in the property chosen on upload (same as the report title)
+  const valuePropertyId = getDatasetConfiguration(dataset, 'userContextLayerV1').valuePropertyId
+  const valueProperties = getDatasetConfigurationProperty({ dataset, property: 'valueProperties' })
+  const valueProperty = Array.isArray(valueProperties) ? valueProperties[0] : valueProperties
+  const userAreaName = [valuePropertyId, valueProperty]
+    .map((key) => key && area.properties?.[key])
+    .find((value) => typeof value === 'string' && value)
   return {
     id: area.id,
-    name: areaName || area.value || area.properties.value || area.properties.name || area.id,
+    name:
+      areaName ||
+      userAreaName ||
+      area.value ||
+      area.properties.value ||
+      area.properties.name ||
+      area.id,
     bounds,
     type: area.type as 'Feature',
     geometry,

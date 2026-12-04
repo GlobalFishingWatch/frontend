@@ -1,0 +1,29 @@
+import { createFileRoute } from '@tanstack/react-router'
+
+import type { MigramarApiResponse } from './$areaId'
+
+export const Route = createFileRoute('/api/migramar/')({
+  server: {
+    handlers: {
+      GET: async () => {
+        try {
+          const { getMigramarRows } = await import('server/api/migramar.server')
+          const rows = await getMigramarRows()
+          if (!rows) {
+            return Response.json(
+              { success: false, message: 'Data sheet not found' } satisfies MigramarApiResponse,
+              { status: 500 }
+            )
+          }
+          return Response.json(rows satisfies MigramarApiResponse)
+        } catch (error: any) {
+          console.error('Migramar API error:', error.message)
+          return Response.json(
+            { success: false, message: 'Internal server error' } satisfies MigramarApiResponse,
+            { status: 500 }
+          )
+        }
+      },
+    },
+  },
+})
