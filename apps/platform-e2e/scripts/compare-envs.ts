@@ -13,8 +13,7 @@
  * Only comparisons that differ are saved; `COMPARE_SAVE_ALL=true` saves every one. Quit asks
  * whether to keep or delete the run's screenshots.
  *
- * `COMPARE_SCREEN=<n>` picks the display (0 = leftmost; the run logs the list). Default: the
- * display Chrome opens on.
+ * Both windows open on the largest display; the toolbar's display menu moves them to another.
  *
  * Basic auth comes from `BASIC_AUTH_USER` / `BASIC_AUTH_PASS` in `apps/platform-e2e/.env`.
  * Chrome runs with its own profile in `.auth/compare-envs/`, so logins are remembered between
@@ -79,6 +78,8 @@ declare global {
     openCompareEnvsFolder(): void
     syncCompareEnvsUrl(): Promise<void>
     quitCompareEnvs(choice?: 'keep' | 'delete'): Promise<boolean>
+    compareEnvsScreens(): Promise<{ labels: string[]; selected: number }>
+    moveCompareEnvsToScreen(index: number): Promise<void>
   }
 }
 
@@ -116,18 +117,18 @@ async function connect() {
 // DevTools height (px) written to the profile before launch, so the measured page height can be
 // converted into the DevTools height that leaves exactly a 16:10 page.
 const INITIAL_DEVTOOLS_HEIGHT = 300
+// Last size set, as Chrome reports no DevTools height: tiling again starts from it.
+let devToolsHeight = INITIAL_DEVTOOLS_HEIGHT
 const DEVTOOLS_SPLIT_PREFERENCE = 'inspector-view.split-view-state'
 
-/**
- * Side by side, each window half the screen wide and full height. The page area is 16:10 and
- * docked DevTools fill the rest of the window below it.
- */
-async function tileWindows(pages: Page[]) {
-  // Window Management API: lists every display; needs its permission, granted here over CDP.
-  const browserCdp = await pages[0].context().browser()!.newBrowserCDPSession()
+type Screen = { label: string; left: number; top: number; width: number; height: number }
+
+/** Every display, left to right, from the Window Management API (permission granted over CDP). */
+async function listScreens(page: Page): Promise<Screen[]> {
+  const browserCdp = await page.context().browser()!.newBrowserCDPSession()
   await browserCdp.send('Browser.grantPermissions', { permissions: ['windowManagement'] })
   await browserCdp.detach()
-  const screens = await pages[0].evaluate(async () => {
+  return page.evaluate(async () => {
     const { screens } = await (window as any).getScreenDetails()
     return (screens as any[])
       .map((s) => ({
@@ -139,14 +140,13 @@ async function tileWindows(pages: Page[]) {
       }))
       .sort((a, b) => a.left - b.left || a.top - b.top)
   })
-  screens.forEach((s, i) =>
-    console.log(`Screen ${i}: ${s.label || 'unnamed'} ${s.width}x${s.height}`)
-  )
-  const current = await pages[0].evaluate(() => (window.screen as any).availLeft as number)
-  const index = process.env.COMPARE_SCREEN
-    ? Number(process.env.COMPARE_SCREEN)
-    : screens.findIndex((s) => s.left === current)
-  const screen = screens[index] ?? screens[0]
+}
+
+/**
+ * Side by side on `screen`, each window half its width and full height. The page area is 16:10
+ * and docked DevTools fill the rest of the window below it.
+ */
+async function tileWindows(pages: Page[], screen: Screen) {
   const width = Math.floor(screen.width / 2)
   await Promise.all(
     pages.map(async (page, i) => {
@@ -174,7 +174,8 @@ async function tileWindows(pages: Page[]) {
       }),
     screen.height
   )
-  await resizeDevTools(INITIAL_DEVTOOLS_HEIGHT + pageHeight - Math.round((width * 10) / 16))
+  devToolsHeight = Math.max(0, devToolsHeight + pageHeight - Math.round((width * 10) / 16))
+  await resizeDevTools(devToolsHeight)
 }
 
 /**
@@ -185,7 +186,7 @@ async function resizeDevTools(height: number) {
   const targets: { url: string; webSocketDebuggerUrl: string }[] = await (
     await fetch(`http://127.0.0.1:${DEBUGGING_PORT}/json/list`)
   ).json()
-  const value = JSON.stringify({ horizontal: { size: Math.max(0, height) } })
+  const value = JSON.stringify({ horizontal: { size: height } })
   const expression = `InspectorFrontendHost.setPreference(${JSON.stringify(DEVTOOLS_SPLIT_PREFERENCE)}, ${JSON.stringify(value)}); location.reload()`
   await Promise.all(
     targets
@@ -585,17 +586,22 @@ function toolbar(id: string) {
       'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647'
     const root = host.attachShadow({ mode: 'open' })
     root.innerHTML = `<style>
-        .bar, .toast { display: flex; gap: 8px; align-items: center; padding: 6px 8px;
-          border-radius: 6px; color: #fff; font: 13px system-ui; box-shadow: 0 2px 8px #0006; }
+        .bar, .toast { display: flex; gap: 4px; align-items: center; padding: 3px 4px;
+          border-radius: 4px; color: #fff; font: 11px system-ui; white-space: nowrap;
+          box-shadow: 0 1px 4px #0006; }
         .bar { background: #163f89; }
-        .toast { margin-top: 6px; background: #b3261e; }
+        .toast { margin-top: 4px; background: #b3261e; }
         .quit { background: #333; }
         .toast[hidden] { display: none; }
-        button { font: inherit; padding: 4px 10px; border: 0; border-radius: 4px; cursor: pointer; }
+        button, select { font: inherit; padding: 2px 6px; border: 0; border-radius: 3px; cursor: pointer; }
+        select { max-width: 110px; }
+        /* Fixed width: a longer status would grow the bar under the pointer. */
+        #status { width: 150px; overflow: hidden; text-overflow: ellipsis; }
         button:disabled { opacity: 0.5; cursor: wait; }
       </style>
       <div class="bar"><button id="compare">Compare</button><button id="sync" title="Copy the leader URL to the follower">Sync URL</button>
         <button id="folder">Open folder</button>
+        <select id="screen" aria-label="Display" hidden></select>
         <button id="quit">Quit</button><span id="status" role="status"></span></div>
       <div class="toast" id="toast" role="alert" hidden><span id="toast-text"></span>
         <button id="toast-open">Open screenshots</button>
@@ -610,6 +616,13 @@ function toolbar(id: string) {
     }
     root.getElementById('sync')!.onclick = () => window.syncCompareEnvsUrl()
     root.getElementById('folder')!.onclick = () => window.openCompareEnvsFolder()
+    const screenSelect = root.getElementById('screen') as HTMLSelectElement
+    void window.compareEnvsScreens().then(({ labels, selected }) => {
+      screenSelect.replaceChildren(...labels.map((label, i) => new Option(label, String(i))))
+      screenSelect.value = String(selected)
+      screenSelect.hidden = labels.length < 2
+    })
+    screenSelect.onchange = () => window.moveCompareEnvsToScreen(Number(screenSelect.value))
     // A native confirm() would be auto-dismissed by Playwright, so the prompt is in the toolbar.
     const quitPrompt = root.getElementById('quit-prompt')!
     root.getElementById('quit')!.onclick = async () =>
@@ -625,7 +638,8 @@ function toolbar(id: string) {
   window.compareEnvsShow = (status, toast) => {
     const root = document.getElementById(id)?.shadowRoot
     if (!root) return
-    root.getElementById('status')!.textContent = status
+    const statusText = root.getElementById('status')!
+    statusText.textContent = statusText.title = status
     if (!toast) return
     root.getElementById('toast-text')!.textContent = toast.text
     const openButton = root.getElementById('toast-open') as HTMLButtonElement
@@ -668,6 +682,9 @@ const chrome = spawn(
 )
 // Also on a crash: a Chrome left running holds the profile and the port for the next run.
 process.on('exit', () => chrome.kill())
+// A signal skips 'exit' handlers. Under Nx, Ctrl+C stops this process with a signal and does not
+// reach Chrome, which would keep the profile and the port: the next run would attach to it.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit())
 const browser = await connect()
 browser.on('disconnected', () => process.exit(0))
 
@@ -762,11 +779,32 @@ await leader.exposeFunction('quitCompareEnvs', (choice?: 'keep' | 'delete') => {
   else if (existsSync(OUT_DIR)) console.log(`Screenshots kept in ${OUT_DIR}`)
   process.exit(0)
 })
+// The toolbar asks for the displays as soon as it mounts, which may be before they are listed.
+const screens = Promise.withResolvers<Screen[]>()
+let screenIndex = 0
+await leader.exposeFunction('compareEnvsScreens', async () => ({
+  labels: (await screens.promise).map(
+    (s, i) => `${s.label || `Display ${i + 1}`} (${s.width}×${s.height})`
+  ),
+  selected: screenIndex,
+}))
+await leader.exposeFunction('moveCompareEnvsToScreen', async (index: number) => {
+  // Called from the page: accept only a listed display.
+  const screen = (await screens.promise)[index]
+  if (!screen) return
+  screenIndex = index
+  await tileWindows([leader, follower], screen)
+})
 await leader.addInitScript(toolbar, TOOLBAR_ID)
 console.log('Waiting for both windows to load')
 await Promise.all([open(leader, LEADER), open(follower, FOLLOWER)])
+const allScreens = await listScreens(leader)
+const area = (s: Screen) => s.width * s.height
+screenIndex = allScreens.reduce((best, s, i) => (area(s) > area(allScreens[best]) ? i : best), 0)
+// Before resolving: the toolbar must show the display chosen here.
+screens.resolve(allScreens)
 // After load: DevTools has docked by then, so its height is part of the measured window chrome.
-await tileWindows([leader, follower])
+await tileWindows([leader, follower], allScreens[screenIndex])
 // Every leader URL change: pans and zooms reach the follower only this way (not replayed), and
 // back/forward or the address bar are actions too. Anything else that drifts: Sync URL button.
 leader.on('framenavigated', async (frame) => {
