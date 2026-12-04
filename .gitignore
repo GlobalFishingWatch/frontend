@@ -176,7 +176,8 @@ local.globalfishingwatch.org.pem
 
 # Claude project level files
 .claude/*
-!.claude/memory/
+!.claude/rules/
+!.claude/hooks/
 !.claude/skills/
 !.claude/agents/
 !.claude/settings.json

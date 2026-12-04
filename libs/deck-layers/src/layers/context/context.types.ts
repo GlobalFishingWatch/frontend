@@ -76,6 +76,9 @@ export type ContextFeature = Feature<
   Record<string, any>
 >
 
-export type ContextPickingObject = DeckPickingObject<ContextFeature & ContextFeatureProperties>
+export type ContextPickingObject = DeckPickingObject<
+  ContextFeature & ContextFeatureProperties,
+  'context'
+>
 
 export type ContextPickingInfo = PickingInfo<ContextPickingObject, { tile?: Tile2DHeader }>

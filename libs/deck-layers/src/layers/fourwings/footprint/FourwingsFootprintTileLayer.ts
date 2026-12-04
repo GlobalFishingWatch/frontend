@@ -1,42 +1,24 @@
 import type { DefaultProps, Layer, LayerContext, LayersList, UpdateParameters } from '@deck.gl/core'
-import { CompositeLayer } from '@deck.gl/core'
 import type {
   _Tile2DHeader as Tile2DHeader,
   _TileLoadProps as TileLoadProps,
-  TileLayer,
-  TileLayerProps,
 } from '@deck.gl/geo-layers'
 
-import { filterFeaturesByBounds } from '@globalfishingwatch/data-transforms'
-import type {
-  FourwingsFeature,
-  FourwingsInterval,
-  FourwingsValuesAndStartFrameFeature,
-} from '@globalfishingwatch/deck-loaders'
 import { getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
 
-import {
-  FOURWINGS_MAX_CACHE_BYTE_SIZE,
-  FOURWINGS_MAX_ZOOM,
-  FOURWINGS_TILE_SIZE,
-  HEATMAP_API_TILES_URL,
-} from '#layers/fourwings/fourwings.config'
-import type {
-  FourwingsHeatmapTilesCache,
-  FourwingsTileLayerColorScale,
-  GetViewportDataParams,
-} from '#layers/fourwings/fourwings.types'
+import { FOURWINGS_MAX_ZOOM, HEATMAP_API_TILES_URL } from '#layers/fourwings/fourwings.config'
+import type { FourwingsTileLayerColorScale } from '#layers/fourwings/fourwings.types'
 import { FourwingsAggregationOperation } from '#layers/fourwings/fourwings.types'
+import { getFourwingsChunk, getIntervalFrames } from '#layers/fourwings/fourwings.utils'
 import {
-  EMPTY_FOURWINGS_TILE_DATA,
-  fourwingsRefinementStrategy,
   getAreTilePositionsAvailable,
+  getSublayersCacheKey,
 } from '#layers/fourwings/fourwings-tile.utils'
+import { FourwingsBaseTileLayer } from '#layers/fourwings/FourwingsBaseTileLayer'
 import { FourwingsTileLayer } from '#layers/fourwings/FourwingsTileLayer'
 import { fetchFourwingsTileData } from '#layers/fourwings/heatmap/fourwings-heatmap.fetch'
 import {
-  getFourwingsChunk,
-  getIntervalFrames,
+  getTileDataCache,
   getZoomOffsetByResolution,
 } from '#layers/fourwings/heatmap/fourwings-heatmap.utils'
 
@@ -53,45 +35,34 @@ const defaultProps: DefaultProps<FourwingsFootprintTileLayerProps> = {
   tilesUrl: HEATMAP_API_TILES_URL,
 }
 
-export class FourwingsFootprintTileLayer extends CompositeLayer<FourwingsFootprintTileLayerProps> {
+export class FourwingsFootprintTileLayer extends FourwingsBaseTileLayer<
+  FourwingsFootprintTileLayerProps,
+  FourwingsFootprintTileLayerState
+> {
   static layerName = 'FourwingsFootprintTileLayer'
   static defaultProps = defaultProps
-  initialBinsLoad = false
-  declare state: FourwingsFootprintTileLayerState
 
   initializeState(context: LayerContext) {
     super.initializeState(context)
     this.state = {
       error: '',
-      tilesCache: this._getTileDataCache({
-        startTime: this.props.startTime,
-        endTime: this.props.endTime,
-        availableIntervals: this.props.availableIntervals,
-      }),
+      tilesCache: this._getTilesCache(),
       viewportLoaded: false,
     }
   }
 
   get cacheHash(): string {
-    return this._getTileDataCacheKey()
+    return `${this._getTileDataCacheKey()}|${this.viewportLoaded}`
   }
 
-  get debounceTime(): number {
-    return this.props.debounceTime ?? 0
-  }
-
-  get viewportLoaded(): boolean {
-    return this.state?.viewportLoaded ?? false
-  }
-
-  getError(): string {
-    return this.state?.error
-  }
-
-  _onLayerError = (error: Error) => {
-    console.warn(error.message)
-    this.setState({ error: error.message })
-    return true
+  _getTilesCache = () => {
+    const { startTime, endTime, availableIntervals } = this.props
+    return getTileDataCache({
+      zoom: Math.round(this.context.viewport.zoom),
+      startTime,
+      endTime,
+      availableIntervals,
+    })
   }
 
   _onViewportLoad = (tiles: Tile2DHeader[]) => {
@@ -99,15 +70,12 @@ export class FourwingsFootprintTileLayer extends CompositeLayer<FourwingsFootpri
     this.props.onViewportLoad?.(tiles)
   }
 
-  _fetchTileData: any = async (tile: TileLoadProps) => {
+  _fetchTileData = async (tile: TileLoadProps): Promise<unknown> => {
     const { startTime, endTime, sublayers, availableIntervals, tilesUrl, extentStart } = this.props
     const interval = getFourwingsInterval(startTime, endTime, availableIntervals)
-    const chunk = getFourwingsChunk({ start: startTime, end: endTime, availableIntervals })
-    this.setState({ rampDirty: true })
-
     return await fetchFourwingsTileData({
       tile,
-      chunk,
+      chunk: this.getChunk(),
       interval,
       sublayers,
       aggregationOperation: FourwingsAggregationOperation.Sum,
@@ -116,75 +84,23 @@ export class FourwingsFootprintTileLayer extends CompositeLayer<FourwingsFootpri
     })
   }
 
-  _getTileData: TileLayerProps['getTileData'] = (tile) => {
-    if (tile.signal?.aborted) {
-      return EMPTY_FOURWINGS_TILE_DATA
-    }
-    if (this.state.viewportLoaded) {
-      this.setState({ viewportLoaded: false })
-    }
-    return this._fetchTileData(tile)
-  }
-
-  _getTileDataCache = ({
-    startTime,
-    endTime,
-    availableIntervals,
-    compareStart,
-    compareEnd,
-  }: {
-    startTime: number
-    endTime: number
-    availableIntervals?: FourwingsInterval[]
-    compareStart?: number
-    compareEnd?: number
-  }): FourwingsHeatmapTilesCache => {
-    const interval = getFourwingsInterval(startTime, endTime, availableIntervals)
-    const { start, end, bufferedStart } = getFourwingsChunk({
-      start: startTime,
-      end: endTime,
-      availableIntervals,
-    })
-    const zoom = Math.round(this.context.viewport.zoom)
-    return { zoom, start, end, bufferedStart, interval, compareStart, compareEnd }
-  }
-
   _getTileDataCacheKey = (): string => {
-    const dataCache = Object.values(this.state.tilesCache || {}).join(',')
-    const sublayersIds = this.props.sublayers?.map((s) => s.id).join(',')
-    const sublayersDatasets = this.props.sublayers?.flatMap((s) => s.datasets || []).join(',')
-    const sublayersFilters = this.props.sublayers?.flatMap((s) => s.filter || []).join(',')
-    const sublayersVesselGroups = this.props.sublayers?.map((s) => s.vesselGroups || []).join(',')
-    const sublayersVesselGroupsLength = this.props.sublayers
-      ?.map((s) => s.vesselGroupsLength || [])
-      .join(',')
-    return [
-      dataCache,
-      sublayersIds,
-      sublayersDatasets,
-      sublayersFilters,
-      sublayersVesselGroups,
-      sublayersVesselGroupsLength,
-    ].join('-')
+    // zoom is left out, deck.gl already refetches on zoom changes
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { zoom, ...tilesCache } = this.state.tilesCache || {}
+    const dataCache = Object.values(tilesCache).join(',')
+    return `${dataCache}-${getSublayersCacheKey(this.props.sublayers)}`
   }
 
   updateState({ props }: UpdateParameters<this>) {
     const { startTime, endTime, availableIntervals } = props
     const { tilesCache } = this.state
-    const isStartOutRange = startTime <= tilesCache.start
-    const isEndOutRange = endTime >= tilesCache.end
     const needsCacheKeyUpdate =
-      isStartOutRange ||
-      isEndOutRange ||
+      startTime < tilesCache.start ||
+      endTime > tilesCache.end ||
       getFourwingsInterval(startTime, endTime, availableIntervals) !== tilesCache.interval
     if (needsCacheKeyUpdate) {
-      this.setState({
-        tilesCache: this._getTileDataCache({
-          startTime,
-          endTime,
-          availableIntervals,
-        }),
-      })
+      this.setState({ tilesCache: this._getTilesCache() })
     }
   }
 
@@ -197,13 +113,9 @@ export class FourwingsFootprintTileLayer extends CompositeLayer<FourwingsFootpri
       this.props,
       this.getSubLayerProps({
         id: `tiles-footprint`,
-        tileSize: FOURWINGS_TILE_SIZE,
-        refinementStrategy: fourwingsRefinementStrategy,
         tilesCache,
-        minZoom: 0,
         onTileError: this._onLayerError,
         onViewportLoad: this._onViewportLoad,
-        maxCacheByteSize: FOURWINGS_MAX_CACHE_BYTE_SIZE,
         maxZoom: FOURWINGS_MAX_ZOOM,
         zoomOffset: getZoomOffsetByResolution(resolution, this.context.viewport.zoom),
         opacity: 1,
@@ -218,33 +130,6 @@ export class FourwingsFootprintTileLayer extends CompositeLayer<FourwingsFootpri
         },
       })
     )
-  }
-
-  getLayerInstance() {
-    const layer = this.getSubLayers()[0] as TileLayer
-    return layer
-  }
-
-  getTilesData() {
-    const layer = this.getLayerInstance()
-    const tiles = layer?.state?.tileset?.selectedTiles ?? []
-
-    if (!layer || !tiles.length) {
-      return [[]] as FourwingsFeature[][]
-    }
-
-    return tiles.flatMap((tile) => {
-      if (!tile.isSelected || !tile.isVisible || !tile.isLoaded) {
-        return []
-      }
-      const subLayer = tile.layers?.[0] as FourwingsFootprintLayer
-      const data = subLayer?.getData?.() ?? []
-      return data.length ? [data] : []
-    }) as FourwingsFeature[][]
-  }
-
-  getData() {
-    return this.getTilesData().flat()
   }
 
   getIsPositionsAvailable() {
@@ -265,30 +150,11 @@ export class FourwingsFootprintTileLayer extends CompositeLayer<FourwingsFootpri
     })
   }
 
-  getViewportData(params = {} as GetViewportDataParams) {
-    const data = this.getData()
-    const { viewport } = this.context
-    const [west, north] = viewport.unproject([0, 0])
-    const [east, south] = viewport.unproject([viewport.width, viewport.height])
-    if (data?.length) {
-      const dataFiltered = filterFeaturesByBounds({
-        features: data,
-        bounds: { north, south, west, east },
-        ...params,
-      })
-      return dataFiltered as FourwingsFeature[] | FourwingsValuesAndStartFrameFeature[]
-    }
-    return []
-  }
-
   getFourwingsLayers() {
     return this.props.sublayers
   }
 
-  getInterval = () => {
-    const { startTime, endTime, availableIntervals } = this.props
-    return getFourwingsInterval(startTime, endTime, availableIntervals)
-  }
+  getInterval = () => this.getChunk().interval
 
   getChunk = () => {
     const { startTime, endTime, availableIntervals } = this.props

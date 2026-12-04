@@ -11,6 +11,7 @@ import {
   MAX_RAMP_VALUES,
   POSITIONS_ID,
 } from '#layers/fourwings/fourwings.config'
+import { getFourwingsChunk, getIntervalFrames } from '#layers/fourwings/fourwings.utils'
 
 import { FourwingsAggregationOperation } from './fourwings-heatmap.types'
 import {
@@ -21,9 +22,7 @@ import {
   filterCellsByBounds,
   getCellValuesFrameRange,
   getDataUrl,
-  getFourwingsChunk,
   getFourwingsColorDomain,
-  getIntervalFrames,
   getResolutionByVisualizationMode,
   getURLFromTemplate,
   getVisualizationModeByResolution,
@@ -250,7 +249,7 @@ describe('aggregateCell matches the slicing implementation', () => {
           if (expected[index] === undefined) {
             expect(value).toBeUndefined()
           } else {
-            expect(value).toBeCloseTo(expected[index] as number, 9)
+            expect(value).toBeCloseTo(expected[index], 9)
           }
         })
       }

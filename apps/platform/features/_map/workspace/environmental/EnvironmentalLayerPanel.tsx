@@ -7,8 +7,11 @@ import { DatasetStatus, DatasetTypes, DataviewType } from '@globalfishingwatch/a
 import type { SupportedEnvDatasetFilter } from '@globalfishingwatch/datasets-client'
 import { getEnvironmentalDatasetRange } from '@globalfishingwatch/datasets-client'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useDeckLayerLoaded, useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { FourwingsLayer } from '@globalfishingwatch/deck-layers'
+import {
+  selectDeckLayerError,
+  useDeckLayerLoaded,
+  useDeckLayerValue,
+} from '@globalfishingwatch/deck-layer-composer'
 import { MULTI_HUE_COLOR_RAMPS } from '@globalfishingwatch/deck-layers/config'
 import { isMultiHueColorRampId } from '@globalfishingwatch/deck-layers/utils'
 import type { ColorBarOption } from '@globalfishingwatch/ui-components'
@@ -63,8 +66,7 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
     activeIndex,
   } = useLayerPanelDataviewSort(dataview.id)
   const dataviewId = useActivityDataviewId(dataview)
-  const activityLayer = useGetDeckLayer<FourwingsLayer>(dataviewId)
-  const layerError = activityLayer?.instance?.getError?.()
+  const layerError = useDeckLayerValue(dataviewId, selectDeckLayerError)
 
   const datasetFields: { field: SupportedEnvDatasetFilter; label: string }[] = useMemo(
     () => [

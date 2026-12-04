@@ -10,8 +10,8 @@ import {
   getDatasetConfigurationProperty,
 } from '@globalfishingwatch/datasets-client'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import type { ContextLayer, ContextPickingObject } from '@globalfishingwatch/deck-layers'
+import { useContextAreaLayer } from '@globalfishingwatch/deck-layer-composer'
+import type { ContextPickingObject } from '@globalfishingwatch/deck-layers'
 import { useDebounce } from '@globalfishingwatch/react-hooks'
 import type { ColorBarOption, ThicknessSelectorOption } from '@globalfishingwatch/ui-components'
 import { Collapsable, IconButton, Modal, Spinner } from '@globalfishingwatch/ui-components'
@@ -88,7 +88,7 @@ function LayerPanel({
     closest: [],
   })
 
-  const contextLayer = useGetDeckLayer<ContextLayer>(mergedDataviewId || dataview.id)
+  const contextLayer = useContextAreaLayer(mergedDataviewId || dataview.id)
   const [propertiesOpen, setPropertiesOpen] = useState(false)
   const [modalDataWarningOpen, setModalDataWarningOpen] = useState(false)
   const onDataWarningModalClose = useCallback(() => {

@@ -33,7 +33,7 @@ const makeLayer = (props: Record<string, unknown> = {}) => {
     rampDirty: false,
     viewportLoaded: false,
     tilesCacheUpdateTimeout: null,
-  } as any
+  }
   return layer
 }
 
@@ -162,9 +162,18 @@ describe('FourwingsHeatmapStaticLayer', () => {
 
   it('cacheHash tracks ramp dirtiness', () => {
     const layer = makeLayer()
-    expect(layer.cacheHash).toBe('teal|false|true-undefined-undefined')
+    expect(layer.cacheHash).toBe('teal|false|false|true-undefined-undefined')
     layer.state.rampDirty = true
-    expect(layer.cacheHash).toBe('teal|true|true-undefined-undefined')
+    expect(layer.cacheHash).toBe('teal|true|false|true-undefined-undefined')
+  })
+
+  // The report waits for viewportLoaded, and React only hears about this layer through cacheHash:
+  // without it the global report stayed loading once the static heatmap finished its viewport
+  it('cacheHash changes when the viewport finishes loading', () => {
+    const layer = makeLayer()
+    const loading = layer.cacheHash
+    layer.state.viewportLoaded = true
+    expect(layer.cacheHash).not.toBe(loading)
   })
 
   // The report timeseries retriggers off cacheHash, and it honours min/maxVisibleValue even

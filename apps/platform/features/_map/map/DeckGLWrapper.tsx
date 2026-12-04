@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import type { FilterContext, MapView, ViewStateChangeParameters } from '@deck.gl/core'
@@ -53,6 +53,9 @@ const DeckGLWrapper = () => {
   const showDeckStats = useSelector(selectDebugOptions)?.deckStats
   const areReportFeaturesLoading = useReportFeaturesLoading()
   const setMapSize = useSetAtom(mapSizeAtom)
+
+  useEffect(() => () => setMapSize(undefined), [setMapSize])
+
   const { t } = useTranslation()
   const [webglUnavailable, setWebglUnavailable] = useState(false)
 

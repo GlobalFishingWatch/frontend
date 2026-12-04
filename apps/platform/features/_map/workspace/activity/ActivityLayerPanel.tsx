@@ -5,8 +5,12 @@ import cx from 'classnames'
 
 import { DatasetTypes, DataviewCategory } from '@globalfishingwatch/api-types'
 import { type UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer } from '@globalfishingwatch/deck-layer-composer'
-import { type FourwingsLayer, POSITIONS_ID } from '@globalfishingwatch/deck-layers'
+import {
+  selectDeckLayerError,
+  useDeckLayerLoaded,
+  useDeckLayerValue,
+} from '@globalfishingwatch/deck-layer-composer'
+import { POSITIONS_ID } from '@globalfishingwatch/deck-layers'
 import type { ColorBarOption } from '@globalfishingwatch/ui-components'
 import { IconButton } from '@globalfishingwatch/ui-components'
 import { AIS_DATAVIEW_INSTANCE_ID, SAR_DATAVIEW_SLUG } from '@platform/config/map/dataviews'
@@ -91,9 +95,8 @@ function ActivityLayerPanel({
   const readOnly = useSelector(selectReadOnly)
   const layerActive = dataview?.config?.visible ?? true
   const dataviewId = useActivityDataviewId(dataview)
-  const activityLayer = useGetDeckLayer<FourwingsLayer>(dataviewId)
-  const layerLoaded = activityLayer?.loaded
-  const layerError = activityLayer?.instance?.getError?.()
+  const layerLoaded = useDeckLayerLoaded(dataviewId)
+  const layerError = useDeckLayerValue(dataviewId, selectDeckLayerError)
   const {
     onMigrateDataviewClick,
     getIsDataviewMigrated,

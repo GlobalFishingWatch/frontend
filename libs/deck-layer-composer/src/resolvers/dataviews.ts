@@ -63,9 +63,9 @@ export const getDataviewAvailableIntervals = (
   }
   const allDatasets = dataview.datasets?.length
     ? dataview.datasets
-    : (((dataview as ResolvedFourwingsDataviewInstance)?.config?.sublayers || [])?.flatMap(
+    : ((dataview as ResolvedFourwingsDataviewInstance)?.config?.sublayers || [])?.flatMap<Dataset>(
         (sublayer) => sublayer.datasets || []
-      ) as Dataset[])
+      )
   const fourwingsDatasets = allDatasets?.filter(
     (dataset) =>
       dataset.type === DatasetTypes.Fourwings || dataset.type === DatasetTypes.UserFourwings
@@ -125,15 +125,15 @@ export function getFourwingsDataviewSublayers(dataview: UrlDataviewInstance) {
     const maxZoom =
       getDatasetConfiguration(dataset, 'fourwingsV1')?.maxZoom ??
       getDatasetConfiguration(dataset, 'userFourwingsV1')?.maxZoom
-    return maxZoom !== undefined ? (maxZoom as number) : []
+    return maxZoom !== undefined ? maxZoom : []
   })
   const maxZoom = maxZoomLevels?.length ? Math.min(...maxZoomLevels) : undefined
 
   const sublayer: FourwingsSublayerConfig = {
     id: dataview.id,
     datasets: activeDatasets,
-    color: config.color as string,
-    colorRamp: config.colorRamp as string,
+    color: config.color,
+    colorRamp: config.colorRamp,
     visible: config.visible,
     filter: config.filter,
     filterIds: config.filterIds,
@@ -259,7 +259,7 @@ export function groupContextDataviews(contextDataviews: UrlDataviewInstance[]) {
       return d.id
     }
     const datasets = d.datasets?.map((d) => d.id).join(',')
-    return `${d.dataviewId}_${datasets}` as string
+    return `${d.dataviewId}_${datasets}`
   })
 }
 
@@ -457,7 +457,7 @@ function getDataviewsGrouped(dataviews: UrlDataviewInstance[]): DataviewsGrouped
       if (!acc[key]) {
         acc[key] = []
       }
-      acc[key].push(dataview as UrlDataviewInstance)
+      acc[key].push(dataview)
       return acc
     },
     {} as Record<DataviewGroupKey, UrlDataviewInstance[]>

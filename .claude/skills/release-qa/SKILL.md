@@ -1,6 +1,6 @@
 ---
 name: release-qa
-description: Build the shared release QA board for apps/platform — diff develop against the last deployed @gfw/platform@X.Y.Z tag, map the changes onto apps/platform/platform-features-list.md, and publish a ranked pass/fail checklist artifact the team ticks together. Use when someone is about to release / deploy platform, asks "what do we need to test", "release checklist", "QA board", "changelog for the release", or names a platform tag to compare against.
+description: Build the shared release QA board for apps/platform — diff develop against the last deployed @gfw/platform@X.Y.Z tag, map the changes onto platform-features-list.md (next to this skill), and publish a ranked pass/fail checklist artifact the team ticks together. Use when someone is about to release / deploy platform, asks "what do we need to test", "release checklist", "QA board", "changelog for the release", or names a platform tag to compare against.
 ---
 
 # Platform release QA board
@@ -11,6 +11,7 @@ that shipped. Reuse it as-is and change only the data. Do not redesign it.
 
 Previous boards, for reference:
 
+- 5.2.15 → develop (2026-12-04, first board with the E2E column): https://claude.ai/artifact/4iHDrgfBB5EVDTjFRWZV6Q
 - 5.0.25 → develop (2026-10-19): https://claude.ai/artifact/BgMxK7tHo92YYjMw6syLKX
 - develop → main (2026-09-14): https://claude.ai/artifact/LNr8LtmJZBQ9pu8aYLDkf3
 
@@ -43,12 +44,18 @@ Also run `git log --oneline $HEAD..origin/main`. If main has release-only commit
 
 ## 3. Map onto the features list
 
-Open `apps/platform/platform-features-list.md`. For each cluster:
+Run `pnpm nx features-list platform-e2e` first; if it fails, fix the list (or run `-c write` for the 🧪
+marks) before mapping. Then open `platform-features-list.md`, next to this file. It is the Features section of the product team's
+pre-release template, plus lines found in the code (marked 🆕). Lines marked 🧪 are covered by a `platform-e2e` test, so rank them lower. Each section's
+`<!-- code: … -->` comment names the `apps/platform/features` folders it covers: use it to map a
+commit's paths onto sections. For each cluster:
 
-- If it maps onto a list line, use the user-visible behaviour in `text`. Put the list path in `why`, for example
-  `Sidebar → Vessels → Filter by speed / depth`.
-- If it is a new area with no list section, add the `new` badge and say in the group note that the list needs a
-  section.
+- If it maps onto a list line, use the user-visible behaviour in `text`. Put the exact list path in `feature`:
+  every heading from `##` down, then the bullets, without 🧪 / 🆕, joined as in this example:
+  `Workspace → Sidebar → Vessels → Filter by speed / depth values`. `release-qa-e2e` matches it against the
+  `feature()` annotations of durable tests. Keep `why` for free-text context (audience, flag, "confirm").
+- If it is a new area with no list section, add the `new` badge, add the line to `platform-features-list.md`
+  (marked 🆕, and its folder to the section's `code` comment), and tell the user so it is reviewed with the PR.
 - A feature-list area with ≤2 trivial file touches goes in the "Barely touched" box. Verify this with
   `git diff --name-only $BASE $HEAD | grep -i <area>`.
 
@@ -69,27 +76,35 @@ Copy `template.html` to `$SCRATCH/release-qa-<base>/index.html`, then edit only 
 
 - `<title>` and `<h1>`: `<base version> → Develop QA`
 - the lede, and the `.refs` chips (base, head sha, commit counts, files, +/−, diff date)
-- the `TIERS` array (`id` must be unique and stable, `commits` are 10-char shas)
+- the `TIERS` array (`id` must be unique and stable, `commits` are 10-char shas, one item per line)
 - the "Barely touched" list and the footer note
 - `const LS = 'gfw-qa-<base>-develop'`
 
-Before publishing, confirm that every sha is in range. **This catches typos and invented hashes:**
+Leave `const E2E = {"run":null,"items":{}}` as it is. It is the E2E column, and `release-qa-e2e` fills it.
+
+Before publishing, confirm that every sha is in range and every `feature` names a list line. **This catches
+typos and invented hashes or paths:**
 
 ```bash
 for h in $(grep -oE "'[0-9a-f]{10}'" index.html | tr -d "'" | sort -u); do
   git merge-base --is-ancestor $h $HEAD && ! git merge-base --is-ancestor $h $BASE || echo "BAD $h"
 done
+pnpm nx features-list platform-e2e --output-style=static -- --board $SCRATCH/release-qa-<base>/index.html
 ```
 
 ## 5. Publish
 
-- Publish a **new** artifact. Never overwrite an older board, because its ticks belong to that release. Use
-  `icon: "checklist"` and `capabilities: {"db": {}}`, plus a one-line `description`.
-- Run the functional pass: `ArtifactData list` on collection `checks` must return empty without errors.
+- Publish a **new** artifact. Never overwrite an older board, because its ticks belong to that release. Publish
+  `index.html` with `publish_files` (`title`, `icon: "checklist"`), then call `declare_capabilities` on the new slug
+  and version with `{"db": {}}`. The publish tools take no capabilities; until the declaration, the page warns
+  that it uses an undeclared `db` and the ticks do not sync.
+- Run the functional pass: `db_list` on collection `checks` must return empty without errors.
 - Reply with the link, the tier counts, and the items marked "confirm". Tell the user the board is private until
   they share it from the page's Share menu.
 - Remind the user, per Global Fishing Watch AI policy, to review the board before circulating it. The team owns
   the content. Testers should open the commit links to verify any item they doubt.
+- Last, offer to fill the E2E column with the `release-qa-e2e` skill. Do not start it unasked: it writes and
+  runs temporary Playwright specs against the local build, which takes a long time.
 
 ## 6. API config PRs (when the user names any)
 

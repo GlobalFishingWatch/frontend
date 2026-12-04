@@ -24,11 +24,14 @@ export type FourwingsPositionsTileLayerProps = _FourwingsPositionsTileLayerProps
   Partial<TileLayerProps>
 
 export type FourwingsPositionsPickingObject = FourwingsPositionFeature &
-  DeckPickingObject<{
-    title: string
-    startTime: number
-    endTime: number
-    sublayers?: FourwingsDeckSublayer[]
-    visualizationMode?: FourwingsVisualizationMode
-  }>
+  DeckPickingObject<
+    {
+      title: string
+      startTime: number
+      endTime: number
+      sublayers?: FourwingsDeckSublayer[]
+      visualizationMode?: FourwingsVisualizationMode
+    },
+    'fourwings-position'
+  >
 export type FourwingsPositionsPickingInfo = PickingInfo<FourwingsPositionsPickingObject>

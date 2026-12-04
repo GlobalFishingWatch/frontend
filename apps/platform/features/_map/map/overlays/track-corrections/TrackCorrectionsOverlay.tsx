@@ -12,7 +12,7 @@ import { selectVesselsDatasets } from 'features/_map/datasets/datasets.selectors
 import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
 import { useMapViewport } from 'features/_map/map/map-viewport.hooks'
 import { overlaysCursorAtom } from 'features/_map/map/overlays/overlays-hooks'
-import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import { useSetTrackCorrectionId } from 'features/_vessels/track-correction/track-correction.hooks'
 import {
   setTrackCorrectionDataviewId,
@@ -35,7 +35,7 @@ const TrackCorrectionOverlayIssue = ({ issue }: { issue: TrackCorrection }) => {
   const vesselDatasets = useSelector(selectVesselsDatasets)
   const currentTrackCorrectionId = useSelector(selectCurrentTrackCorrectionIssue)?.issueId
   const setTrackCorrectionId = useSetTrackCorrectionId()
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
   const setMapCoordinates = useSetMapCoordinates()
 
   const handleMouseEnter = useCallback(() => {

@@ -149,9 +149,9 @@ export async function fetchFourwingsTileBuffers({
   const buffersLength = settledPromises.map((p) =>
     p.status === 'fulfilled' && p.value !== undefined ? p.value.byteLength : 0
   )
-  const buffers = settledPromises.flatMap((d) =>
+  const buffers = settledPromises.flatMap<ArrayBuffer>((d) =>
     d.status === 'fulfilled' && d.value !== undefined ? d.value : []
-  ) as ArrayBuffer[]
+  )
   // Release settled promise refs before the worker await to allow GC during transfer
   settledPromises.length = 0
 
@@ -178,7 +178,7 @@ export async function fetchFourwingsTileData<
   const urls = visibleSublayers.map(
     (sublayer, sublayerIndex) =>
       getUrl?.(sublayer, sublayerIndex) ??
-      (getDataUrl({
+      getDataUrl({
         tile,
         chunk,
         sublayer,
@@ -186,7 +186,7 @@ export async function fetchFourwingsTileData<
         extentStart,
         intervalCacheMode,
         temporalAggregation,
-      }) as string)
+      })
   )
 
   const { buffers, buffersLength, headers } = await fetchFourwingsTileBuffers({

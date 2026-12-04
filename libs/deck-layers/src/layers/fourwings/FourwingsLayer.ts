@@ -2,7 +2,13 @@ import type { Color, DefaultProps } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
 import type { TileLayerProps } from '@deck.gl/geo-layers'
 
-import type { FourwingsInterval } from '@globalfishingwatch/deck-loaders'
+import type {
+  FourwingsFeature,
+  FourwingsInterval,
+  FourwingsPositionFeature,
+} from '@globalfishingwatch/deck-loaders'
+
+import { getViewportFeatures } from '#layers/_shared/tiles.utils'
 
 import type { FourwingsFootprintTileLayerProps } from './footprint/fourwings-footprint.types'
 import { FourwingsFootprintTileLayer } from './footprint/FourwingsFootprintTileLayer'
@@ -79,14 +85,6 @@ export class FourwingsLayer extends CompositeLayer<FourwingsLayerProps & TileLay
 
   get cacheHash(): string {
     return (this.getSubLayers() as AnyFourwingsLayer[])?.map((layer) => layer.cacheHash).join('-')
-  }
-
-  get isHeatmapVisualizationMode(): boolean {
-    return (
-      this.props.visualizationMode !== undefined &&
-      (this.props.visualizationMode?.includes(HEATMAP_ID) ||
-        this.props.visualizationMode?.includes(FOOTPRINT_ID))
-    )
   }
 
   get debounceTime() {
@@ -183,40 +181,62 @@ export class FourwingsLayer extends CompositeLayer<FourwingsLayerProps & TileLay
   }
 
   getIsPositionsAvailable() {
-    if (this.props.visualizationMode?.includes(HEATMAP_ID)) {
-      const heatmapLayer = this.getLayer() as FourwingsHeatmapTileLayer
-      if (!heatmapLayer?.isLoaded) {
-        return false
-      }
-      return heatmapLayer?.getIsPositionsAvailable()
+    const layer = this.getLayer()
+    if (layer instanceof FourwingsHeatmapTileLayer) {
+      return layer.isLoaded && layer.getIsPositionsAvailable()
     }
     return this.props.visualizationMode === POSITIONS_ID
   }
 
-  getInterval() {
-    if (this.isHeatmapVisualizationMode && !this.props.static) {
-      return (this.getLayer() as FourwingsHeatmapTileLayer)?.getInterval()
+  /** Undefined for positions and the static heatmap, which have no time interval */
+  getInterval(): FourwingsInterval | undefined {
+    const layer = this.getLayer()
+    if (
+      layer instanceof FourwingsHeatmapTileLayer ||
+      layer instanceof FourwingsFootprintTileLayer
+    ) {
+      return layer.getInterval()
     }
-    return '' as FourwingsInterval
+    return undefined
   }
 
   getVisualizationMode() {
-    return this.props.visualizationMode || HEATMAP_ID
+    return this.getMode()
   }
 
   getAggregationOperation() {
     return this.props.aggregationOperation!
   }
 
-  getChunk() {
-    if (this.isHeatmapVisualizationMode && !this.props.static) {
-      return (this.getLayer() as FourwingsHeatmapTileLayer)?.getChunk()
+  /** Undefined for positions and the static heatmap, which load no time chunks */
+  getChunk(): FourwingsChunk | undefined {
+    const layer = this.getLayer()
+    if (
+      layer instanceof FourwingsHeatmapTileLayer ||
+      layer instanceof FourwingsFootprintTileLayer
+    ) {
+      return layer.getChunk()
     }
-    return {} as FourwingsChunk
+    return undefined
   }
 
   getViewportData(params = {} as GetViewportDataParams) {
     return this.getLayer()?.getViewportData?.(params)
+  }
+
+  /** The positions in the viewport, or none when the layer renders cells */
+  getViewportPositions(): FourwingsPositionFeature[] {
+    const layer = this.getLayer()
+    return layer instanceof FourwingsPositionsTileLayer ? layer.getViewportData() : []
+  }
+
+  /** The cells in the viewport, or none when the layer renders positions */
+  getViewportCells(): FourwingsFeature[] {
+    const layer = this.getLayer()
+    return layer instanceof FourwingsHeatmapTileLayer ||
+      layer instanceof FourwingsFootprintTileLayer
+      ? getViewportFeatures(this.context.viewport, layer.getData())
+      : []
   }
 
   getMode() {
@@ -245,7 +265,11 @@ export class FourwingsLayer extends CompositeLayer<FourwingsLayerProps & TileLay
   }
 
   getColorByValue(value: number, sublayerIndex = 0) {
-    return (this.getLayer() as FourwingsHeatmapTileLayer)?.getColorByValue?.(value, sublayerIndex)
+    const layer = this.getLayer()
+    if (layer instanceof FourwingsHeatmapTileLayer) {
+      return layer.getColorByValue(value, sublayerIndex)
+    }
+    return undefined
   }
 
   getFourwingsLayers() {

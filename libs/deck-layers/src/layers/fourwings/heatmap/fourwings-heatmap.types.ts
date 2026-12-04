@@ -52,18 +52,21 @@ export type ColorRange = FourwingsColorObject[]
 export type SublayerColorRanges = ColorRange[]
 
 export type FourwingsHeatmapPickingObject = FourwingsFeature<FourwingsFeatureProperties> &
-  DeckPickingObject<{
-    title: string
-    color?: string
-    tile: { x: number; y: number; z: number }
-    startTime: number
-    endTime: number
-    interval: FourwingsInterval
-    value?: number
-    sublayers: FourwingsDeckSublayer[]
-    visualizationMode?: FourwingsVisualizationMode
-    comparisonMode?: FourwingsComparisonMode
-  }>
+  DeckPickingObject<
+    {
+      title: string
+      color?: string
+      tile: { x: number; y: number; z: number }
+      startTime: number
+      endTime: number
+      interval: FourwingsInterval
+      value?: number
+      sublayers: FourwingsDeckSublayer[]
+      visualizationMode?: FourwingsVisualizationMode
+      comparisonMode?: FourwingsComparisonMode
+    },
+    'fourwings-cell'
+  >
 export type FourwingsHeatmapPickingInfo = PickingInfo<FourwingsHeatmapPickingObject>
 
 /** A parsed cell: dense values, their running totals and where each sublayer starts */

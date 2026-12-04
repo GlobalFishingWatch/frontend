@@ -167,7 +167,7 @@ export class LabelLayer<DataT = unknown> extends CompositeLayer<
     for (let i = 0; i < items.length; i++) {
       const d = items[i]
       const position = this._resolve<Position>(getPosition, d, i, [0, 0])
-      const [x, y] = viewport.project(position as number[]) as number[]
+      const [x, y] = viewport.project(position)
       const offset = this._resolve<[number, number]>(getPixelOffset, d, i, [0, 0])
       const size = this._resolve<number>(getSize, d, i, 14)
       const text = this._resolve<string>(getText, d, i, '') || ''
@@ -206,7 +206,7 @@ export class LabelLayer<DataT = unknown> extends CompositeLayer<
       new SharedAtlasTextLayer(
         this.props,
         this.getSubLayerProps({
-          id: `${this.props.id}-text`,
+          id: 'text',
           updateTriggers: this.props.updateTriggers,
         }),
         {

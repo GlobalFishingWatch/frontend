@@ -7,19 +7,11 @@ import { getMergedDataviewId } from '@globalfishingwatch/dataviews-client'
 import {
   deckLayerInstancesAtom,
   getAvailableIntervalsInDataviews,
-  useGetDeckLayer,
+  useFourwingsLayer,
 } from '@globalfishingwatch/deck-layer-composer'
-import type {
-  FourwingsColorObject,
-  FourwingsLayer,
-  FourwingsTileLayerColorDomain,
-} from '@globalfishingwatch/deck-layers'
+import type { FourwingsColorObject, FourwingsLayer } from '@globalfishingwatch/deck-layers'
 import { getFourwingsChunk, getSublayersVisibleValuesHash } from '@globalfishingwatch/deck-layers'
 import { isMultiHueColorRampId, rgbaToString } from '@globalfishingwatch/deck-layers/utils'
-import type {
-  FourwingsPositionFeature,
-  FourwingsValuesAndStartFrameFeature,
-} from '@globalfishingwatch/deck-loaders'
 import { FOURWINGS_REAL_TIME_INTERVALS } from '@globalfishingwatch/deck-loaders'
 import type { ActivityTimeseriesFrame, TimebarColorScale } from '@globalfishingwatch/timebar'
 import { useTimebar } from '@globalfishingwatch/timebar'
@@ -33,6 +25,7 @@ import { selectViewport } from 'features/_map/workspace/selectors/app.viewport.s
 import { selectIsRealTimeMode } from 'features/_map/workspace/workspace.selectors'
 
 import {
+  getColorScaleHash,
   getGraphDataFromFourwingsHeatmap,
   getGraphDataFromFourwingsPositions,
   getLegendColorScale,
@@ -70,24 +63,24 @@ export const useHeatmapActivityGraph = () => {
         bufferedEndTime: getUTCDate(realTimeTimerange.end).getTime(),
       }),
   })
-  const fourwingsActivityLayer = useGetDeckLayer<FourwingsLayer>(id)
+  const fourwingsActivityLayer = useFourwingsLayer(id)
   const { loaded, instance } = fourwingsActivityLayer || {}
   const layerInstances = useAtomValue(deckLayerInstancesAtom)
 
-  const colorDomainHash = [
-    ...((instance?.getColorScale?.()?.colorDomain as FourwingsTileLayerColorDomain) ?? []).flat(),
-    instance?.props?.sublayers?.[0]?.colorRamp,
-  ].join(',')
+  // the fallback keeps the last legend colours while the layer is not ready
+  const colorLayer = (instance ?? layerInstances.find((layer) => layer.id === id)) as
+    FourwingsLayer | undefined
+  const colorSublayers = colorLayer?.props?.sublayers
+  // keyed on the colour scale inputs, not on the instance: instances are recreated every timebar
+  // frame, and a new colorScale makes the timebar rebuild its whole graph
+  const colorScaleHash = getColorScaleHash(colorLayer)
 
   const colorScale: TimebarColorScale = useMemo(() => {
-    const layer = (instance ?? layerInstances.find((layer) => layer.id === id)) as
-      FourwingsLayer | undefined
-    const sublayers = layer?.props?.sublayers
-    if (sublayers?.length !== 1 || !isMultiHueColorRampId(sublayers[0].colorRamp)) {
+    if (colorSublayers?.length !== 1 || !isMultiHueColorRampId(colorSublayers[0].colorRamp)) {
       return undefined
     }
 
-    const { colorDomain, colorRange } = layer?.getColorScale?.() ?? {}
+    const { colorDomain, colorRange } = colorLayer?.getColorScale?.() ?? {}
     const domain = colorDomain as number[] | undefined
     const colors = (colorRange as FourwingsColorObject[][] | undefined)?.[0]?.map(rgbaToString)
     if (domain?.length && colors?.length) {
@@ -95,46 +88,31 @@ export const useHeatmapActivityGraph = () => {
     }
     const ramp = lastLegendRampByLayer.get(id)
     const legendScale = ramp && getLegendColorScale(ramp.domain, ramp.colors)
-    return (value: number) => layer?.getColorByValue?.(value) ?? legendScale?.(value)
+    return (value: number) => colorLayer?.getColorByValue?.(value) ?? legendScale?.(value)
     // eslint-disable-next-line @eslint-react/exhaustive-deps
-  }, [instance, layerInstances, id, colorDomainHash])
-
-  const setFourwingsPositionsData = async (viewportData: FourwingsPositionFeature[]) => {
-    const data =
-      getGraphDataFromFourwingsPositions(viewportData, {
-        start: chunk.bufferedStart,
-        end: chunk.bufferedEnd,
-        interval: chunk.interval,
-        sublayersLength: instance.props.sublayers.length,
-      }) || EMPTY_ACTIVITY_DATA
-    setData(data)
-  }
-
-  const setFourwingsHeatmapData = (data: FourwingsValuesAndStartFrameFeature[]) => {
-    if (data?.length) {
-      setData(
-        getGraphDataFromFourwingsHeatmap(data, {
-          start: chunk.bufferedStart,
-          end: chunk.bufferedEnd,
-          interval: chunk.interval,
-          sublayers: instance.props.sublayers,
-          aggregationOperation: instance.props.aggregationOperation,
-        })
-      )
-    } else {
-      setData(EMPTY_ACTIVITY_DATA)
-    }
-  }
+  }, [id, colorScaleHash])
 
   const onViewportDataChange = useEffectEvent(() => {
-    if (loaded) {
-      if (visualizationMode === 'positions') {
-        const viewportData = instance?.getViewportData?.()
-        setFourwingsPositionsData(viewportData as FourwingsPositionFeature[])
-      } else {
-        const viewportData = instance?.getViewportData?.({ onlyValuesAndStartFrame: true })
-        setFourwingsHeatmapData(viewportData as FourwingsValuesAndStartFrameFeature[])
-      }
+    if (!loaded || !instance) {
+      return
+    }
+    const { sublayers, aggregationOperation } = instance.props
+    const range = { start: chunk.bufferedStart, end: chunk.bufferedEnd, interval: chunk.interval }
+    if (visualizationMode === 'positions') {
+      const positions = instance.getViewportPositions()
+      setData(
+        getGraphDataFromFourwingsPositions(positions, {
+          ...range,
+          sublayersLength: sublayers.length,
+        }) || EMPTY_ACTIVITY_DATA
+      )
+    } else {
+      const cells = instance.getViewportData({ onlyValuesAndStartFrame: true })
+      setData(
+        cells?.length
+          ? getGraphDataFromFourwingsHeatmap(cells, { ...range, sublayers, aggregationOperation })
+          : EMPTY_ACTIVITY_DATA
+      )
     }
   })
 

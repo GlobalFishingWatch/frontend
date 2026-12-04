@@ -8,7 +8,7 @@ import { IconButton } from '@globalfishingwatch/ui-components/icon-button'
 
 import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
 import { cleanVesselProfileDataviewInstances } from 'features/_map/sidebar/sidebar-header.hooks'
-import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import { selectLastWorkspaceNavigationProps } from 'features/_map/workspace/workspace.selectors'
 import { cleanCurrentWorkspaceReportState } from 'features/_map/workspace/workspace.slice'
 import { resetVesselGroupReportData } from 'features/_reports/report-vessel-group/vessel-group-report.slice'
@@ -46,7 +46,7 @@ function NavigationHistoryButton() {
   const isVesselGroupReportLocation = useSelector(selectIsVesselGroupReportLocation)
   const reportAreaIds = useSelector(selectReportAreaIds)
   const setTrackCorrectionId = useSetTrackCorrectionId()
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
   const setMapCoordinates = useSetMapCoordinates()
 
   const trackAnalytics = useCallback(() => {

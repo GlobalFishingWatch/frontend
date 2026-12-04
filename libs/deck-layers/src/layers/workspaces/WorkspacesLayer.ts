@@ -1,18 +1,32 @@
-import type { GetPickingInfoParams } from '@deck.gl/core'
+import type { PickingInfo } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
 import { ScatterplotLayer } from '@deck.gl/layers'
 
 import { LayerGroup } from '#config/sort.config'
 import { getLayerGroupOffset } from '#utils'
 
-import type { WorkspacesFeature, WorkspacesLayerProps } from './workspaces.types'
+import type {
+  WorkspacesFeature,
+  WorkspacesLayerProps,
+  WorkspacesPickingInfo,
+} from './workspaces.types'
 
 export class WorkspacesLayer extends CompositeLayer<WorkspacesLayerProps> {
-  static layerName = 'ContextLayer'
+  static layerName = 'WorkspacesLayer'
   static defaultProps = {}
 
-  getPickingInfo({ info }: GetPickingInfoParams<any, object>) {
-    return { ...info, object: { ...info.object, category: this.props.category } }
+  getPickingInfo({ info }: { info: PickingInfo<WorkspacesFeature> }): WorkspacesPickingInfo {
+    if (!info.object) return { ...info, object: undefined }
+    return {
+      ...info,
+      object: {
+        ...info.object,
+        kind: 'workspace',
+        id: info.object.properties.id,
+        layerId: this.props.id,
+        category: this.props.category,
+      },
+    }
   }
 
   renderLayers() {

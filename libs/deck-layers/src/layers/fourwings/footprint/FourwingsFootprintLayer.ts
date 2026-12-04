@@ -1,31 +1,23 @@
-import type { Color, LayersList, PickingInfo } from '@deck.gl/core'
+import type { LayersList, PickingInfo } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
 import { PathStyleExtension } from '@deck.gl/extensions'
 import { PathLayer, SolidPolygonLayer } from '@deck.gl/layers'
 
 import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
-import { getTimeRangeKey } from '@globalfishingwatch/deck-loaders'
 
 import { COLOR_HIGHLIGHT_LINE } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
 import { FOOTPRINT_ID } from '#layers/fourwings/fourwings.config'
-import type {
-  FourwingsHeatmapPickingInfo,
-  FourwingsHeatmapPickingObject,
-} from '#layers/fourwings/fourwings.types'
+import type { FourwingsHeatmapPickingInfo } from '#layers/fourwings/fourwings.types'
 import { FourwingsAggregationOperation } from '#layers/fourwings/fourwings.types'
-import {
-  aggregateCell,
-  EMPTY_CELL_COLOR,
-  getIntervalFrames,
-} from '#layers/fourwings/heatmap/fourwings-heatmap.utils'
+import { getCellLayerFrames, getCellPickingInfo } from '#layers/fourwings/fourwings-tile.utils'
+import { aggregateCell, EMPTY_CELL_COLOR } from '#layers/fourwings/heatmap/fourwings-heatmap.utils'
 import { getLayerGroupOffset, hexToDeckColor } from '#utils'
 
 import type { FourwingsFootprintLayerProps } from './fourwings-footprint.types'
 
 export class FourwingsFootprintLayer extends CompositeLayer<FourwingsFootprintLayerProps> {
   static layerName = 'FourwingsFootprintLayer'
-  timeRangeKey!: string
   startFrame!: number
   endFrame!: number
 
@@ -33,86 +25,43 @@ export class FourwingsFootprintLayer extends CompositeLayer<FourwingsFootprintLa
     info,
   }: {
     info: PickingInfo<FourwingsFeature>
-  }): FourwingsHeatmapPickingInfo => {
-    const {
-      id,
-      tile,
-      startTime,
-      endTime,
-      availableIntervals,
-      category,
-      subcategory,
-      sublayers,
-      tilesCache,
-    } = this.props
-
-    const { interval } = getIntervalFrames({
-      startTime,
-      endTime,
-      availableIntervals,
-      bufferedStart: tilesCache.bufferedStart,
-    })
-    const object: FourwingsHeatmapPickingObject = {
-      ...(info.object || ({} as FourwingsFeature)),
+  }): FourwingsHeatmapPickingInfo =>
+    getCellPickingInfo({
+      info,
+      props: this.props,
       layerId: this.root.id,
-      id: id,
-      title: (sublayers?.[0].vesselGroups as string) || id,
-      tile: tile.index,
-      category,
-      subcategory,
-      sublayers,
-      startTime,
-      endTime,
-      visualizationMode: FOOTPRINT_ID,
-      interval,
-    }
-    if (info.object) {
-      object.sublayers = object.sublayers?.map((sublayer, i) => ({
-        ...sublayer,
-        value: info.object?.aggregatedValues?.[i],
-      }))
-      if (!object.sublayers?.filter(({ value }) => value).length) {
-        return { ...info, object: undefined }
-      }
-    }
-    return { ...info, object }
-  }
+      object: {
+        title: (this.props.sublayers?.[0].vesselGroups as string) || this.props.id,
+        visualizationMode: FOOTPRINT_ID,
+      },
+      // a footprint cell counts presence, so 0 means nothing to show
+      isValueVisible: (value) => Boolean(value),
+    })
 
-  _getFillColor = (feature: FourwingsFeature, { target }: { target: Color }) => {
+  _getFillColor = (feature: FourwingsFeature) => {
     const { color } = this.props
     const aggregatedCellValues = aggregateCell({
       cell: feature.properties,
       startFrame: this.startFrame,
       endFrame: this.endFrame,
       aggregationOperation: FourwingsAggregationOperation.Sum,
+      target: feature.aggregatedValues,
     })
     feature.aggregatedValues = aggregatedCellValues
 
     const value = aggregatedCellValues[0] ?? 0
-    if (value > 0) {
-      target = hexToDeckColor(color!, Math.min(0.5 + value * 0.01, 1))
-    } else {
-      target = EMPTY_CELL_COLOR
-    }
-    return target
+    return value > 0 ? hexToDeckColor(color!, Math.min(0.5 + value * 0.01, 1)) : EMPTY_CELL_COLOR
   }
 
   renderLayers() {
-    const { data, endTime, startTime, availableIntervals, tilesCache, highlightedFeatures, color } =
-      this.props
+    const { data, endTime, startTime, tilesCache, highlightedFeatures, color } = this.props
 
     if (!data || !tilesCache) {
       return []
     }
 
-    const { startFrame, endFrame } = getIntervalFrames({
-      startTime,
-      endTime,
-      availableIntervals,
-      bufferedStart: tilesCache.bufferedStart,
-    })
+    const { startFrame, endFrame } = getCellLayerFrames(this.props)
 
-    this.timeRangeKey = getTimeRangeKey(startFrame, endFrame)
     this.startFrame = startFrame
     this.endFrame = endFrame
 
@@ -125,7 +74,6 @@ export class FourwingsFootprintLayer extends CompositeLayer<FourwingsFootprintLa
           material: false,
           _normalize: false,
           positionFormat: 'XY',
-          getPickingInfo: this.getPickingInfo,
           getFillColor: this._getFillColor,
           getPolygon: (d: FourwingsFeature) => d.coordinates,
           getPolygonOffset: (params: any) =>
@@ -165,6 +113,6 @@ export class FourwingsFootprintLayer extends CompositeLayer<FourwingsFootprintLa
   }
 
   getData(): FourwingsFeature[] {
-    return this.props.data as FourwingsFeature[]
+    return this.props.data
   }
 }

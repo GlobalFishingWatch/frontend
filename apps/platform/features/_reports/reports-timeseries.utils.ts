@@ -1,7 +1,7 @@
 import type { DateTimeUnit } from 'luxon'
 import { DateTime } from 'luxon'
 
-import type { TimeRange } from '@globalfishingwatch/deck-layer-composer'
+import type { ReportDeckLayer, TimeRange } from '@globalfishingwatch/deck-layer-composer'
 import type {
   ContextSubLayerConfig,
   FourwingsLayer,
@@ -34,8 +34,6 @@ import { getPolygonsTimeseries } from 'features/_reports/tabs/others/reports-pol
 export type ReportFourwingsDeckLayer = FourwingsLayer | FourwingsVectorsTileLayer
 export type ReportPointsDeckLayer = UserPointsTileLayer
 export type ReportPolygonsDeckLayer = UserContextTileLayer
-export type ReportDeckLayer =
-  ReportFourwingsDeckLayer | ReportPointsDeckLayer | ReportPolygonsDeckLayer
 
 export type GetTimeseriesParams<T extends ReportDeckLayer> = {
   featuresFiltered: FilteredPolygons[][]

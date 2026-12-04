@@ -1,32 +1,20 @@
 import type { DefaultProps, Layer, LayerContext, LayersList, UpdateParameters } from '@deck.gl/core'
-import { CompositeLayer } from '@deck.gl/core'
 import type {
   _Tile2DHeader as Tile2DHeader,
   _TileLoadProps as TileLoadProps,
-  TileLayerProps,
 } from '@deck.gl/geo-layers'
-import { TileLayer } from '@deck.gl/geo-layers'
 import { scaleLinear } from 'd3-scale'
 import { debounce } from 'es-toolkit'
 import { stringify } from 'qs'
 
-import { filterFeaturesByBounds } from '@globalfishingwatch/data-transforms'
-import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 import { TEMPORAL_AGGREGATED_TIME_RANGE_KEY } from '@globalfishingwatch/deck-loaders'
 
 import type { ColorRampId } from '#config/colorRamps.config'
 import { LayerGroup } from '#config/sort.config'
-import {
-  FOURWINGS_MAX_CACHE_BYTE_SIZE,
-  FOURWINGS_MAX_ZOOM,
-  FOURWINGS_TILE_SIZE,
-  HEATMAP_API_TILES_URL,
-} from '#layers/fourwings/fourwings.config'
-import type { GetViewportDataParams } from '#layers/fourwings/fourwings.types'
-import {
-  EMPTY_FOURWINGS_TILE_DATA,
-  fourwingsRefinementStrategy,
-} from '#layers/fourwings/fourwings-tile.utils'
+import { FOURWINGS_MAX_ZOOM, HEATMAP_API_TILES_URL } from '#layers/fourwings/fourwings.config'
+import { getSublayersCacheKey } from '#layers/fourwings/fourwings-tile.utils'
+import { FourwingsBaseTileLayer } from '#layers/fourwings/FourwingsBaseTileLayer'
+import { FourwingsTileLayer } from '#layers/fourwings/FourwingsTileLayer'
 import { getColorRamp } from '#utils/colorRamps'
 
 import { fetchFourwingsTileData } from './fourwings-heatmap.fetch'
@@ -43,7 +31,7 @@ import {
   getURLFromTemplate,
   getZoomOffsetByResolution,
 } from './fourwings-heatmap.utils'
-import { FourwingsHeatmapLayer } from './FourwingsHeatmapLayer'
+import { FourwingsHeatmapLayer, HEATMAP_DEFERRED_PROPS } from './FourwingsHeatmapLayer'
 
 const defaultProps: DefaultProps<FourwingsHeatmapStaticLayerProps> = {
   maxRequests: 100,
@@ -72,10 +60,12 @@ const EMPTY_STATIC_CHUNK: FourwingsChunk = {
   bufferedEnd: STATIC_END_TIME,
 }
 
-export class FourwingsHeatmapStaticLayer extends CompositeLayer<FourwingsHeatmapStaticLayerProps> {
+export class FourwingsHeatmapStaticLayer extends FourwingsBaseTileLayer<
+  FourwingsHeatmapStaticLayerProps,
+  Omit<FourwingsTileLayerState, 'tilesCache'>
+> {
   static layerName = 'FourwingsHeatmapStaticLayer'
   static defaultProps = defaultProps
-  declare state: Omit<FourwingsTileLayerState, 'tilesCache'>
 
   initializeState(context: LayerContext) {
     super.initializeState(context)
@@ -95,15 +85,7 @@ export class FourwingsHeatmapStaticLayer extends CompositeLayer<FourwingsHeatmap
       return ''
     }
     const colorRamps = this.props.sublayers?.map(({ colorRamp }) => colorRamp).join(',')
-    return `${colorRamps}|${this.state.rampDirty}|${getSublayersRampFitHash(this.props.sublayers)}`
-  }
-
-  get debounceTime(): number {
-    return this.props.debounceTime ?? 0
-  }
-
-  get viewportLoaded(): boolean {
-    return this.state?.viewportLoaded ?? false
+    return `${colorRamps}|${this.state.rampDirty}|${this.state.viewportLoaded}|${getSublayersRampFitHash(this.props.sublayers)}`
   }
 
   _getState() {
@@ -121,10 +103,6 @@ export class FourwingsHeatmapStaticLayer extends CompositeLayer<FourwingsHeatmap
       this.setState({ error: error.message })
     }
     return true
-  }
-
-  getError(): string {
-    return this.state?.error
   }
 
   _calculateColorDomain = () => {
@@ -198,10 +176,7 @@ export class FourwingsHeatmapStaticLayer extends CompositeLayer<FourwingsHeatmap
     return getURLFromTemplate(`${tilesUrl}?${stringify(params, { arrayFormat: 'indices' })}`, tile)
   }
 
-  _getTileData: TileLayerProps['getTileData'] = (tile: TileLoadProps) => {
-    if (tile.signal?.aborted) {
-      return EMPTY_FOURWINGS_TILE_DATA
-    }
+  _fetchTileData = (tile: TileLoadProps): Promise<unknown> => {
     return fetchFourwingsTileData({
       tile,
       // the chunk and interval only feed the frame math, which an aggregated tile does not use
@@ -214,12 +189,7 @@ export class FourwingsHeatmapStaticLayer extends CompositeLayer<FourwingsHeatmap
     })
   }
 
-  _getTileDataCacheKey = (): string => {
-    const sublayersIds = this.props.sublayers?.map((s) => s.id).join(',')
-    const sublayersDatasets = this.props.sublayers?.flatMap((s) => s.datasets || []).join(',')
-    const sublayersFilters = this.props.sublayers?.flatMap((s) => s.filter || []).join(',')
-    return [sublayersIds, sublayersDatasets, sublayersFilters].join('-')
-  }
+  _getTileDataCacheKey = (): string => getSublayersCacheKey(this.props.sublayers)
 
   updateState({ props, oldProps }: UpdateParameters<this>) {
     const { sublayers } = props
@@ -240,12 +210,11 @@ export class FourwingsHeatmapStaticLayer extends CompositeLayer<FourwingsHeatmap
     const { resolution = 'default', maxZoom, group = LayerGroup.HeatmapStatic } = this.props
     const { colorDomain, colorRanges, scales } = this.state
 
-    return new TileLayer(
+    return new FourwingsTileLayer(
       this.props as any,
       this.getSubLayerProps({
         id: `static-${resolution}-${this.props.aggregationOperation}`,
-        tileSize: FOURWINGS_TILE_SIZE,
-        refinementStrategy: fourwingsRefinementStrategy,
+        deferredProps: HEATMAP_DEFERRED_PROPS,
         // these have to travel as TileLayer props, not captured in the renderSubLayers
         // closure: that is what makes deck push a new ramp down to the rendered cells
         colorDomain,
@@ -261,9 +230,7 @@ export class FourwingsHeatmapStaticLayer extends CompositeLayer<FourwingsHeatmap
           zoom: Math.round(this.context.viewport.zoom),
           ...EMPTY_STATIC_CHUNK,
         },
-        minZoom: 0,
         maxZoom,
-        maxCacheByteSize: FOURWINGS_MAX_CACHE_BYTE_SIZE,
         zoomOffset: getZoomOffsetByResolution(resolution, this.context.viewport.zoom),
         maxRequests: this.props.maxRequests,
         debounceTime: this.props.debounceTime,
@@ -277,48 +244,6 @@ export class FourwingsHeatmapStaticLayer extends CompositeLayer<FourwingsHeatmap
         renderSubLayers: (props: any) => new FourwingsHeatmapLayer(props),
       })
     )
-  }
-
-  getLayerInstance() {
-    const layer = this.getSubLayers()[0] as TileLayer
-    return layer
-  }
-
-  getTilesData() {
-    const layer = this.getLayerInstance()
-    const tiles = layer?.state?.tileset?.selectedTiles ?? []
-
-    if (!layer || !tiles.length) {
-      return [] as FourwingsFeature[]
-    }
-
-    return tiles.flatMap((tile) => {
-      if (!tile.isSelected || !tile.isVisible || !tile.isLoaded) {
-        return []
-      }
-      const subLayer = tile.layers?.[0] as FourwingsHeatmapLayer
-      return subLayer?.getData?.() ?? []
-    }) as FourwingsFeature[]
-  }
-
-  getData() {
-    return this.getTilesData()
-  }
-
-  getViewportData(params = {} as GetViewportDataParams) {
-    const data = this.getData()
-    const { viewport } = this.context
-    const [west, north] = viewport.unproject([0, 0])
-    const [east, south] = viewport.unproject([viewport.width, viewport.height])
-    if (data?.length) {
-      const dataFiltered = filterFeaturesByBounds({
-        features: data,
-        bounds: { north, south, west, east },
-        ...params,
-      })
-      return dataFiltered as FourwingsFeature[]
-    }
-    return []
   }
 
   getFourwingsLayers() {

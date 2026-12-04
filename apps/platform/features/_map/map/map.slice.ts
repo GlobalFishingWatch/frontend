@@ -33,14 +33,11 @@ import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import { getDataviewSqlFiltersResolved } from '@globalfishingwatch/dataviews-client'
 import type { InteractionEvent } from '@globalfishingwatch/deck-layer-composer'
 import type {
-  ContextPickingObject,
+  DeckLayerPickingObject,
   FourwingsClusterPickingObject,
   FourwingsDeckSublayer,
   FourwingsHeatmapPickingObject,
-  FourwingsPickingObject,
   FourwingsPositionsPickingObject,
-  UserLayerPickingObject,
-  VesselEventPickingObject,
 } from '@globalfishingwatch/deck-layers'
 
 import {
@@ -125,17 +122,15 @@ export type SliceExtendedFourwingsPickingObject = Omit<
 
 export type SliceExtendedClusterPickingObject<Event = ExtendedFeatureEvent> =
   FourwingsClusterPickingObject & {
-    event: Event
+    /** set on click, once the event is fetched */
+    event?: Event
   }
 
+/** Every picking object, with the heatmap and cluster ones extended by the API responses */
 export type SliceExtendedFeature =
   | SliceExtendedFourwingsPickingObject
   | SliceExtendedClusterPickingObject
-  | FourwingsPositionsPickingObject
-  | ContextPickingObject
-  | UserLayerPickingObject
-  | FourwingsClusterPickingObject
-  | VesselEventPickingObject
+  | Exclude<DeckLayerPickingObject, FourwingsHeatmapPickingObject>
 
 // Extends the default extendedEvent including event and vessels information from API
 export type SliceInteractionEvent = Omit<InteractionEvent, 'features'> & {
@@ -973,15 +968,19 @@ const slice = createSlice({
       }
       const dataviewId = action.payload
       state.clicked.features = castDraft(
-        state.clicked.features.flatMap((feature) => {
-          const sublayers = (feature as SliceExtendedFourwingsPickingObject).sublayers
-          if (sublayers?.length) {
-            const visibleSublayers = sublayers.filter((sublayer) => sublayer.id !== dataviewId)
-            return visibleSublayers.length ? [{ ...feature, sublayers: visibleSublayers }] : []
+        state.clicked.features.flatMap((feature): SliceExtendedFeature[] => {
+          if (feature.kind === 'fourwings-cell' || feature.kind === 'fourwings-position') {
+            const sublayers: SliceExtendedFourwingsDeckSublayer[] = feature.sublayers ?? []
+            if (sublayers.length) {
+              const visibleSublayers = sublayers.filter((sublayer) => sublayer.id !== dataviewId)
+              return visibleSublayers.length ? [{ ...feature, sublayers: visibleSublayers }] : []
+            }
           }
-          const featureDataviewId = (feature as ContextPickingObject).dataviewId || feature.layerId
+          const featureDataviewId =
+            ((feature.kind === 'context' || feature.kind === 'user') && feature.dataviewId) ||
+            feature.layerId
           return featureDataviewId === dataviewId ? [] : [feature]
-        }) as SliceExtendedFeature[]
+        })
       )
     },
     setClickedEventFeatures: (state, action: PayloadAction<SliceExtendedFeature[]>) => {
@@ -1002,12 +1001,15 @@ const slice = createSlice({
       state.apiActivityStatus = AsyncReducerStatus.Finished
       state.currentActivityRequestId = ''
       if (state?.clicked?.features?.length && action.payload?.vessels?.length) {
-        state.clicked.features = state.clicked.features.map((feature: any) => {
-          const sublayers = (feature as FourwingsPickingObject).sublayers?.map((sublayer) => {
+        state.clicked.features = state.clicked.features.map((feature) => {
+          if (feature.kind !== 'fourwings-cell') {
+            return feature
+          }
+          const sublayers = feature.sublayers.map((sublayer) => {
             // sublayers out of the request keep the vessels already fetched for them
             const vessels =
               action.payload?.vessels.find((v) => v.sublayerId === sublayer.id)?.vessels ||
-              (sublayer as SliceExtendedFourwingsDeckSublayer).vessels ||
+              sublayer.vessels ||
               []
             return { ...sublayer, vessels }
           })
@@ -1073,7 +1075,7 @@ const slice = createSlice({
         return
       }
       state.clicked.features = state.clicked.features.map((feature) => {
-        const mmsi = (feature as FourwingsPositionsPickingObject).properties?.id
+        const mmsi = feature.kind === 'fourwings-position' ? feature.properties?.id : undefined
         const realTimeVessel = mmsi ? vesselsByMmsi[mmsi] : undefined
         if (!realTimeVessel) {
           return feature

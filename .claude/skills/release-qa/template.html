@@ -141,11 +141,20 @@
     border: 1px solid var(--line); border-left: 3px solid var(--tier-color); border-radius: 3px;
     background: var(--surface); box-shadow: var(--shadow); overflow: hidden;
   }
-  .row {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px;
+  .row, .row-head {
+    display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) 8rem 9.5rem; align-items: start; gap: 12px;
     padding: 10px 14px; border-top: 1px solid var(--line);
   }
-  .row:first-child { border-top: none; }
+  .row-head {
+    padding-block: 6px; border-top: none; background: var(--surface-2); font-family: var(--f-mono); font-size: 10.5px;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3);
+  }
+  .row-head span:last-child { text-align: right; }
+  .e2e { font-family: var(--f-mono); font-size: 11px; padding-top: 4px; color: var(--ink-3); min-width: 0; }
+  .e2e b { font-weight: 500; }
+  .e2e[data-e2e='pass'] b { color: var(--pass); }
+  .e2e[data-e2e='fail'] b { color: var(--fail); }
+  .e2e small { display: block; margin-top: 2px; font-family: var(--f-body); font-size: 11.5px; line-height: 1.35; overflow-wrap: anywhere; }
   .row[data-state='pass'] { background: var(--pass-soft); }
   .row[data-state='fail'] { background: var(--fail-soft); }
   .row.hidden { display: none; }
@@ -162,7 +171,7 @@
   .label p { margin: 0; }
   .row[data-state='pass'] .label p { color: var(--ink-2); }
   .why { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-3); }
-  .commits { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; padding-top: 3px; max-width: 16rem; }
+  .commits { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; padding-top: 3px; }
   a.sha {
     font-family: var(--f-mono); font-size: 11px; color: var(--accent); text-decoration: none;
     border-bottom: 1px solid transparent; white-space: nowrap;
@@ -186,6 +195,9 @@
 
   @media (max-width: 620px) {
     .row { grid-template-columns: auto minmax(0, 1fr); }
+    .row-head { display: none; }
+    .e2e { grid-column: 2; padding-top: 0; }
+    .e2e::before { content: 'E2E '; }
     .commits { grid-column: 2; justify-content: flex-start; padding-top: 0; max-width: none; }
     .bar { position: static; }
   }
@@ -224,6 +236,7 @@
           <span><span class="dot" style="background:var(--pass)"></span>pass <i id="n-pass">0</i></span>
           <span><span class="dot" style="background:var(--fail)"></span>fail <i id="n-fail">0</i></span>
           <span><span class="dot" style="background:var(--line-strong)"></span>untested <i id="n-open">0</i></span>
+          <span id="e2e-sum"></span>
         </div>
       </div>
       <div class="filters" role="group" aria-label="Filter by state">
@@ -292,9 +305,9 @@
             { id: 'p5-srch', text: 'Vessel search requests the right dataset version suffix', why: 'Vessel Search → Basic / Advanced', commits: ['e909e97e03', 'a95b0acd59'] },
             { id: 'p5-priv', text: 'Private workspaces search only their own datasets', commits: ['22f090b64a', '21e2c1ea64'] },
             { id: 'p5-priv2', text: 'A user workspace with "private" in its id or name is not treated as private', commits: ['af0b4e7926', '3594fbdb90', 'ecd4d922ec'] },
-            { id: 'p5-perm', text: 'Private datasets follow real user permissions, not user groups', why: 'Prioritise private VMS sources if user has access', commits: ['5bd5a5e053'] },
+            { id: 'p5-perm', text: 'Private datasets follow real user permissions, not user groups', feature: 'Vessel Search → Basic → Prioritise private VMS sources over public if user has access', commits: ['5bd5a5e053'] },
             { id: 'p5-gear', text: 'Pipe 5 gear and vessel types have labels in every language, with no duplicated terms', commits: ['ba427161e4', '63a1609be0', '482bfc1e32'] },
-            { id: 'p5-pred', text: 'GFW Predictions identity fields and data terminology appear for JAC users only', why: 'Vessel Profile → Identity: GFW users see extra gear type info', commits: ['3936ed59ee', 'b81e7eb12e', '529e2d249d', 'b3bd4a2265', 'd2ef6263bb'] },
+            { id: 'p5-pred', text: 'GFW Predictions identity fields and data terminology appear for JAC users only', feature: 'Vessel Profile → Identity → GFW Users can see additional gear type information', commits: ['3936ed59ee', 'b81e7eb12e', '529e2d249d', 'b3bd4a2265', 'd2ef6263bb'] },
             { id: 'p5-corr', text: 'Suggest a correction is still visible to JAC users', why: 'GFWOnly restricted to the jac group', commits: ['529e2d249d'] },
             { id: 'p5-vms', text: 'VMS vessel profile redirect resolves', commits: ['616fc7f941'] },
             { id: 'p5-misc', text: 'Panama and Brazil profiles show the right dataset version and fields', commits: ['842d15d70e', 'c0fd82e4cc'] },
@@ -325,7 +338,7 @@
             { id: 'sp-tabs', text: 'Several panels open as tabs, each with its own close button', badge: 'new', commits: ['ac41e888e0'] },
             { id: 'sp-url', text: 'An invalid side panel value in the URL does not break the page', commits: ['1fa965538b'] },
             { id: 'sp-ug', text: 'User guide: index, search, subsection navigation from results', commits: ['dbf82e1dcd', '623cef4c57', '042a243ad1'] },
-            { id: 'sp-ugl', text: 'User guide links in hints close their popup; "see more" links resolve', why: 'General → Help hints', commits: ['b1b5c6631e', '8477696700', '7488fb8562'] },
+            { id: 'sp-ugl', text: 'User guide links in hints close their popup; "see more" links resolve', feature: 'General → Other → Help hints appear and are dismissed when requested', commits: ['b1b5c6631e', '8477696700', '7488fb8562'] },
             { id: 'sp-chat', text: 'Chat is shown only to GFW users: thread list refreshes, header shows the conversation title', commits: ['3d7ce54cda', '339940e5ab'] },
             { id: 'sp-chatn', text: 'Chat "navigate to view" links and user guide links work', commits: ['32a16d6d74', '2c4eb98571'] },
             { id: 'sp-chatm', text: 'Chat receives map view context; the map popup stays open when you click into the assistant', why: 'first commit was marked wip — confirm it is release-ready', commits: ['ffd736d0fc', '009a7f6ecf'] },
@@ -360,10 +373,10 @@
           note: 'New ColorRampBrush with a second UX pass, plus histogram filters on activity layers. Touches the sidebar filter block and every report legend.',
           items: [
             { id: 'l-brush', text: 'Drag the brush handles on a colour ramp to filter values; handle tooltips and end affordances', badge: 'new', commits: ['370be4099d', '2606e24b8c', '5c799283af'] },
-            { id: 'l-hist', text: 'Histogram range filter on activity and detection layers', why: 'Sidebar → Filter layers → Number range → Histogram', badge: 'new', commits: ['3d7ddc1f3a'] },
+            { id: 'l-hist', text: 'Histogram range filter on activity and detection layers', feature: 'Workspace → Sidebar → All Sections → Filter layers → Number range → Histogram', badge: 'new', commits: ['3d7ddc1f3a'] },
             { id: 'l-exp', text: 'Switch to expand the colour scale to the filtered values; max step shows as latest', commits: ['eadf4e7df3', '6077533899'] },
             { id: 'l-sum', text: 'Min and max show only for SUM aggregation; gridded heatmaps have no SUM', commits: ['308dff9b43', 'c8cc5f47ab'] },
-            { id: 'l-vsl', text: 'Vessel brush filters on speed and depth', why: 'Sidebar → Vessels → Filter by speed / depth', commits: ['a14313825e', '1935c713f9'] },
+            { id: 'l-vsl', text: 'Vessel brush filters on speed and depth', feature: 'Workspace → Sidebar → Vessels → Filter by speed / depth values', commits: ['a14313825e', '1935c713f9'] },
             { id: 'l-tags', text: 'Filters appear as tags (a range splits into two) in sidebar and reports; removing one updates the report', commits: ['05c9879655', '81a5290202', '3c2fe7cca5'] },
             { id: 'l-grad', text: 'Legends paint as gradients everywhere except vessels', commits: ['9927b31114'] },
             { id: 'l-pop', text: 'Filter popover closes without applying changes', commits: ['bfda38544b'] },
@@ -397,13 +410,13 @@
           title: 'Positions mode, real-time and timebar',
           path: 'libs/deck-layers/src/layers/fourwings/positions/, features/_map/timebar/',
           items: [
-            { id: 'rt-pos', text: 'Positions mode: tracks split at gaps over 1 hour; only the last position has a highlight border', why: 'Activity → See positions mode', commits: ['ab955c75f0', '33cfc301ce', '6c58764e5c'] },
+            { id: 'rt-pos', text: 'Positions mode: tracks split at gaps over 1 hour; only the last position has a highlight border', feature: 'Workspace → Sidebar → Activity / Detections → See positions mode', commits: ['ab955c75f0', '33cfc301ce', '6c58764e5c'] },
             { id: 'rt-tracks', text: 'Confirm whether tracks inside positions mode are on or off for this release', why: 'added, then "disable tracks in positions for now", then reworked', commits: ['9bc01bde54', 'b5ff461032', '46e35d0cbd'] },
             { id: 'rt-switch', text: 'Positions switch is enabled from the points on screen, with filters, and never past the supported max', commits: ['ddb82c1953', '3f640f8d0a', 'b71a2291aa'] },
             { id: 'rt-lib', text: 'Real-time presence in the Layer Library disables non-real-time layers', why: 'behind VITE_REALTIME_ENABLED — confirm the production value', commits: ['3357fe4d1d', '33eb87a67a'] },
             { id: 'rt-tb', text: 'Real-time timebar: ends at the current hour, shows minutes, has the right intervals and range selector', commits: ['7392e0cd4a', '73b7c91008', 'df4a1cae5d', '86990e309c'] },
-            { id: 'rt-hist', text: 'Historical timebar: ranges under one day, improved quick select', why: 'Timebar → Calendar selection', commits: ['12d9f1f22d', '2df9da4a74'] },
-            { id: 'rt-play', text: 'Timebar graph position and extent are correct; playback works again', why: 'Timebar → Playback', commits: ['5c10d3a4fc', 'b28530e2d3'] },
+            { id: 'rt-hist', text: 'Historical timebar: ranges under one day, improved quick select', feature: 'Workspace → Timebar → Calendar selection', commits: ['12d9f1f22d', '2df9da4a74'] },
+            { id: 'rt-play', text: 'Timebar graph position and extent are correct; playback works again', feature: 'Workspace → Timebar → Playback / playback speeds / Step by step changes', commits: ['5c10d3a4fc', 'b28530e2d3'] },
           ],
         },
         {
@@ -413,7 +426,7 @@
             { id: 'r-top', text: 'Top largest areas block and its actions', commits: ['d52fe44b67', '1b8f7f1e3d'] },
             { id: 'r-lib', text: 'Layer Library opened from a report shows only report-supported layers; Others tab has "+ Add layer"', commits: ['de9dd4a3e3', '8ae6d37808', '83967974b4'] },
             { id: 'r-oth', text: 'Others tab is on for everyone: point stats by property, timeseries, polygon graph', why: 'polygonsReport and reportPreview flags removed', commits: ['52ca577c7e'] },
-            { id: 'r-fit', text: 'Map centres on the area on load and after filters, without recalculating the report', why: 'Reports → General → Maps centers to area', commits: ['9d2acdbb04', '37432f092c', '8bc07c982b'] },
+            { id: 'r-fit', text: 'Map centres on the area on load and after filters, without recalculating the report', feature: 'Reports → General → Maps centers to area', commits: ['9d2acdbb04', '37432f092c', '8bc07c982b'] },
             { id: 'r-glob', text: 'Refreshing a global report (e.g. period comparison) does not hang on loading', commits: ['9c974cf7e3'] },
             { id: 'r-buf', text: 'Changing the buffer updates the report; buffer resets on history back; buffer near 180° splits', commits: ['78e933d5b0', 'e68cee602a', 'ccf4e3763e'] },
             { id: 'r-am', text: 'Report areas crossing the antimeridian count every feature', commits: ['186adde055'] },
@@ -454,7 +467,7 @@
           path: 'libs/deck-layers/, libs/deck-loaders/',
           note: 'Regression risk rather than new features. Watch for visual and interaction regressions.',
           items: [
-            { id: 'm-clus', text: 'Event clusters zoom in to single cells and sit at cell centres', why: 'Map → Events → Zoom in on clusters', commits: ['08e400eccc', '750757a225'] },
+            { id: 'm-clus', text: 'Event clusters zoom in to single cells and sit at cell centres', feature: 'Workspace → Map → Tooltips → Events → Zoom in on clusters', commits: ['08e400eccc', '750757a225'] },
             { id: 'm-tiles', text: 'Heatmap tiles refine smoothly with fewer duplicate PMTiles requests', commits: ['7481c29a04', 'ad97aa1e22'] },
             { id: 'm-trk', text: 'Large vessel tracks render, hover and highlight correctly', commits: ['ba47086967', 'fdc026fd54', '7e4c14ab2a'] },
             { id: 'm-bat', text: 'Bathymetry contour layer renders and highlights', badge: 'new', commits: ['d84573d214', '1041aac3c8'] },
@@ -489,11 +502,11 @@
           items: [
             { id: 'x-deps', text: 'General pass after TanStack Start 1.0, React 19.3, Jotai 3, Redux Toolkit, deck.gl and Nx upgrades', commits: ['75190e2b4c', '61fab753f0', 'dc26f7f1cf', '15e44937e9', '3565667c99'] },
             { id: 'x-chunk', text: 'Content pages load fast and do not pull map or report code', commits: ['68e931d1fd', 'ff122bf47d', 'ae0c95b05b'] },
-            { id: 'x-sentry', text: 'Sentry fixes batch: storage access errors, malformed URIs, invalid dates, missing refresh token', why: 'General → Login → Expired token', commits: ['1c09234b10', '79e3cef221', '52b43de827', 'e54229dd59'] },
+            { id: 'x-sentry', text: 'Sentry fixes batch: storage access errors, malformed URIs, invalid dates, missing refresh token', feature: 'General → Login → Expired token shows warning toast', commits: ['1c09234b10', '79e3cef221', '52b43de827', 'e54229dd59'] },
             { id: 'x-lang', text: 'Language change waits only for workspace datasets; all six languages render', commits: ['d5aee20b7f'] },
             { id: 'x-redir', text: 'An old fishing-map URL without a workspace id redirects to the root', commits: ['d7bf3e4468'] },
             { id: 'x-hyd', text: 'Refresh keeps state with a clean URL, with no hydration errors', commits: ['c43fb7df71', '3710ebf2f5', 'edaf29a1f0'] },
-            { id: 'x-shot', text: 'Screenshot waits for the popup and hides tooltip actions', why: 'Map tools → Screenshot', commits: ['3099c01cfb', '4e808277dd'] },
+            { id: 'x-shot', text: 'Screenshot waits for the popup and hides tooltip actions', feature: 'Workspace → Map tools → Screenshot sets "print-only" styles', commits: ['3099c01cfb', '4e808277dd'] },
             { id: 'x-ws', text: 'Workspace description icon; seabird-longline highlighted workspace', commits: ['86e329b213', '1eacf4e498'] },
             { id: 'x-cms', text: 'Help & resources content comes from the right CMS in each environment', commits: ['816b14134a', '53c1b02a27'] },
             { id: 'x-ga', text: 'Google Analytics still records page views after being deferred to idle', commits: ['3daf06d016'] },
@@ -504,8 +517,22 @@
     },
   ]
 
+  // E2E column. Written by the release-qa-e2e skill, one line, replaced whole on each run.
+  // items[id] = { status: 'pass' | 'fail' | 'skip', note }. A missing id has not been assessed.
+  const E2E = {"run":null,"items":{}}
+
   /* ---------- render ---------- */
   const board = document.getElementById('board')
+  const E2E_LABEL = { pass: '✓ passed', fail: '✕ failed', skip: 'not automatable' }
+  const e2eCell = (id) => {
+    const r = E2E.items[id]
+    if (!r) return `<div class="e2e"><b>—</b></div>`
+    return `<div class="e2e" data-e2e="${r.status}"><b>${E2E_LABEL[r.status]}</b>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`
+  }
+  const e2eCount = (s) => Object.values(E2E.items).filter((r) => r.status === s).length
+  document.getElementById('e2e-sum').textContent = E2E.run
+    ? `e2e ${E2E.run}: ${e2eCount('pass')} passed · ${e2eCount('fail')} failed · ${e2eCount('skip')} not automatable`
+    : 'e2e not run yet'
   const allIds = []
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const shas = (list) =>
@@ -527,8 +554,9 @@
               </div>
               <div class="label">
                 <p>${esc(it.text)}${it.badge ? ` <span class="badge">${esc(it.badge)}</span>` : ''}</p>
-                ${it.why ? `<span class="why">${esc(it.why)}</span>` : ''}
+                ${it.feature || it.why ? `<span class="why">${esc([it.feature, it.why].filter(Boolean).join(' · '))}</span>` : ''}
               </div>
+              ${e2eCell(it.id)}
               <div class="commits">${shas(it.commits)}</div>
             </div>`
           })
@@ -539,7 +567,10 @@
             ${g.path ? `<span class="group-path">${esc(g.path)}</span>` : ''}
           </div>
           ${g.note ? `<p class="group-note">${esc(g.note)} ${shas(g.commits)}</p>` : ''}
-          <div class="rows">${rows}</div>
+          <div class="rows">
+            <div class="row-head" aria-hidden="true"><span>Manual</span><span>Check</span><span>E2E</span><span>Commits</span></div>
+            ${rows}
+          </div>
         </section>`
       })
       .join('')

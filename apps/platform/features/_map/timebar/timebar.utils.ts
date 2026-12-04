@@ -5,6 +5,7 @@ import type { DateTimeUnit, DurationUnit } from 'luxon'
 import { DateTime } from 'luxon'
 
 import type { TimeFilterType } from '@globalfishingwatch/api-types'
+import type { FourwingsLayer } from '@globalfishingwatch/deck-layers'
 import { getDateInIntervalResolution, getFeatureTimeRange } from '@globalfishingwatch/deck-layers'
 import { rgbaStringToComponents } from '@globalfishingwatch/deck-layers/utils'
 import type {
@@ -401,4 +402,23 @@ export const getLegendColorScale = (domain: number[], rgbaColors: string[]) => {
   const colors = rgbaColors.map((color) => rgbaStringToComponents(color) as Color)
   const scale = scaleLinear<Color>(domain, colors).clamp(true)
   return (value: number) => scale(value)?.map(Math.round) as Color
+}
+
+type ColorScaleLayer = Pick<FourwingsLayer, 'props' | 'getColorScale'>
+
+/**
+ * Changes whenever the timebar colour scale of `layer` would change, and only then. Holds every
+ * input of the heatmap colour scales (domain, ranges and fits, see `_getColorScales` in
+ * `FourwingsHeatmapTileLayer`), plus the sublayer count and ramp that decide whether the timebar
+ * uses them. A new instance of the same layer (one per timebar frame) gives the same hash.
+ * Reusing the scale built from an older instance is safe: deck keeps `state` and `internalState`
+ * on a replaced layer, so it still reaches the current sublayers (see `FourwingsLayer.spec.ts`).
+ */
+export function getColorScaleHash(layer: ColorScaleLayer | undefined) {
+  const sublayers = layer?.props?.sublayers
+  return [
+    JSON.stringify(layer?.getColorScale?.() ?? null),
+    sublayers?.length,
+    sublayers?.[0]?.colorRamp,
+  ].join('|')
 }
