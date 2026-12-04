@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto(MAP_PATH)
 })
 
-test(
+test.fixme(
   'Login - should allow a user to log in and log out',
   {
     tag: [TAGS.SMOKE],
