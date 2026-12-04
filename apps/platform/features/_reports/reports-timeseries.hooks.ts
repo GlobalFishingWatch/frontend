@@ -46,6 +46,7 @@ import {
   selectReportBufferHash,
   selectShowTimeComparison,
   selectTimeComparisonHash,
+  selectTimeComparisonValues,
 } from 'features/_reports/report-area/area-reports.selectors'
 import { selectReportActivityGraph } from 'features/_reports/reports.config.selectors'
 import { selectReportDatasetId } from 'features/_reports/reports.current.selectors'
@@ -321,6 +322,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
   const reportCategory = useSelector(selectReportCategory)
   const reportSubCategory = useSelector(selectReportSubCategory)
   const timeComparisonHash = useSelector(selectTimeComparisonHash)
+  const timeComparisonValues = useSelector(selectTimeComparisonValues)
   const reportGraph = useSelector(selectReportActivityGraph)
   const reportBufferHash = useSelector(selectReportBufferHash)
   const reportGraphMode = getReportGraphMode(reportGraph)
@@ -427,6 +429,21 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
     if (!area?.geometry) {
       return
     }
+    if (
+      timeComparisonValues &&
+      !instances.every(
+        (instance) =>
+          !(instance instanceof FourwingsLayer) ||
+          (instance.props.startTime === getUTCDateTime(timeComparisonValues.start).toMillis() &&
+            instance.props.endTime === getUTCDateTime(timeComparisonValues.end).toMillis() &&
+            instance.props.compareStart ===
+              getUTCDateTime(timeComparisonValues.compareStart).toMillis() &&
+            instance.props.compareEnd ===
+              getUTCDateTime(timeComparisonValues.compareEnd).toMillis())
+      )
+    ) {
+      return
+    }
     const runHash = processingHash
     runningHash.current = runHash
     const isStale = () => runningHash.current !== runHash
@@ -497,6 +514,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
     area?.id,
     area?.properties,
     instances,
+    timeComparisonValues,
   ])
 
   useEffect(
