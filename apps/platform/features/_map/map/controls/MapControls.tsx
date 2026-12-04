@@ -13,7 +13,7 @@ import { useSelector } from 'react-redux'
 import cx from 'classnames'
 
 import { DataviewType } from '@globalfishingwatch/api-types'
-import { useIsDeckLayersLoading } from '@globalfishingwatch/deck-layer-composer'
+import { useHasDeckLayers, useIsDeckLayersLoading } from '@globalfishingwatch/deck-layer-composer'
 import { BasemapType } from '@globalfishingwatch/deck-layers'
 import { IconButton, MiniGlobe } from '@globalfishingwatch/ui-components'
 import { MAP_LOADING_SPINNER_TESTID } from '@platform/config/selectors/map'
@@ -68,6 +68,7 @@ const MapControls = ({
     [isAreaReportLocation, reportAreaStatus]
   )
   const mapLoading = isDeckLayersLoading || isReportAreaLoading
+  const hasDeckLayers = useHasDeckLayers()
   const { upsertDataviewInstance } = useDataviewInstancesConnect()
   const isWorkspaceLocation = useSelector(selectIsWorkspaceLocation)
   const isAnyReportLocation = useSelector(selectIsAnyReportLocation)
@@ -122,6 +123,21 @@ const MapControls = ({
   if (!isClient) {
     return null
   }
+
+  // Always rendered so e2e can read `aria-busy`.
+  // Reports busy before the first layer registers.
+  // Visual state still follows `mapLoading` only.
+  const loadingIndicator = (
+    <IconButton
+      testId={MAP_LOADING_SPINNER_TESTID}
+      type="map-tool"
+      tooltip={t((t) => t.map.loading)}
+      tooltipPlacement="left"
+      loading={mapLoading}
+      aria-busy={mapLoading || !hasDeckLayers}
+      className={cx(styles.loadingBtn, { [styles.visible]: mapLoading && !screenshotMode })}
+    />
+  )
 
   return (
     <Fragment>
@@ -181,16 +197,10 @@ const MapControls = ({
               </Fragment>
             )}
             {(isAnyVesselLocation || isAnyReportLocation) && <ReferenceLayersControl />}
-            <IconButton
-              testId={MAP_LOADING_SPINNER_TESTID}
-              type="map-tool"
-              tooltip={t((t) => t.map.loading)}
-              tooltipPlacement="left"
-              loading={mapLoading}
-              className={cx(styles.loadingBtn, { [styles.visible]: mapLoading })}
-            />
+            {loadingIndicator}
           </div>
         )}
+        {screenshotMode && loadingIndicator}
       </div>
     </Fragment>
   )
