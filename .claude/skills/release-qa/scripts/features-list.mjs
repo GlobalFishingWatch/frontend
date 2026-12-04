@@ -6,7 +6,13 @@
 // 2. Coverage: every feature folder in apps/platform/features must appear in a
 //    `<!-- code: … -->` comment of the list, or in its `<!-- code-ignore: … -->` comment.
 //
-// Usage: node .claude/skills/release-qa/scripts/features-list.mjs [--write]
+// 3. Board: with --board <index.html>, every `feature: '…'` of a release-qa board names a real
+//    list line.
+//
+// Specs under src/tests/release-qa/ are the release-qa-e2e skill's temporary tests: they never
+// count as coverage.
+//
+// Usage: node .claude/skills/release-qa/scripts/features-list.mjs [--write] [--board <file>]
 //   default: check only, exit 1 when the list is out of date
 //   --write: rewrite the 🧪 marks in place (coverage errors still exit 1)
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -21,6 +27,8 @@ const MARKERS = /^(?:(?:🧪|🆕)\s*)+/u
 const SEP = ' → '
 
 const write = process.argv.includes('--write')
+const boardIndex = process.argv.indexOf('--board')
+const board = boardIndex > -1 ? process.argv[boardIndex + 1] : undefined
 const errors = []
 
 // --- parse the list: the path of every bullet line ---------------------------------------------
@@ -57,6 +65,12 @@ lines.forEach((line, i) => {
 
 const knownPaths = new Set(linePaths.values())
 
+if (board) {
+  for (const [, , path] of readFileSync(board, 'utf8').matchAll(/feature:\s*(['"])(.+?)\1/g)) {
+    if (!knownPaths.has(path)) errors.push(`${board}: feature '${path}' matches no line in the list`)
+  }
+}
+
 // --- collect feature('…') annotations from platform-e2e ----------------------------------------
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
@@ -65,7 +79,8 @@ const walk = (dir) =>
   })
 
 const tested = new Set()
-for (const file of walk(E2E_SRC).filter((f) => /\.spec\.tsx?$/.test(f))) {
+const TEMPORARY = join(E2E_SRC, 'tests/release-qa/')
+for (const file of walk(E2E_SRC).filter((f) => /\.spec\.tsx?$/.test(f) && !f.startsWith(TEMPORARY))) {
   for (const [, , path] of readFileSync(file, 'utf8').matchAll(/feature\(\s*(['"])(.+?)\1\s*\)/g)) {
     if (knownPaths.has(path)) tested.add(path)
     else errors.push(`${relative(ROOT, file)}: feature('${path}') matches no line in the list`)

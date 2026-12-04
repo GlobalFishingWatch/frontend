@@ -33,7 +33,9 @@ effect, before the `synced` flip.
 `onResize`. `canFit` in `useFitAreaInViewport` waits for `mapSizeAtom`.
 
 **How to apply:** anything deriving a camera from the map size must wait for `mapSizeAtom`, not
-just `deckMap`.
+just `deckMap`. `DeckGLWrapper` clears `mapSizeAtom` on unmount: `<Map>` remounts when
+`isWorkspaceReady` flips or after the search route, and a stale size let a world report fit the
+placeholder canvas (zoom `log2(90/512)` = -2.508, the 150px height minus 2×30 padding).
 
 ## 3. Per-caller throttles reordered writes
 
