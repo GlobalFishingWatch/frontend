@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense } from 'react'
+import { Fragment, lazy, Suspense, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import cx from 'classnames'
 
@@ -11,6 +11,7 @@ import {
   selectWorkspaceStatus,
 } from 'features/_map/workspace/workspace.selectors'
 import { selectShowTimeComparison } from 'features/_reports/report-area/area-reports.selectors'
+import { useIsClientHydrated } from 'hooks/ssr.hooks'
 import { SEARCH, VESSEL, WORKSPACE_VESSEL } from 'router/routes'
 import {
   selectIsAnyAreaReportLocation,
@@ -23,8 +24,10 @@ import { AsyncReducerStatus } from 'utils/async-slice'
 
 import styles from './layouts.module.css'
 
-const Map = lazy(() => import('features/_map/map/Map'))
-const Timebar = lazy(() => import('features/_map/timebar/Timebar'))
+const importMap = () => import('features/_map/map/Map')
+const importTimebar = () => import('features/_map/timebar/Timebar')
+const Map = lazy(importMap)
+const Timebar = lazy(importTimebar)
 
 const Main = () => {
   const isWorkspaceLocation = useSelector(selectIsWorkspaceLocation)
@@ -46,9 +49,22 @@ const Main = () => {
     (isVesselGroupReportLocation && !isTimeComparisonReport) ||
     (reportLocation && !isTimeComparisonReport)
   const isWorkspaceReady = useSelector(selectIsWorkspaceReady)
+  const isClientHydrated = useIsClientHydrated()
   const showTimebar =
     isRouteWithTimebar ||
     (isWorkspacesRouteWithTimebar && workspaceStatus === AsyncReducerStatus.Finished)
+
+  // Map and Timebar only render once the workspace is ready; download their chunks while the
+  // workspace requests are in flight instead of after them. Not on mount: on slow networks that
+  // delays the workspace request itself.
+  const isWorkspaceLoading = workspaceStatus === AsyncReducerStatus.Loading
+  useEffect(() => {
+    if (isRouteWithMap && isWorkspaceLoading) {
+      // Errors surface again (and are handled) when lazy() imports them for real
+      importMap().catch(() => {})
+      importTimebar().catch(() => {})
+    }
+  }, [isRouteWithMap, isWorkspaceLoading])
 
   return (
     <Fragment>
@@ -60,14 +76,14 @@ const Main = () => {
             [styles.withTimebarAndSmallScreenSwitch]: showTimebar && isSmallScreen,
           })}
         >
-          {isWorkspaceReady && (
+          {isWorkspaceReady && isClientHydrated && (
             <Suspense fallback={null}>
               <Map />
             </Suspense>
           )}
         </div>
       )}
-      {showTimebar && isWorkspaceReady && (
+      {showTimebar && isWorkspaceReady && isClientHydrated && (
         <Suspense fallback={null}>
           <Timebar />
         </Suspense>

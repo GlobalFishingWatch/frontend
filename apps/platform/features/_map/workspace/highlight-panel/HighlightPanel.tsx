@@ -7,9 +7,8 @@ import cx from 'classnames'
 import { useLocalStorage } from '@globalfishingwatch/react-hooks'
 import { Button, Popover } from '@globalfishingwatch/ui-components'
 
-import { selectIsMapLoaded } from 'features/_map/map/map.slice'
-import { SCROLL_CONTAINER_DOM_ID } from 'features/_map/sidebar/sidebar.utils'
 import { selectScreenshotMode } from 'features/_map/workspace/selectors/app.selectors'
+import { selectWelcomeModalsOpen } from 'features/modals/modals.slice'
 import { Locale } from 'types'
 
 import type { HighlightPanelConfig } from './highlight-panel.content'
@@ -29,34 +28,27 @@ const HighlightPanel = ({
   config = HIGHLIGHT_CONFIG,
 }: HighlightPanelProps) => {
   const { t, i18n } = useTranslation()
-  const mapReady = useSelector(selectIsMapLoaded)
   const screenshotMode = useSelector(selectScreenshotMode)
+  const welcomeModalsOpen = useSelector(selectWelcomeModalsOpen)
   const ref = useRef<HTMLDivElement | null>(null)
   const [visible, setVisible] = useState(false)
   const [dataviewIdDismissed, setDataviewIdDismissed] = useLocalStorage(config.localStorageKey, '')
   const matchDataviewInstance = config.dataviewInstanceId === dataviewInstanceId
 
   const showHighlightPanel =
-    mapReady && matchDataviewInstance && dataviewIdDismissed !== config.dataviewInstanceId
+    matchDataviewInstance && dataviewIdDismissed !== config.dataviewInstanceId && !welcomeModalsOpen
 
   useEffect(() => {
-    if (showHighlightPanel) {
-      if (ref.current?.scrollIntoView) {
-        ref.current.scrollIntoView({ behavior: 'smooth', block: 'end', inline: 'nearest' })
-      }
-      if (config.delayed) {
-        const timerId = setTimeout(() => {
-          const container = document.getElementById(SCROLL_CONTAINER_DOM_ID)
-          if (container) {
-            container.scrollTop = 1
-          }
-          setVisible(true)
-        }, config.delayed)
-        return () => clearTimeout(timerId)
-      } else {
-        setVisible(true)
-      }
+    if (!showHighlightPanel) {
+      return
     }
+    if (ref.current?.scrollIntoView) {
+      ref.current.scrollIntoView({ behavior: 'smooth', block: 'end', inline: 'nearest' })
+    }
+    // Opened from a timer even with no delay: a synchronous setState in an effect body causes a
+    // cascading render (react-hooks/set-state-in-effect)
+    const timerId = setTimeout(() => setVisible(true), config.delayed ?? 0)
+    return () => clearTimeout(timerId)
   }, [showHighlightPanel, config.delayed])
 
   const onDismiss = () => {
@@ -79,7 +71,7 @@ const HighlightPanel = ({
 
   return (
     <Popover
-      open={visible}
+      open={visible && showHighlightPanel}
       className={cx(styles.highlightPanel, 'print-hidden')}
       placement={placement || 'right'}
       content={
@@ -114,7 +106,7 @@ const HighlightPanel = ({
         </div>
       }
     >
-      <div id="highlight-ref" className={styles.highlightRef} ref={ref}></div>
+      <div id="highlight-ref" className={styles.highlightRef} ref={ref} aria-hidden></div>
     </Popover>
   )
 }

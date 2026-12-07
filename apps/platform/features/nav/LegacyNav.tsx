@@ -73,7 +73,11 @@ function LegacyNav({ onMenuClick }: LegacyNavProps) {
                 {icon}
               </span>
             ) : (
-              <NavLink className={styles.tabContent} {...getNavLinkProps(item, navLinkContext)}>
+              <NavLink
+                className={styles.tabContent}
+                aria-label={item.label}
+                {...getNavLinkProps(item, navLinkContext)}
+              >
                 {icon}
               </NavLink>
             )}
@@ -93,6 +97,7 @@ function LegacyNav({ onMenuClick }: LegacyNavProps) {
                 type="button"
                 className={styles.tabContent}
                 onClick={onMenuClick}
+                aria-label={t((s) => s.nav.menu)}
                 data-testid="sidebar-menu-toggle"
               >
                 <span data-nav-icon>

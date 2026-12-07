@@ -10,6 +10,7 @@ import { StartClient } from '@tanstack/react-start/client'
 import { createCookieTokenStorage, GFWAPI } from '@globalfishingwatch/api-client'
 
 import { clientEnv } from 'data/env'
+import { afterPageSettled } from 'features/app/after-page-settled'
 import { USER_TOKEN_COOKIE_KEY } from 'features/app/app.config'
 import {
   clearAuthCookiesServerFn,
@@ -83,25 +84,28 @@ sentryInit({
 })
 
 if (import.meta.env.PROD) {
-  void Promise.all([
-    // The canvas integration must be registered before replayIntegration, otherwise replay starts
-    // recording without canvas support and the deck.gl map shows up as an empty box.
-    lazyLoadSentryIntegration('replayCanvasIntegration'),
-    lazyLoadSentryIntegration('replayIntegration'),
-  ])
-    .then(([replayCanvasIntegration, replayIntegration]) => {
-      const client = getSentryClient()
-      client?.addIntegration(replayCanvasIntegration({ quality: 'low' }))
-      client?.addIntegration(
-        replayIntegration({
-          maskAllText: false,
-          blockAllMedia: false,
-        })
-      )
-    })
-    .catch(() => {
-      // Replay is best-effort telemetry; losing it must never surface to the user or to Sentry.
-    })
+  const loadSentryReplay = () => {
+    void Promise.all([
+      // The canvas integration must be registered before replayIntegration, otherwise replay starts
+      // recording without canvas support and the deck.gl map shows up as an empty box.
+      lazyLoadSentryIntegration('replayCanvasIntegration'),
+      lazyLoadSentryIntegration('replayIntegration'),
+    ])
+      .then(([replayCanvasIntegration, replayIntegration]) => {
+        const client = getSentryClient()
+        client?.addIntegration(replayCanvasIntegration({ quality: 'low' }))
+        client?.addIntegration(
+          replayIntegration({
+            maskAllText: false,
+            blockAllMedia: false,
+          })
+        )
+      })
+      .catch(() => {
+        // Replay is best-effort telemetry; losing it must never surface to the user or to Sentry.
+      })
+  }
+  afterPageSettled(loadSentryReplay)
 }
 
 const hydrate = () => {

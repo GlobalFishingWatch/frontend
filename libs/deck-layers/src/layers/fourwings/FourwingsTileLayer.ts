@@ -1,6 +1,10 @@
 import type { DefaultProps, LayerProps } from '@deck.gl/core'
-import type { _Tile2DHeader as Tile2DHeader, TileLayerProps } from '@deck.gl/geo-layers'
-import { TileLayer } from '@deck.gl/geo-layers'
+import type {
+  _Tile2DHeader as Tile2DHeader,
+  _Tileset2DProps as Tileset2DProps,
+  TileLayerProps,
+} from '@deck.gl/geo-layers'
+import { _Tileset2D as Tileset2D, TileLayer } from '@deck.gl/geo-layers'
 
 import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 
@@ -24,6 +28,18 @@ export type FourwingsTileLayerExtraProps = {
 
 export type FourwingsTileLayerProps = TileLayerProps & FourwingsTileLayerExtraProps
 
+class DebounceUpdatingTileset2D extends Tileset2D {
+  setOptions(opts: Tileset2DProps) {
+    super.setOptions(opts)
+    const scheduler = (this as unknown as { _requestScheduler?: RequestSchedulerLike })
+      ._requestScheduler
+    if (opts.debounceTime !== undefined) {
+      scheduler?.setProps({ debounceTime: opts.debounceTime })
+    }
+  }
+}
+type RequestSchedulerLike = { setProps: (props: { debounceTime: number }) => void }
+
 const defaultProps: DefaultProps<FourwingsTileLayerProps> = {
   tileSize: FOURWINGS_TILE_SIZE,
   refinementStrategy: fourwingsRefinementStrategy,
@@ -31,6 +47,7 @@ const defaultProps: DefaultProps<FourwingsTileLayerProps> = {
   // using the byteLength the fourwings loader stamps on parsed tiles
   maxCacheByteSize: FOURWINGS_MAX_CACHE_BYTE_SIZE,
   deferredProps: [],
+  TilesetClass: DebounceUpdatingTileset2D,
 }
 
 /**

@@ -1,8 +1,7 @@
 import { createSelector } from '@reduxjs/toolkit'
 
-import type { Dataset, IdentityVessel } from '@globalfishingwatch/api-types'
+import type { IdentityVessel } from '@globalfishingwatch/api-types'
 import { DatasetTypes, VesselIdentitySourceEnum } from '@globalfishingwatch/api-types'
-import { getRelatedDatasetByType } from '@globalfishingwatch/datasets-client'
 import { type ResponsiveVisualizationData } from '@globalfishingwatch/responsive-visualizations'
 
 import { selectVesselsDatasets } from 'features/_map/datasets/datasets.selectors'
@@ -29,7 +28,10 @@ import {
 import { REPORT_FILTER_PROPERTIES } from 'features/_reports/shared/vessels/report-vessels.config'
 import { selectReportVesselsList } from 'features/_reports/tabs/activity/vessels/report-activity-vessels.selectors'
 import { parseCoverageGraphValueBucket } from 'features/_reports/tabs/vessel-group-insights/vessel-group-report-insights.utils'
-import { getVesselGroupUniqVessels } from 'features/_user/vessel-groups/vessel-groups.utils'
+import {
+  getVesselDatasetsWithoutRelated,
+  getVesselGroupUniqVessels,
+} from 'features/_user/vessel-groups/vessel-groups.utils'
 import type { VesselGroupVesselIdentity } from 'features/_user/vessel-groups/vessel-groups-modal.slice'
 import { getSearchIdentityResolved, getVesselProperty } from 'features/_vessels/vessel/vessel.utils'
 import { t } from 'features/i18n/i18n'
@@ -364,30 +366,6 @@ export const selectReportVesselsGraphIndividualData = createSelector(
     return getVesselIndividualGroupedData(vessels, groupBy)
   }
 )
-
-export function getVesselDatasetsWithoutRelated({
-  vessels,
-  vesselDatasets,
-  relatedType,
-}: {
-  vessels: VesselGroupVesselIdentity[] | null
-  vesselDatasets: Dataset[]
-  relatedType: DatasetTypes
-}) {
-  if (!vessels?.length) {
-    return []
-  }
-  const datasets = new Set<Dataset>()
-  vessels?.forEach((vessel) => {
-    const infoDataset = vesselDatasets?.find((dataset) => dataset.id === vessel.dataset)
-    if (!infoDataset || datasets.has(infoDataset)) return
-    const relatedDataset = getRelatedDatasetByType(infoDataset, relatedType)
-    if (!relatedDataset) {
-      datasets.add(infoDataset)
-    }
-  })
-  return Array.from(datasets)
-}
 
 export const selectVGRVesselDatasetsWithoutEventsRelated = createSelector(
   [selectVGRVessels, selectVesselsDatasets],

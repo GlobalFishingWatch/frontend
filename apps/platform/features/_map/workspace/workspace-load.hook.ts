@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux'
 import { uniq } from 'es-toolkit'
 
 import type { Workspace } from '@globalfishingwatch/api-types'
+import { DEFAULT_WORKSPACE_ID } from '@platform/config/map/workspaces'
 
 import {
   fetchDatasetsByIdsThunk,
@@ -31,6 +32,7 @@ import {
   isWorkspacePasswordProtected,
   selectWorkspaceCustomStatus,
   selectWorkspaceFetchParams,
+  selectWorkspaceServerRendered,
   selectWorkspaceStatus,
 } from './workspace.selectors'
 import type { FetchWorkspacesThunkParams } from './workspace.slice'
@@ -128,6 +130,14 @@ export const useEnsureWorkspaceLoad = () => {
     }
     // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [shouldFetchWorkspace, fetchParamsKey])
+
+  const serverRendered = useSelector(selectWorkspaceServerRendered)
+  useEffect(() => {
+    if (serverRendered && userLogged) {
+      fetchWorkspace({ workspaceId: DEFAULT_WORKSPACE_ID, isServerRendered: true })
+    }
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
+  }, [serverRendered, userLogged])
 }
 
 export const useEnsureUrlDataviewsLoad = () => {

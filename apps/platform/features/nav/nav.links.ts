@@ -48,6 +48,7 @@ export const NavLink = Link as ComponentType<
     onClick?: ComponentProps<'a'>['onClick']
     children?: ReactNode
     'data-testid'?: string
+    'aria-label'?: string
   }
 >
 

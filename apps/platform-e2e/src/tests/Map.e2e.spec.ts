@@ -1,7 +1,8 @@
-import { test } from '../fixtures'
-import { clickMapCenterUntilVisible } from '../helpers/map'
+import { expect, test } from '../fixtures'
+import { clickMapCenterUntilVisible, waitForMapIdle } from '../helpers/map'
 import type { MapViewport } from '../pages/MapPage'
 import { GALICIA_PRESENCE } from '../pages/MapPage'
+import { appPath, MAP_PATH } from '../paths'
 import { feature, TAGS } from '../tags'
 
 const VESSEL_NAME = 'Rocio Un'
@@ -52,3 +53,25 @@ test(
     await clickMapCenterUntilVisible(page, mapPage.popup.getByText(POSITIONS_VESSEL_NAME))
   }
 )
+
+for (const path of [MAP_PATH, appPath('/map/fishing-activity/default-public')]) {
+  test(
+    `Map - the default workspace dataviews come from the server, not the browser (${path})`,
+    {
+      tag: [TAGS.SMOKE],
+      annotation: feature('Workspace → Default workspace → SSR preload of dataviews and datasets'),
+    },
+    async ({ page }) => {
+      // The route loader preloads them into the store (default-workspace-preload.loaders.ts), so
+      // the client fetchWorkspaceThunk finds every id and skips the request. One showing up here
+      // means the server and client dataview lists drifted apart, or the preload failed.
+      const dataviewRequests: string[] = []
+      page.on('request', (request) => {
+        if (/\/v3\/dataviews\?/.test(request.url())) dataviewRequests.push(request.url())
+      })
+      await page.goto(path)
+      await waitForMapIdle(page)
+      expect(dataviewRequests).toEqual([])
+    }
+  )
+}
