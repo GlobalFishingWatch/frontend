@@ -4,7 +4,6 @@ description: Third-party scripts (GTM/gtag, Sentry Replay) load through afterPag
 paths:
   - 'apps/platform/features/app/after-page-settled.ts'
   - 'apps/platform/features/app/analytics.hooks.ts'
-  - 'apps/platform/features/app/sentry-replay.ts'
   - 'apps/platform/client.tsx'
   - 'libs/react-hooks/src/use-analytics/**'
 ---
@@ -13,7 +12,8 @@ paths:
 
 GTM + gtag (~316 KB) and Sentry Replay (~52 KB) start from `afterPageSettled`
 (`features/app/after-page-settled.ts`): the first interaction or 4s, then an idle moment.
-`useAnalyticsInit` takes it as `deferInit`; the lib default is still plain idle.
+`useAnalyticsInit` requires it as `deferInit`, so the lib has no scheduling of its own. Sentry Replay
+calls it directly in `client.tsx`; it no longer waits for the workspace to be ready.
 
 **Why:** with the default workspace preloaded on the server, hydration ends ~1s before LCP (the
 welcome modal image, ~2.1s on dev as of 2026-12-07). A plain `requestIdleCallback` fired in that

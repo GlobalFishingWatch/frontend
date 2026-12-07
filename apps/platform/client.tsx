@@ -12,7 +12,6 @@ import { createCookieTokenStorage, GFWAPI } from '@globalfishingwatch/api-client
 import { clientEnv } from 'data/env'
 import { afterPageSettled } from 'features/app/after-page-settled'
 import { USER_TOKEN_COOKIE_KEY } from 'features/app/app.config'
-import { requestSentryReplay, setSentryReplayLoader } from 'features/app/sentry-replay'
 import {
   clearAuthCookiesServerFn,
   hasRefreshTokenServerFn,
@@ -106,13 +105,7 @@ if (import.meta.env.PROD) {
         // Replay is best-effort telemetry; losing it must never surface to the user or to Sentry.
       })
   }
-  // Requested by useAppShell once the workspace is ready. With the SSR preload that is before LCP,
-  // so it also waits for the page to settle and doesn't compete with the map's first render.
-  setSentryReplayLoader(() => {
-    afterPageSettled(loadSentryReplay)
-  })
-  // Fallback for pages whose workspace never gets ready (load error, password prompt)
-  window.setTimeout(requestSentryReplay, 10000)
+  afterPageSettled(loadSentryReplay)
 }
 
 const hydrate = () => {

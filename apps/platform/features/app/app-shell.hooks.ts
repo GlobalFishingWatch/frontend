@@ -1,8 +1,4 @@
-import { useEffect } from 'react'
-import { useSelector } from 'react-redux'
-
 import { useActivityDownloadTimeoutRefresh } from 'features/_map/download/downloadActivity.hooks'
-import { selectIsWorkspaceReady } from 'features/_map/workspace/workspace.selectors'
 import {
   useEnsureUrlDataviewsLoad,
   useEnsureWorkspaceLoad,
@@ -14,16 +10,6 @@ import { useUserLanguageUpdate } from 'features/i18n/i18n.hooks'
 import { useBeforeUnload } from 'router/routes.hook'
 
 import { useAnalytics } from './analytics.hooks'
-import { requestSentryReplay } from './sentry-replay'
-
-function useSentryReplayOnWorkspaceReady() {
-  const isWorkspaceReady = useSelector(selectIsWorkspaceReady)
-  useEffect(() => {
-    if (isWorkspaceReady) {
-      requestSentryReplay()
-    }
-  }, [isWorkspaceReady])
-}
 
 export function useAppShell() {
   useAnalytics()
@@ -36,5 +22,4 @@ export function useAppShell() {
   useLoginPopupListener()
   useSettingsMessageListener()
   useEnsureUrlDataviewsLoad()
-  useSentryReplayOnWorkspaceReady()
 }

@@ -5,6 +5,7 @@ paths:
   - 'apps/platform/features/_places/**'
   - 'apps/platform/features/_map/workspace/default-workspace-preload.*'
   - 'apps/platform/routes/_platform/_map/map/index.tsx'
+  - 'apps/platform/routes/_platform/_map/map/$category/$workspaceId/index.tsx'
   - 'apps/platform/store/store.dehydrated-state.ts'
   - 'apps/platform/**/*.server.ts'
 ---
@@ -12,7 +13,8 @@ paths:
 # Preloading public dataviews and datasets on the server
 
 Added 2026-10-13 for the places pages (`/ports`, `/areas/$placeType`). Since 2026-12-07 the `/map`
-index does the same for the default workspace (`features/_map/workspace/default-workspace-preload.*`).
+index and `/map/$category/default-public` do the same for the default workspace
+(`features/_map/workspace/default-workspace-preload.*`).
 
 1. A `.server.ts` helper fetches with `GFWAPI.fetch(url, { token: '' })` and wraps it in nitro
    `defineCachedFunction` (`features/_places/places-map.server.ts`).
