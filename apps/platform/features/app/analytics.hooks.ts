@@ -8,6 +8,7 @@ import { trackEvent as trackEventBase, useAnalyticsInit } from '@globalfishingwa
 import { clientEnv } from 'data/env'
 import { GOOGLE_MEASUREMENT_ID, GOOGLE_TAG_MANAGER_ID } from 'data/map/config'
 import { selectIsGuestUser, selectUserData } from 'features/_user/selectors/user.selectors'
+import { afterPageSettled } from 'features/app/after-page-settled'
 import { mapRoutePathToType } from 'router/routes.utils'
 
 const GOOGLE_ANALYTICS_DEBUG_MODE = clientEnv.VITE_GOOGLE_ANALYTICS_TEST_MODE
@@ -51,6 +52,7 @@ export const useAnalytics = () => {
     debugMode: GOOGLE_ANALYTICS_DEBUG_MODE,
     googleMeasurementId: GOOGLE_MEASUREMENT_ID,
     googleTagManagerId: GOOGLE_TAG_MANAGER_ID,
+    deferInit: afterPageSettled,
   })
 
   useEffect(() => {

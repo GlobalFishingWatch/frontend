@@ -88,6 +88,16 @@ export type useAnalyticsParams = {
   googleMeasurementId?: string
   googleTagManagerId?: string
   gtagUrl?: string
+  deferInit?: (init: () => void) => () => void
+}
+
+const initWhenIdle = (init: () => void) => {
+  if (typeof requestIdleCallback === 'function') {
+    const idleId = requestIdleCallback(init, { timeout: 3000 })
+    return () => cancelIdleCallback(idleId)
+  }
+  const timeoutId = setTimeout(init, 2000)
+  return () => clearTimeout(timeoutId)
 }
 
 export const useAnalyticsInit = ({
@@ -95,6 +105,7 @@ export const useAnalyticsInit = ({
   googleMeasurementId,
   googleTagManagerId,
   gtagUrl = 'https://www.googletagmanager.com/gtm.js',
+  deferInit = initWhenIdle,
 }: useAnalyticsParams) => {
   const [initialized, setInitialized] = useState(false)
   const { config, initGtagOptions }: { config: InitOptions[]; initGtagOptions: any } =
@@ -134,17 +145,12 @@ export const useAnalyticsInit = ({
         })
         .catch(() => {})
     }
-    const idleId =
-      typeof requestIdleCallback === 'function'
-        ? requestIdleCallback(init, { timeout: 3000 })
-        : undefined
-    const timeoutId = idleId === undefined ? setTimeout(init, 2000) : undefined
+    const cancelInit = deferInit(init)
     return () => {
       cancelled = true
-      if (idleId !== undefined) cancelIdleCallback(idleId)
-      if (timeoutId !== undefined) clearTimeout(timeoutId)
+      cancelInit()
     }
-  }, [config, initGtagOptions])
+  }, [config, initGtagOptions, deferInit])
 
   return useMemo(() => {
     return {

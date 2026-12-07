@@ -10,6 +10,7 @@ import { StartClient } from '@tanstack/react-start/client'
 import { createCookieTokenStorage, GFWAPI } from '@globalfishingwatch/api-client'
 
 import { clientEnv } from 'data/env'
+import { afterPageSettled } from 'features/app/after-page-settled'
 import { USER_TOKEN_COOKIE_KEY } from 'features/app/app.config'
 import { requestSentryReplay, setSentryReplayLoader } from 'features/app/sentry-replay'
 import {
@@ -105,15 +106,10 @@ if (import.meta.env.PROD) {
         // Replay is best-effort telemetry; losing it must never surface to the user or to Sentry.
       })
   }
-  // Requested by useAppShell once the workspace is ready; even then, wait for an idle moment so it
-  // doesn't compete with the map's first render.
+  // Requested by useAppShell once the workspace is ready. With the SSR preload that is before LCP,
+  // so it also waits for the page to settle and doesn't compete with the map's first render.
   setSentryReplayLoader(() => {
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(loadSentryReplay, { timeout: 5000 })
-    } else {
-      // No requestIdleCallback (e.g. older Safari); a plain timer is close enough for telemetry.
-      window.setTimeout(loadSentryReplay, 3000)
-    }
+    afterPageSettled(loadSentryReplay)
   })
   // Fallback for pages whose workspace never gets ready (load error, password prompt)
   window.setTimeout(requestSentryReplay, 10000)
