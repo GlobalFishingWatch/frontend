@@ -239,7 +239,8 @@ test.describe('from the map', () => {
     await loginPage.expectUserVisible()
   })
 
-  test('Login - a fresh visit is a guest and the app is usable', async ({ loginPage }) => {
+  test('Login - a fresh visit is a guest and the app is usable', async ({ loginPage, page }) => {
+    await page.goto(MAP_PATH)
     await loginPage.expectGuest()
     await loginPage.expectAppReady()
   })
