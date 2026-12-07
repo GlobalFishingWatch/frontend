@@ -16,6 +16,7 @@ import { TrackCategory, trackEvent } from 'features/app/analytics.hooks'
 import { useAppDispatch } from 'features/app/app.hooks'
 import { findSectionForSlug } from 'features/help/userGuide.utils'
 import UserGuideLink from 'features/help/UserGuideLink'
+import { selectWelcomeModalsOpen } from 'features/modals/modals.slice'
 import { selectSidePanelActive, selectSidePanels } from 'router/routes.selectors'
 
 import type { HintId } from './hints.content'
@@ -41,6 +42,7 @@ function Hint({ id, className }: HintProps) {
   const screenshotMode = useSelector(selectScreenshotMode)
   const dispatch = useAppDispatch()
   const hintToOpen = useSelector(selectHintToOpen)
+  const welcomeModalsOpen = useSelector(selectWelcomeModalsOpen)
   const [visible, setVisible] = useState(() => openedByDefault || hintToOpen === id)
   const hintsDismissed = useSelector(selectHintsDismissed)
   const sidePanels = useSelector(selectSidePanels)
@@ -105,7 +107,7 @@ function Hint({ id, className }: HintProps) {
 
   return (
     <Popover
-      open={visible}
+      open={visible && !welcomeModalsOpen}
       className={styles.HintPanel}
       showArrow={false}
       placement={placement}

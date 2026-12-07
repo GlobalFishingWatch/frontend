@@ -8,6 +8,7 @@ import { useLocalStorage } from '@globalfishingwatch/react-hooks'
 import { Button, Popover } from '@globalfishingwatch/ui-components'
 
 import { selectScreenshotMode } from 'features/_map/workspace/selectors/app.selectors'
+import { selectWelcomeModalsOpen } from 'features/modals/modals.slice'
 import { Locale } from 'types'
 
 import type { HighlightPanelConfig } from './highlight-panel.content'
@@ -28,13 +29,14 @@ const HighlightPanel = ({
 }: HighlightPanelProps) => {
   const { t, i18n } = useTranslation()
   const screenshotMode = useSelector(selectScreenshotMode)
+  const welcomeModalsOpen = useSelector(selectWelcomeModalsOpen)
   const ref = useRef<HTMLDivElement | null>(null)
   const [visible, setVisible] = useState(false)
   const [dataviewIdDismissed, setDataviewIdDismissed] = useLocalStorage(config.localStorageKey, '')
   const matchDataviewInstance = config.dataviewInstanceId === dataviewInstanceId
 
   const showHighlightPanel =
-    matchDataviewInstance && dataviewIdDismissed !== config.dataviewInstanceId
+    matchDataviewInstance && dataviewIdDismissed !== config.dataviewInstanceId && !welcomeModalsOpen
 
   useEffect(() => {
     if (!showHighlightPanel) {
@@ -69,7 +71,7 @@ const HighlightPanel = ({
 
   return (
     <Popover
-      open={visible}
+      open={visible && showHighlightPanel}
       className={cx(styles.highlightPanel, 'print-hidden')}
       placement={placement || 'right'}
       content={
