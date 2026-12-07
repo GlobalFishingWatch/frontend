@@ -11,6 +11,7 @@ import {
   selectWorkspaceStatus,
 } from 'features/_map/workspace/workspace.selectors'
 import { selectShowTimeComparison } from 'features/_reports/report-area/area-reports.selectors'
+import { useIsClientHydrated } from 'hooks/ssr.hooks'
 import { SEARCH, VESSEL, WORKSPACE_VESSEL } from 'router/routes'
 import {
   selectIsAnyAreaReportLocation,
@@ -48,6 +49,7 @@ const Main = () => {
     (isVesselGroupReportLocation && !isTimeComparisonReport) ||
     (reportLocation && !isTimeComparisonReport)
   const isWorkspaceReady = useSelector(selectIsWorkspaceReady)
+  const isClientHydrated = useIsClientHydrated()
   const showTimebar =
     isRouteWithTimebar ||
     (isWorkspacesRouteWithTimebar && workspaceStatus === AsyncReducerStatus.Finished)
@@ -74,14 +76,14 @@ const Main = () => {
             [styles.withTimebarAndSmallScreenSwitch]: showTimebar && isSmallScreen,
           })}
         >
-          {isWorkspaceReady && (
+          {isWorkspaceReady && isClientHydrated && (
             <Suspense fallback={null}>
               <Map />
             </Suspense>
           )}
         </div>
       )}
-      {showTimebar && isWorkspaceReady && (
+      {showTimebar && isWorkspaceReady && isClientHydrated && (
         <Suspense fallback={null}>
           <Timebar />
         </Suspense>

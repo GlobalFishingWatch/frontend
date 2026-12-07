@@ -5,6 +5,7 @@ import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { arrayMove } from '@dnd-kit/sortable'
 
 import { Spinner } from '@globalfishingwatch/ui-components'
+import { WORKSPACE_LOADING_TESTID } from '@platform/config/selectors/workspace'
 
 import { selectDataviewInstancesMergedOrdered } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
 import DetectionsSection from 'features/_map/workspace/detections/DetectionsSection'
@@ -87,7 +88,7 @@ function Workspace() {
     workspaceStatus === AsyncReducerStatus.Loading
   ) {
     return (
-      <div className={styles.placeholder}>
+      <div className={styles.placeholder} data-testid={WORKSPACE_LOADING_TESTID}>
         <Spinner />
       </div>
     )

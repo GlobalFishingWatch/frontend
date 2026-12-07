@@ -17,6 +17,7 @@ import { useAppDispatch } from 'features/app/app.hooks'
 import { findSectionForSlug } from 'features/help/userGuide.utils'
 import UserGuideLink from 'features/help/UserGuideLink'
 import { selectWelcomeModalsOpen } from 'features/modals/modals.slice'
+import { useIsClientHydrated } from 'hooks/ssr.hooks'
 import { selectSidePanelActive, selectSidePanels } from 'router/routes.selectors'
 
 import type { HintId } from './hints.content'
@@ -38,6 +39,7 @@ type HintProps = {
 function Hint({ id, className }: HintProps) {
   const { t, ready } = useTranslation(['translations', 'help-hints'])
   const { placement, imageUrl, pulse, openedByDefault, userGuideSlug } = hintsConfig[id]
+  const isClientHydrated = useIsClientHydrated()
   const isReadOnly = useSelector(selectReadOnly)
   const screenshotMode = useSelector(selectScreenshotMode)
   const dispatch = useAppDispatch()
@@ -103,7 +105,8 @@ function Hint({ id, className }: HintProps) {
     setVisible(nextOpen)
   }
 
-  if (hintsDismissed?.[id] === true || isReadOnly || !ready || screenshotMode) return null
+  if (!isClientHydrated || hintsDismissed?.[id] === true || isReadOnly || !ready || screenshotMode)
+    return null
 
   return (
     <Popover
