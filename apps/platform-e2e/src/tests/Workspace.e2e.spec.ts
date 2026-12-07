@@ -85,7 +85,8 @@ test('WS01 - Save workspace', async ({ page, loginPage }) => {
   await expect(page.getByText(workspaceName)).not.toBeVisible()
 })
 
-test(
+// User has no permission to this repo
+test.fixme(
   'WS02 - a private workspace opens for its owner',
   { tag: [TAGS.EXTENDED] },
   async ({ page, loginPage }) => {
