@@ -47,6 +47,7 @@ export function VisualisationChoice({
               // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-to-interactive-role
               role="radio"
               aria-checked={optionSelected}
+              aria-label={typeof option.tooltip === 'string' ? option.tooltip : undefined}
             >
               <Button
                 disabled={option.disabled}

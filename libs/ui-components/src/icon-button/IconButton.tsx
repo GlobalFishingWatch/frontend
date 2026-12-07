@@ -42,6 +42,7 @@ export interface IconButtonProps {
   htmlType?: HTMLButtonType
   testId?: string
   'aria-busy'?: boolean
+  tabIndex?: number
 }
 
 const warningVarColor =

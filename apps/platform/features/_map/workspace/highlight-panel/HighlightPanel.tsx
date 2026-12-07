@@ -106,7 +106,7 @@ const HighlightPanel = ({
         </div>
       }
     >
-      <div id="highlight-ref" className={styles.highlightRef} ref={ref}></div>
+      <div id="highlight-ref" className={styles.highlightRef} ref={ref} aria-hidden></div>
     </Popover>
   )
 }
