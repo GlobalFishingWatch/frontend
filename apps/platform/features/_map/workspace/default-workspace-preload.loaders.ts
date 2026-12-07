@@ -3,6 +3,10 @@ import { IS_DEVELOPMENT_ENV } from 'data/map/config'
 import { upsertDatasets } from 'features/_map/datasets/datasets.slice'
 import { upsertDataviews } from 'features/_map/dataviews/dataviews.slice'
 import { getDefaultWorkspaceDataviews } from 'features/_map/workspace/default-workspace-preload.serverfn'
+import {
+  getDefaultWorkspace,
+  setServerRenderedWorkspace,
+} from 'features/_map/workspace/workspace.slice'
 import { getActiveI18nLanguage } from 'features/i18n/i18n'
 import type { AppRouterContext } from 'router/app-router-context'
 import { getAppRouterStore } from 'router/app-router-context'
@@ -25,9 +29,11 @@ export const preloadDefaultWorkspaceDataviews = async (context: unknown) => {
     return
   }
   try {
-    const { dataviews, datasets } = await getDefaultWorkspaceDataviews({
-      data: { locale: getActiveI18nLanguage() },
-    })
+    const [workspace, { dataviews, datasets }] = await Promise.all([
+      getDefaultWorkspace(),
+      getDefaultWorkspaceDataviews({ data: { locale: getActiveI18nLanguage() } }),
+    ])
+    store.dispatch(setServerRenderedWorkspace(workspace))
     store.dispatch(upsertDataviews(dataviews))
     store.dispatch(upsertDatasets(datasets))
   } catch (error) {

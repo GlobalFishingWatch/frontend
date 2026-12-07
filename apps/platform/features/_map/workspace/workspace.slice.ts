@@ -134,6 +134,7 @@ interface WorkspaceSliceState {
   reportId: string | null
   password: string | typeof VALID_PASSWORD
   historyNavigation: LastWorkspaceVisited[]
+  serverRendered: boolean
 }
 
 const initialState: WorkspaceSliceState = {
@@ -146,6 +147,7 @@ const initialState: WorkspaceSliceState = {
   reportId: null,
   password: '',
   historyNavigation: [],
+  serverRendered: false,
 }
 
 type RejectedActionPayload = {
@@ -263,6 +265,7 @@ export type FetchWorkspacesThunkParams = {
   password?: string
   reportId?: string
   isRefresh?: boolean
+  isServerRendered?: boolean
 }
 
 export const fetchWorkspaceThunk = createAsyncThunk(
@@ -273,6 +276,7 @@ export const fetchWorkspaceThunk = createAsyncThunk(
       password,
       reportId: reportIdParam,
       isRefresh = false,
+      isServerRendered = false,
     }: FetchWorkspacesThunkParams,
     { signal, dispatch, getState, rejectWithValue }: any
   ) => {
@@ -291,7 +295,7 @@ export const fetchWorkspaceThunk = createAsyncThunk(
     let dataviewInstancesToUpsert: UrlDataviewInstance[] | undefined
 
     try {
-      let workspace: Workspace<any> | null = isRefresh ? currentWorkspace : null
+      let workspace: Workspace<any> | null = isRefresh || isServerRendered ? currentWorkspace : null
       if (!workspace) {
         if (locationType === REPORT) {
           const action = dispatch(fetchReportsThunk([reportId as string]))
@@ -536,8 +540,11 @@ export const fetchWorkspaceThunk = createAsyncThunk(
     }
   },
   {
-    condition: ({ workspaceId, reportId, isRefresh }, { getState }) => {
+    condition: ({ workspaceId, reportId, isRefresh, isServerRendered }, { getState }) => {
       const rootState = getState() as any
+      if (isServerRendered) {
+        return rootState.workspace?.serverRendered === true
+      }
       const workspaceRefreshStatus = selectWorkspaceRefreshStatus(rootState)
       if (isRefresh) {
         return workspaceRefreshStatus !== AsyncReducerStatus.Loading
@@ -731,6 +738,16 @@ const workspaceSlice = createSlice({
     hydrateWorkspaceHistoryNavigation: (state, action: PayloadAction<LastWorkspaceVisited[]>) => {
       state.historyNavigation = action.payload
     },
+    setServerRenderedWorkspace: (state, action: PayloadAction<AppWorkspace>) => {
+      state.status = AsyncReducerStatus.Finished
+      state.serverRendered = true
+      state.data = castDraft({
+        ...action.payload,
+        dataviewInstances: (action.payload.dataviewInstances || []).map(
+          (dv) => parseLegacyDataviewInstanceConfig(dv) as DataviewInstance
+        ),
+      })
+    },
   },
   extraReducers: (builder) => {
     // Logout cleanup. Lives here rather than as actions dispatched from user.slice's logout thunk so
@@ -743,8 +760,8 @@ const workspaceSlice = createSlice({
       state.data = null
     })
     builder.addCase(fetchWorkspaceThunk.pending, (state, action) => {
-      const { isRefresh } = action.meta.arg
-      state.status = isRefresh ? state.status : AsyncReducerStatus.Loading
+      const { isRefresh, isServerRendered } = action.meta.arg
+      state.status = isRefresh || isServerRendered ? state.status : AsyncReducerStatus.Loading
       state.refreshStatus = isRefresh ? AsyncReducerStatus.Loading : state.refreshStatus
       state.error = initialState.error
     })
@@ -752,6 +769,7 @@ const workspaceSlice = createSlice({
       const { isRefresh } = action.meta.arg
       state.status = AsyncReducerStatus.Finished
       state.refreshStatus = isRefresh ? AsyncReducerStatus.Finished : state.refreshStatus
+      state.serverRendered = false
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { workspaceReportId, dataviewInstancesToUpsert, ...data } = action.payload
       if (data) {
@@ -761,6 +779,7 @@ const workspaceSlice = createSlice({
     })
     builder.addCase(fetchWorkspaceThunk.rejected, (state, action) => {
       const { isRefresh } = action.meta.arg
+      state.serverRendered = false
       if (action.payload) {
         const { workspace, error } = action.payload as RejectedActionPayload
         state.status = AsyncReducerStatus.Error
@@ -815,6 +834,7 @@ export const {
   setWorkspaceHistoryNavigation,
   resetWorkspaceHistoryNavigation,
   hydrateWorkspaceHistoryNavigation,
+  setServerRenderedWorkspace,
 } = workspaceSlice.actions
 
 export default workspaceSlice.reducer

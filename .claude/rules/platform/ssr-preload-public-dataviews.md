@@ -54,6 +54,13 @@ index and `/map/$category/default-public` do the same for the default workspace
   list there, never in one caller only: if the two drift, the browser requests `/dataviews` again.
 - Logged users start from the same anonymous set; the thunk fetches only their extras (GFW staff,
   VMS groups, permission-gated library layers).
+- The workspace itself is also set (`setServerRenderedWorkspace`), for every user: the default
+  workspace is static, so the sidebar is server rendered instead of a spinner. Logged users' extra
+  dataviews and datasets arrive with the client run below. The client then runs `fetchWorkspaceThunk({ isServerRendered: true })`
+  once (`useEnsureWorkspaceLoad`): it keeps `status` Finished and does the client-only follow-ups
+  (related/user datasets, vessel groups, viewport, time range). Map and Timebar wait for
+  `useIsClientHydrated`, since the workspace can now be ready on the server. Sidebar components must
+  not read `window`/`document` during render.
 - Skipped on the Vite dev server and with `VITE_USE_LOCAL_DATAVIEWS`/`DATASETS`: the thunks merge
   `dataviews.mock.ts`/`datasets.mock.ts` only when they hit the API, so a preload would hide them.
 - Cost: the HTML grew by about 66 KB gzip with full datasets, measured 2026-12-07. It removed the

@@ -62,6 +62,8 @@ export const selectIsWorkspaceRefreshing = (state: RootState) =>
 export const selectWorkspaceHistoryNavigation = (state: RootState) =>
   state.workspace?.historyNavigation
 export const selectWorkspaceCustomStatus = (state: RootState) => state.workspace?.customStatus
+export const selectWorkspaceServerRendered = (state: RootState) =>
+  state.workspace?.serverRendered === true
 
 export const selectLastVisitedWorkspace = createSelector(
   [selectWorkspaceHistoryNavigation],
