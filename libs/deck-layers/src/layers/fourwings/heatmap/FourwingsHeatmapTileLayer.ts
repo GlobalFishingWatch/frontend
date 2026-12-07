@@ -247,6 +247,7 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
           scales,
           rampDirty: false,
           viewportLoaded: true,
+          firstViewportLoaded: true,
         })
       } else if (
         this.state.rampDirty ||
@@ -257,6 +258,7 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
         this.setState({
           rampDirty: false,
           viewportLoaded: true,
+          firstViewportLoaded: true,
           colorDomainExtents: newColorDomainExtents,
           colorDomainFits: newColorDomainFits,
           scales: this._getColorScales(
@@ -554,7 +556,7 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
         zoomOffset: getZoomOffsetByResolution(resolution!, zoom),
         opacity: 1,
         maxRequests: this.props.maxRequests,
-        debounceTime: this.props.debounceTime,
+        debounceTime: this.state.firstViewportLoaded ? this.props.debounceTime : 0,
         getTileData: this._getTileData,
         updateTriggers: {
           getTileData: [cacheKey],
