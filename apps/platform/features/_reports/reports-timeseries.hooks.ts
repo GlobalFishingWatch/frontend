@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { uniq } from 'es-toolkit'
 import type { Feature, MultiPolygon, Point, Polygon } from 'geojson'
@@ -46,6 +46,7 @@ import {
   selectReportBufferHash,
   selectShowTimeComparison,
   selectTimeComparisonHash,
+  selectTimeComparisonValues,
 } from 'features/_reports/report-area/area-reports.selectors'
 import { selectReportActivityGraph } from 'features/_reports/reports.config.selectors'
 import { selectReportDatasetId } from 'features/_reports/reports.current.selectors'
@@ -321,6 +322,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
   const reportCategory = useSelector(selectReportCategory)
   const reportSubCategory = useSelector(selectReportSubCategory)
   const timeComparisonHash = useSelector(selectTimeComparisonHash)
+  const timeComparisonValues = useSelector(selectTimeComparisonValues)
   const reportGraph = useSelector(selectReportActivityGraph)
   const reportBufferHash = useSelector(selectReportBufferHash)
   const reportGraphMode = getReportGraphMode(reportGraph)
@@ -335,6 +337,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
   )
 
   const lastProcessedHash = useRef('')
+  const [loadedCheckTick, rerender] = useReducer((n: number) => n + 1, 0)
   // processingHash of the run in flight
   const runningHash = useRef('')
   const layersStateHash = useAtomValue(layersStateHashAtom)
@@ -417,14 +420,36 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
       processingHash === lastProcessedHash.current ||
       processingHash === runningHash.current ||
       !isAreaInViewport ||
-      !isLoaded ||
       !area?.geometry ||
       !debouncedAreaId
     ) {
       return
     }
 
+    if (!isLoaded) {
+      if (reportLayers.every(({ loaded }) => loaded)) {
+        const frame = requestAnimationFrame(rerender)
+        return () => cancelAnimationFrame(frame)
+      }
+      return
+    }
+
     if (!area?.geometry) {
+      return
+    }
+    if (
+      timeComparisonValues &&
+      !instances.every(
+        (instance) =>
+          !(instance instanceof FourwingsLayer) ||
+          (instance.props.startTime === getUTCDateTime(timeComparisonValues.start).toMillis() &&
+            instance.props.endTime === getUTCDateTime(timeComparisonValues.end).toMillis() &&
+            instance.props.compareStart ===
+              getUTCDateTime(timeComparisonValues.compareStart).toMillis() &&
+            instance.props.compareEnd ===
+              getUTCDateTime(timeComparisonValues.compareEnd).toMillis())
+      )
+    ) {
       return
     }
     const runHash = processingHash
@@ -497,6 +522,9 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
     area?.id,
     area?.properties,
     instances,
+    timeComparisonValues,
+    reportLayers,
+    loadedCheckTick,
   ])
 
   useEffect(

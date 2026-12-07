@@ -26,6 +26,9 @@ export default function ReportActivityPeriodComparison() {
   const reportArea = useSelector(selectDatasetAreaDetail(reportAreaIds))
   const {
     durationTypeOptions,
+    durationValue,
+    onDurationBlur,
+    onDurationKeyDown,
     onStartChange,
     onCompareStartChange,
     onDurationChange,
@@ -152,9 +155,11 @@ export default function ReportActivityPeriodComparison() {
                   ? MAX_MONTHS_TO_COMPARE
                   : MAX_DAYS_TO_COMPARE
               }
-              value={timeComparison.duration}
+              value={durationValue}
               type="number"
               onChange={trackAndChangeDuration}
+              onBlur={onDurationBlur}
+              onKeyDown={onDurationKeyDown}
               className={styles.duration}
             />
             {durationTypeOption && (
