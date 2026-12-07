@@ -3,14 +3,16 @@ name: ssr-preload-public-dataviews
 description: How a route preloads public dataviews/datasets into redux on the server — anonymous nitro-cached fetch, upsert into the router store, shipped via dehydrated slices
 paths:
   - 'apps/platform/features/_places/**'
+  - 'apps/platform/features/_map/workspace/default-workspace-preload.*'
+  - 'apps/platform/routes/_platform/_map/map/index.tsx'
   - 'apps/platform/store/store.dehydrated-state.ts'
   - 'apps/platform/**/*.server.ts'
 ---
 
 # Preloading public dataviews and datasets on the server
 
-Added 2026-10-13 for the places pages (`/ports`, `/areas/$placeType`). It is the template for doing
-the same on `/map`.
+Added 2026-10-13 for the places pages (`/ports`, `/areas/$placeType`). Since 2026-12-07 the `/map`
+index does the same for the default workspace (`features/_map/workspace/default-workspace-preload.*`).
 
 1. A `.server.ts` helper fetches with `GFWAPI.fetch(url, { token: '' })` and wraps it in nitro
    `defineCachedFunction` (`features/_places/places-map.server.ts`).
@@ -41,5 +43,18 @@ the same on `/map`.
   refetched with the user's token. Check that the anonymous and logged-in payloads match before
   you preload a dataset that a logged-in user sees differently.
 
-See [[platform-testing]] for verification. No spec covers this yet (as of 2026-12-03): check by hand
-that a places page makes no browser `/dataviews` or `/datasets` request.
+## `/map` default workspace
+
+- The preloaded dataview ids come from `getWorkspaceDataviewIds` (`workspace.slice.ts`),
+  the same function `fetchWorkspaceThunk` uses, called with guest permissions. Change the dataview
+  list there, never in one caller only: if the two drift, the browser requests `/dataviews` again.
+- Logged users start from the same anonymous set; the thunk fetches only their extras (GFW staff,
+  VMS groups, permission-gated library layers).
+- Skipped on the Vite dev server and with `VITE_USE_LOCAL_DATAVIEWS`/`DATASETS`: the thunks merge
+  `dataviews.mock.ts`/`datasets.mock.ts` only when they hit the API, so a preload would hide them.
+- Cost: the HTML grows by about 66 KB gzip (datasets with I18N and DESCRIPTION), measured
+  2026-12-07. It removed the two serial requests (plus their CORS preflights) from LCP.
+
+See [[platform-testing]] for verification. `apps/platform-e2e/src/tests/Map.e2e.spec.ts` (`@smoke`)
+fails if `/map` makes a browser `/dataviews` request. Places pages have no spec yet (as of
+2026-12-07): check by hand that they make no browser `/dataviews` or `/datasets` request.

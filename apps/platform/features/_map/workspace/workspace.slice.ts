@@ -9,6 +9,7 @@ import type {
   Dataset,
   Dataview,
   DataviewInstance,
+  UserPermission,
   Workspace,
   WorkspaceEditAccessType,
   WorkspaceUpsert,
@@ -42,6 +43,7 @@ import {
   VMS_VESSEL_DATAVIEW_SLUGS,
 } from 'data/map/dataviews'
 import { MARINE_MANAGER_WORKSPACES } from 'data/map/highlighted-workspaces/marine-manager'
+import type { LibraryLayerConfig } from 'data/map/layer-library/layers.types'
 import { getWorkspaceEnv } from 'data/workspace-env'
 import { fetchDatasetsByIdsThunk } from 'features/_map/datasets/datasets.slice'
 import {
@@ -150,6 +152,72 @@ type RejectedActionPayload = {
   workspace: Workspace<WorkspaceState>
   error: AsyncError
 }
+
+export type WorkspaceDataviewIdsParams = {
+  workspaceId?: string
+  workspaceDataviewInstances?: DataviewInstance[]
+  urlDataviewInstances?: UrlDataviewInstance[]
+  libraryLayers: LibraryLayerConfig[]
+  gfwUser?: boolean
+  userPermissions: UserPermission[]
+  privateUserGroupsWithDatasetPermission: string[]
+}
+
+/**
+ * Every dataview a workspace needs. Shared by fetchWorkspaceThunk and the server preload of the
+ * default workspace, so the preloaded set is exactly what the client would request for a guest.
+ */
+export function getWorkspaceDataviewIds({
+  workspaceId,
+  workspaceDataviewInstances = [],
+  urlDataviewInstances = [],
+  libraryLayers,
+  gfwUser,
+  userPermissions,
+  privateUserGroupsWithDatasetPermission,
+}: WorkspaceDataviewIdsParams): string[] {
+  const dataviewIds = [
+    ...DEFAULT_DATAVIEW_SLUGS,
+    ...workspaceDataviewInstances.map(({ dataviewId }) => dataviewId as string),
+    ...urlDataviewInstances.flatMap(({ dataviewId }) => (dataviewId as string) || []),
+  ].filter(Boolean)
+
+  // TODO: remove this once the gaps dataset is ready to production and public
+  if (workspaceId === GAPS_EVENTS_WORKSPACE_ID) {
+    dataviewIds.push(TEMPLATE_VESSEL_GAPS_DATAVIEW_SLUG)
+  }
+  if (gfwUser && ONLY_GFW_STAFF_DATAVIEW_SLUGS.length) {
+    // Inject dataviews for gfw staff only
+    dataviewIds.push(...ONLY_GFW_STAFF_DATAVIEW_SLUGS)
+  }
+  dataviewIds.push(
+    ...libraryLayers.flatMap(({ dataviewId, datasetPermission }) =>
+      datasetPermission && checkDatasetReadPermission(datasetPermission, userPermissions)
+        ? (dataviewId as string)
+        : []
+    )
+  )
+  const workspacePipeVersion = getWorkspacePipeVersion(workspaceId)
+  if (workspacePipeVersion) {
+    // Vessel templates matching the workspace pipe, see selectVesselTemplateDataviews
+    dataviewIds.push(
+      ...VESSEL_TEMPLATE_DATAVIEW_SLUGS.map((slug) =>
+        getDataviewSlugForPipeVersion(slug, workspacePipeVersion)
+      )
+    )
+  }
+  const vmsDataviewSlugs = privateUserGroupsWithDatasetPermission
+    .flatMap(
+      (group) => VMS_VESSEL_DATAVIEW_SLUGS[group as keyof typeof VMS_VESSEL_DATAVIEW_SLUGS] || []
+    )
+    .map((slug) => getDataviewSlugForPipeVersion(slug, workspacePipeVersion))
+  dataviewIds.push(...vmsDataviewSlugs)
+
+  return uniq(dataviewIds)
+}
+
+/** User datasets end with a 13-digit timestamp; they are never cached by the API */
+export const isUserDatasetId = (id: string): boolean => /-\d{13}$/.test(id)
 
 const DEFAULT_WORKSPACES_GLOB = '../../../data/map/default-workspaces'
 
@@ -309,47 +377,15 @@ export const fetchWorkspaceThunk = createAsyncThunk(
       // the reducer map, so a static import lands it in every page's entry chunk.
       const { LIBRARY_LAYERS } = await import('data/map/layer-library')
 
-      const dataviewIds = [
-        // Load extra dataviews here when needed for gfwUsers
-        ...DEFAULT_DATAVIEW_SLUGS,
-        ...(workspace?.dataviewInstances || []).map(({ dataviewId }) => dataviewId as string),
-        ...(urlDataviewInstances || []).flatMap(({ dataviewId }) => (dataviewId as string) || []),
-      ].filter(Boolean)
-
-      // TODO: remove this once the gaps dataset is ready to production and public
-      if (workspaceId === GAPS_EVENTS_WORKSPACE_ID) {
-        dataviewIds.push(TEMPLATE_VESSEL_GAPS_DATAVIEW_SLUG)
-      }
-      if (gfwUser && ONLY_GFW_STAFF_DATAVIEW_SLUGS.length) {
-        // Inject dataviews for gfw staff only
-        dataviewIds.push(...ONLY_GFW_STAFF_DATAVIEW_SLUGS)
-      }
-      dataviewIds.push(
-        ...LIBRARY_LAYERS.flatMap(({ dataviewId, datasetPermission }) =>
-          datasetPermission && checkDatasetReadPermission(datasetPermission, userPermissions)
-            ? (dataviewId as string)
-            : []
-        )
-      )
-      const workspacePipeVersion = getWorkspacePipeVersion(workspaceId)
-      if (workspacePipeVersion) {
-        // Vessel templates matching the workspace pipe, see selectVesselTemplateDataviews
-        dataviewIds.push(
-          ...VESSEL_TEMPLATE_DATAVIEW_SLUGS.map((slug) =>
-            getDataviewSlugForPipeVersion(slug, workspacePipeVersion)
-          )
-        )
-      }
-      if (privateUserGroupsWithDatasetPermission.length) {
-        const vmsDataviewSlugs = privateUserGroupsWithDatasetPermission
-          .flatMap((group) => VMS_VESSEL_DATAVIEW_SLUGS[group] || [])
-          .map((slug) => getDataviewSlugForPipeVersion(slug, workspacePipeVersion))
-        if (vmsDataviewSlugs.length) {
-          dataviewIds.push(...vmsDataviewSlugs)
-        }
-      }
-
-      const uniqDataviewIds = uniq(dataviewIds)
+      const uniqDataviewIds = getWorkspaceDataviewIds({
+        workspaceId,
+        workspaceDataviewInstances: workspace?.dataviewInstances,
+        urlDataviewInstances,
+        libraryLayers: LIBRARY_LAYERS,
+        gfwUser,
+        userPermissions,
+        privateUserGroupsWithDatasetPermission,
+      })
 
       let dataviews: Dataview[] = []
       if (uniqDataviewIds?.length) {
@@ -383,8 +419,7 @@ export const fetchWorkspaceThunk = createAsyncThunk(
           dispatch(fetchVesselGroupsThunk({ ids: vesselGroupsIds }))
         }
 
-        const matchUserDataset = (id: string): boolean => /-\d{13}$/.test(id)
-        const workspaceDatasetIds = datasetsIds.filter((id) => !matchUserDataset(id))
+        const workspaceDatasetIds = datasetsIds.filter((id) => !isUserDatasetId(id))
 
         const fetchDatasetsAction: any = dispatch(
           fetchDatasetsByIdsThunk({
@@ -418,7 +453,7 @@ export const fetchWorkspaceThunk = createAsyncThunk(
           })
 
         // we don't wait for user datasets either but needs to be requested without cache
-        const userDatasetsIds = datasetsIds.filter(matchUserDataset)
+        const userDatasetsIds = datasetsIds.filter(isUserDatasetId)
         dispatch(fetchDatasetsByIdsThunk({ ids: userDatasetsIds }))
 
         if (privateSearchDatasetIds.length) {
