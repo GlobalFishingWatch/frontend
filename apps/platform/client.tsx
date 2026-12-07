@@ -11,6 +11,7 @@ import { createCookieTokenStorage, GFWAPI } from '@globalfishingwatch/api-client
 
 import { clientEnv } from 'data/env'
 import { USER_TOKEN_COOKIE_KEY } from 'features/app/app.config'
+import { requestSentryReplay, setSentryReplayLoader } from 'features/app/sentry-replay'
 import {
   clearAuthCookiesServerFn,
   hasRefreshTokenServerFn,
@@ -104,12 +105,18 @@ if (import.meta.env.PROD) {
         // Replay is best-effort telemetry; losing it must never surface to the user or to Sentry.
       })
   }
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(loadSentryReplay, { timeout: 5000 })
-  } else {
-    // No requestIdleCallback (e.g. older Safari); a plain timer is close enough for telemetry.
-    window.setTimeout(loadSentryReplay, 3000)
-  }
+  // Requested by useAppShell once the workspace is ready; even then, wait for an idle moment so it
+  // doesn't compete with the map's first render.
+  setSentryReplayLoader(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(loadSentryReplay, { timeout: 5000 })
+    } else {
+      // No requestIdleCallback (e.g. older Safari); a plain timer is close enough for telemetry.
+      window.setTimeout(loadSentryReplay, 3000)
+    }
+  })
+  // Fallback for pages whose workspace never gets ready (load error, password prompt)
+  window.setTimeout(requestSentryReplay, 10000)
 }
 
 const hydrate = () => {
