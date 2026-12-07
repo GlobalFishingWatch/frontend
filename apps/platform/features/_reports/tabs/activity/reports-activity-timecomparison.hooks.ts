@@ -103,6 +103,7 @@ export const useReportTimeCompareConnect = (activityType: ReportActivityGraph) =
   const fitAreaInViewport = useFitAreaInViewport()
   const { replaceQueryParams } = useReplaceQueryParams()
   const [errorMsg, setErrorMsg] = useState('')
+  const [durationDraft, setDurationDraft] = useState<string>()
   const timeComparison = useSelector(selectReportTimeComparison)
   const durationType = timeComparison?.durationType
   const duration = timeComparison?.duration
@@ -204,12 +205,18 @@ export const useReportTimeCompareConnect = (activityType: ReportActivityGraph) =
 
   const onDurationChange = useCallback(
     (e: any) => {
+      const value = e.target.value
       if (
-        (durationType === 'months' && e.target.value > MAX_MONTHS_TO_COMPARE) ||
-        (durationType === 'days' && e.target.value > MAX_DAYS_TO_COMPARE)
+        (durationType === 'months' && value > MAX_MONTHS_TO_COMPARE) ||
+        (durationType === 'days' && value > MAX_DAYS_TO_COMPARE)
       )
         return
-      update({ newDuration: e.target.value })
+      if (e.nativeEvent?.inputType || value === '') {
+        setDurationDraft(value)
+        return
+      }
+      setDurationDraft(undefined)
+      update({ newDuration: value })
     },
     [durationType, update]
   )
@@ -230,8 +237,25 @@ export const useReportTimeCompareConnect = (activityType: ReportActivityGraph) =
     return durationTypeOptions.find((o) => o.id === timeComparison?.durationType)
   }, [durationTypeOptions, timeComparison])
 
+  const onDurationBlur = useCallback(() => {
+    setDurationDraft(undefined)
+    // an empty or 0 draft is dropped and the input goes back to the current duration
+    if (durationDraft && Number(durationDraft) > 0 && Number(durationDraft) !== Number(duration)) {
+      update({ newDuration: durationDraft })
+    }
+  }, [duration, durationDraft, update])
+
+  const onDurationKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') e.currentTarget.blur()
+  }, [])
+
+  const durationValue = durationDraft ?? duration
+
   return useMemo(
     () => ({
+      durationValue,
+      onDurationBlur,
+      onDurationKeyDown,
       onStartChange,
       onCompareStartChange,
       onDurationChange,
@@ -243,6 +267,9 @@ export const useReportTimeCompareConnect = (activityType: ReportActivityGraph) =
       MAX_DATE,
     }),
     [
+      durationValue,
+      onDurationBlur,
+      onDurationKeyDown,
       durationTypeOption,
       durationTypeOptions,
       errorMsg,

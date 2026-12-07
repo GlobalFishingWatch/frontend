@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { uniq } from 'es-toolkit'
 import type { Feature, MultiPolygon, Point, Polygon } from 'geojson'
@@ -337,6 +337,7 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
   )
 
   const lastProcessedHash = useRef('')
+  const [loadedCheckTick, rerender] = useReducer((n: number) => n + 1, 0)
   // processingHash of the run in flight
   const runningHash = useRef('')
   const layersStateHash = useAtomValue(layersStateHashAtom)
@@ -419,10 +420,17 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
       processingHash === lastProcessedHash.current ||
       processingHash === runningHash.current ||
       !isAreaInViewport ||
-      !isLoaded ||
       !area?.geometry ||
       !debouncedAreaId
     ) {
+      return
+    }
+
+    if (!isLoaded) {
+      if (reportLayers.every(({ loaded }) => loaded)) {
+        const frame = requestAnimationFrame(rerender)
+        return () => cancelAnimationFrame(frame)
+      }
       return
     }
 
@@ -515,6 +523,8 @@ const useReportTimeseries = (reportLayers: DeckLayerAtom<ReportDeckLayer>[]) => 
     area?.properties,
     instances,
     timeComparisonValues,
+    reportLayers,
+    loadedCheckTick,
   ])
 
   useEffect(
