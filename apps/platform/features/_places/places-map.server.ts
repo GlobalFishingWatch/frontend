@@ -44,7 +44,7 @@ const fetchPlacesMapDataviews = async ({
     `/datasets?${stringify(
       { ids: datasetIds, cache: false, locale: getAPILocale(locale), ...DEFAULT_PAGINATION_PARAMS },
       { arrayFormat: 'comma' }
-    )}&${stringify({ includes: ['I18N', 'DESCRIPTION'] }, { arrayFormat: 'indices' })}`
+    )}&${stringify({ includes: ['I18N'] }, { arrayFormat: 'indices' })}`
   )
   return { dataviews, datasets }
 }

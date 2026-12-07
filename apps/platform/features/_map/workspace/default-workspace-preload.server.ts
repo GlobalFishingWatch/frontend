@@ -58,16 +58,14 @@ const fetchDefaultWorkspaceDataviews = async (
   ).filter((id) => !isUserDatasetId(id))
   if (!datasetIds.length) return { dataviews, datasets: [] }
 
+  // No DESCRIPTION include: it is most of the payload, and DatasetInfoContainer fetches it on open
   const { entries: datasets } = await fetchPublic<APIPagination<Dataset>>(
     `/datasets?${stringify(
       { ids: datasetIds, cache: true, locale: getAPILocale(locale), ...DEFAULT_PAGINATION_PARAMS },
       { arrayFormat: 'comma' }
-    )}&${stringify({ includes: ['I18N', 'DESCRIPTION'] }, { arrayFormat: 'indices' })}`
+    )}&${stringify({ includes: ['I18N'] }, { arrayFormat: 'indices' })}`
   )
-  return {
-    dataviews,
-    datasets: datasets.map(({ description: _description, ...dataset }) => dataset as Dataset),
-  }
+  return { dataviews, datasets }
 }
 
 export const getDefaultWorkspaceDataviewsCached = defineCachedFunction(
