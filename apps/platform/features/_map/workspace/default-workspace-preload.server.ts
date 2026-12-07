@@ -64,7 +64,10 @@ const fetchDefaultWorkspaceDataviews = async (
       { arrayFormat: 'comma' }
     )}&${stringify({ includes: ['I18N', 'DESCRIPTION'] }, { arrayFormat: 'indices' })}`
   )
-  return { dataviews, datasets }
+  return {
+    dataviews,
+    datasets: datasets.map(({ description: _description, ...dataset }) => dataset as Dataset),
+  }
 }
 
 export const getDefaultWorkspaceDataviewsCached = defineCachedFunction(

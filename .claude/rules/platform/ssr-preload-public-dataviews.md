@@ -52,8 +52,11 @@ index does the same for the default workspace (`features/_map/workspace/default-
   VMS groups, permission-gated library layers).
 - Skipped on the Vite dev server and with `VITE_USE_LOCAL_DATAVIEWS`/`DATASETS`: the thunks merge
   `dataviews.mock.ts`/`datasets.mock.ts` only when they hit the API, so a preload would hide them.
-- Cost: the HTML grows by about 66 KB gzip (datasets with I18N and DESCRIPTION), measured
-  2026-12-07. It removed the two serial requests (plus their CORS preflights) from LCP.
+- Cost: the HTML grew by about 66 KB gzip with full datasets, measured 2026-12-07. It removed the
+  two serial requests (plus their CORS preflights) from LCP.
+- `description` is stripped before caching: it was ~78% of the gzipped datasets (49.6 → 11.1 KB
+  on 79 datasets) and only `DatasetInfoContainer` reads it, which fetches it on open with
+  `fetchDatasetByIdThunk`. A new reader of a public dataset's `description` must do the same.
 
 See [[platform-testing]] for verification. `apps/platform-e2e/src/tests/Map.e2e.spec.ts` (`@smoke`)
 fails if `/map` makes a browser `/dataviews` request. Places pages have no spec yet (as of
