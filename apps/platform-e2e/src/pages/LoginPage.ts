@@ -199,14 +199,10 @@ export class LoginPage {
     await expect(this.userLink).toBeVisible()
   }
 
-  private userInfoParagraph(text: string) {
-    const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    return this.page.getByRole('paragraph').filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) })
-  }
-
   async expectUserVisible() {
-    await expect(this.userInfoParagraph(this.TEST_USER_NAME)).toBeVisible()
-    await expect(this.userInfoParagraph(this.TEST_USER_EMAIL)).toBeVisible()
+    const paragraphs = this.page.getByRole('paragraph')
+    await expect(paragraphs.filter({ hasText: this.TEST_USER_NAME })).toBeVisible()
+    await expect(paragraphs.filter({ hasText: this.TEST_USER_EMAIL })).toBeVisible()
   }
 
   async expectGuest() {

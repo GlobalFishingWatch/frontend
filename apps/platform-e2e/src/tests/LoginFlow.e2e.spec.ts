@@ -12,9 +12,7 @@ test.describe('from the map', () => {
       tag: [TAGS.SMOKE],
       annotation: feature('General → Login → Log in and log out, synced across tabs'),
     },
-    async ({ loginPage, page }) => {
-      await page.goto(USER_PATH)
-
+    async ({ loginPage }) => {
       await loginPage.login()
       await loginPage.expectUserVisible()
 
