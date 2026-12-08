@@ -9,9 +9,7 @@ test.describe('from the map', () => {
   test(
     'Login - should allow a user to log in and log out',
     { tag: [TAGS.SMOKE] },
-    async ({ loginPage, page }) => {
-      await page.goto(USER_PATH)
-
+    async ({ loginPage }) => {
       await loginPage.login()
       await loginPage.expectUserVisible()
 
