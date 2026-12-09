@@ -70,6 +70,7 @@ function IconButtonComponent(props: IconButtonProps, ref: Ref<HTMLButtonElement>
     testId,
     ...rest
   } = props
+  const label = (typeof tooltip === 'string' && tooltip) || icon || undefined
   let spinnerColor
   if (type === 'invert' || type === 'map-tool') spinnerColor = 'white'
   if (type === 'warning' || type === 'warning-border') spinnerColor = warningVarColor || '#ff3e62'
@@ -77,7 +78,9 @@ function IconButtonComponent(props: IconButtonProps, ref: Ref<HTMLButtonElement>
     <Tooltip content={tooltip as React.ReactNode} placement={tooltipPlacement}>
       <button
         id={id}
-        aria-label={icon || ''}
+        aria-label={label}
+        // An empty placeholder (no icon, tooltip or content) carries nothing to announce
+        {...(!label && !children && { 'aria-hidden': true, tabIndex: -1 })}
         ref={ref}
         className={cx(
           styles.iconButton,
@@ -91,7 +94,6 @@ function IconButtonComponent(props: IconButtonProps, ref: Ref<HTMLButtonElement>
         onMouseLeave={onMouseLeave}
         type={htmlType ?? 'button'}
         style={style}
-        {...(typeof tooltip === 'string' && { 'aria-label': tooltip })}
         {...(testId && { 'data-testid': testId })}
         {...rest}
       >

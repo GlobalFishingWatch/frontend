@@ -59,6 +59,7 @@ export function VisualisationChoice({
                 tooltip={option.tooltip}
                 tooltipPlacement={option.tooltipPlacement}
                 type="secondary"
+                aria-label={typeof option.tooltip === 'string' ? option.tooltip : undefined}
                 testId={testId && `${testId}-${option.id}`}
                 onClick={(e) => !option.disabled && onOptionClickHandle(option, e)}
               >

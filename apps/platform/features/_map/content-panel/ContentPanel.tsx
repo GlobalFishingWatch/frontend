@@ -101,6 +101,7 @@ function ContentPanel({
         <div
           role="button"
           tabIndex={0}
+          aria-label="Resize panel"
           className={cx(styles.panelResizer, { [styles.resizing]: isDragging })}
           onMouseDown={handleMouseDown}
         />
