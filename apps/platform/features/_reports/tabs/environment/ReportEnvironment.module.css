@@ -108,6 +108,11 @@
   height: 0;
 }
 
+/* tooltip-only info buttons: no click action */
+.migramarLabelInfo button {
+  cursor: help;
+}
+
 .migramarSelectors .migramarSelect {
   width: 100%;
   height: auto;
@@ -128,6 +133,14 @@
   white-space: normal;
   text-overflow: unset;
   align-items: flex-start;
+}
+
+.migramarModel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-XS);
+  font: var(--font-S);
+  color: var(--color-secondary-blue);
 }
 
 .migramarSingleOption {
@@ -166,6 +179,25 @@
   height: 1rem;
   background: rgba(136, 136, 136, 0.25);
   flex-shrink: 0;
+}
+
+.migramarModelTooltip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-S);
+}
+
+.migramarModelTooltip dl {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  column-gap: var(--space-S);
+  margin: 0;
+}
+
+.migramarModelTooltip dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
 }
 
 .migramarLegend {

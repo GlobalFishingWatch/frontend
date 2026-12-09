@@ -1,5 +1,11 @@
 import type { MigramarRow } from 'routes/api/migramar/$areaId'
-import type { MigramarIndicator, MigramarSpecies } from 'routes/api/migramar/options'
+import type {
+  MigramarArea,
+  MigramarDispersionType,
+  MigramarIndicator,
+  MigramarModel,
+  MigramarSpecies,
+} from 'routes/api/migramar/options'
 
 import { serverEnv } from '../env.server'
 
@@ -9,6 +15,9 @@ type MigramarSheetData = {
   rows: MigramarRow[]
   species: MigramarSpecies[]
   indicators: MigramarIndicator[]
+  dispersionTypes: MigramarDispersionType[]
+  areas: MigramarArea[]
+  models: MigramarModel[]
 }
 
 // The sheet changes rarely, and every uncached request costs several Google Sheets API reads
@@ -20,14 +29,22 @@ async function loadMigramarSheetData(): Promise<MigramarSheetData | null> {
   const dataSheet = doc.sheetsByTitle['data']
   const speciesSheet = doc.sheetsByTitle['species']
   const indicatorsSheet = doc.sheetsByTitle['indicators']
+  const dispersionTypesSheet = doc.sheetsByTitle['dispersion_types']
+  const areasSheet = doc.sheetsByTitle['areas']
+  const modelsSheet = doc.sheetsByTitle['models']
   if (!dataSheet || !speciesSheet || !indicatorsSheet) {
     return null
   }
-  const [dataRows, speciesRows, indicatorsRows] = await Promise.all([
-    dataSheet.getRows(),
-    speciesSheet.getRows(),
-    indicatorsSheet.getRows(),
-  ])
+  // optional tabs: without them labels fall back to raw ids
+  const [dataRows, speciesRows, indicatorsRows, dispersionTypesRows, areasRows, modelsRows] =
+    await Promise.all([
+      dataSheet.getRows(),
+      speciesSheet.getRows(),
+      indicatorsSheet.getRows(),
+      dispersionTypesSheet ? dispersionTypesSheet.getRows() : [],
+      areasSheet ? areasSheet.getRows() : [],
+      modelsSheet ? modelsSheet.getRows() : [],
+    ])
   return {
     rows: dataRows.map((row) => row.toObject() as MigramarRow),
     species: speciesRows
@@ -36,6 +53,14 @@ async function loadMigramarSheetData(): Promise<MigramarSheetData | null> {
     indicators: indicatorsRows
       .map((row) => row.toObject() as MigramarIndicator)
       .sort((a, b) => a.label_en_long.localeCompare(b.label_en_long)),
+    dispersionTypes: dispersionTypesRows.map((row) => row.toObject() as MigramarDispersionType),
+    // only the labels: the tab also holds internal links (Drive folders)
+    areas: areasRows.map((row) => ({
+      id: row.get('id'),
+      label_en: row.get('label_en'),
+      label_es: row.get('label_es'),
+    })),
+    models: modelsRows.map((row) => row.toObject() as MigramarModel),
   }
 }
 
@@ -63,5 +88,7 @@ export async function getMigramarRows(areaId?: string): Promise<MigramarRow[] | 
 
 export async function getMigramarOptions() {
   const data = await getMigramarSheetData()
-  return data && { species: data.species, indicators: data.indicators }
+  if (!data) return null
+  const { rows: _rows, ...options } = data
+  return options
 }

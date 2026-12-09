@@ -10,24 +10,28 @@ import { PATH_BASENAME } from 'data/map/config'
 import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import {
+  getEndYear,
   getMigramarAreaColors,
   getMigramarRowValue,
+  getMigramarText,
   hasLevels,
   hasYearData,
   isInverseIndicator,
   MIGRAMAR_DATASET_PREFIX,
   type MigramarRowValue,
 } from 'features/_reports/tabs/environment/migramar/migramar.utils'
+import { getMigramarSpeciesOption } from 'features/_reports/tabs/environment/migramar/migramarSpeciesOption'
 import type { MigramarRow } from 'routes/api/migramar/$areaId'
-import type { MigramarIndicator, MigramarSpecies } from 'routes/api/migramar/options'
+import type { MigramarArea, MigramarIndicator, MigramarSpecies } from 'routes/api/migramar/options'
 
 type MigramarData = {
   rows: MigramarRow[]
   species: MigramarSpecies[]
   indicators: MigramarIndicator[]
+  areas: MigramarArea[]
 }
 
-const EMPTY_MIGRAMAR_DATA: MigramarData = { rows: [], species: [], indicators: [] }
+const EMPTY_MIGRAMAR_DATA: MigramarData = { rows: [], species: [], indicators: [], areas: [] }
 
 // Fetched once per page and shared by the layer panel and the map layer
 const migramarDataAtom = atom(async (): Promise<MigramarData> => {
@@ -40,6 +44,7 @@ const migramarDataAtom = atom(async (): Promise<MigramarData> => {
       rows: Array.isArray(rows) ? rows : [],
       species: options?.species || [],
       indicators: options?.indicators || [],
+      areas: options?.areas || [],
     }
   } catch (e) {
     // unwrap rethrows rejections, which would crash the panel and the map
@@ -68,7 +73,7 @@ function getMigramarSelection(
   const rows = (data?.rows || []).filter(hasYearData)
   const speciesOptions: SelectOption[] = (data?.species || [])
     .filter((s) => rows.some((r) => r.species === s.id))
-    .map((s) => ({ id: s.id, label: language === 'es' ? s.label_es : s.label_en }))
+    .map((s) => getMigramarSpeciesOption(s, language))
   const species =
     speciesOptions.find((s) => s.id === dataview.config?.migramarSpecies) || speciesOptions[0]
 
@@ -85,8 +90,23 @@ function getMigramarSelection(
   return { speciesOptions, indicatorOptions, species, indicator, indicatorData }
 }
 
-// end is exclusive: a range ending on Jan 1st does not include that year
-const getEndYear = (end: string) => new Date(new Date(end).getTime() - 1).getUTCFullYear()
+/**
+ * Area name from the areas tab in the UI language, or undefined for non-Migramar layers and ids
+ * missing from the tab (callers keep the dataset's own name then)
+ */
+export function useMigramarAreaLabel(dataviews: (UrlDataviewInstance | undefined)[]) {
+  const { i18n } = useTranslation()
+  const { data } = useMigramarData(dataviews.some(isMigramarDataview))
+  return useCallback(
+    (areaId?: string) =>
+      getMigramarText(
+        data?.areas.find((a) => a.id === areaId),
+        'label',
+        i18n.language
+      ),
+    [data, i18n.language]
+  )
+}
 
 export type MigramarAreaInfo = {
   species: SelectOption

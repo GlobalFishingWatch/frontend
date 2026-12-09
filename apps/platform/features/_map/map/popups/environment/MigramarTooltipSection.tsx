@@ -7,7 +7,10 @@ import type { UserLayerPickingObject } from '@globalfishingwatch/deck-layers'
 
 import { getDatasetLabel } from 'features/_map/datasets/datasets.utils'
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
-import { useMigramarFeaturesValues } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
+import {
+  useMigramarAreaLabel,
+  useMigramarFeaturesValues,
+} from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { COLOR_SECONDARY_BLUE } from 'features/app/app.config'
 
 import { useContextInteractions } from '../context/ContextLayers.hooks'
@@ -42,6 +45,7 @@ function MigramarTooltipSection({
     [showFeaturesDetails, features, dataviews]
   )
   const values = useMigramarFeaturesValues(entries)
+  const getMigramarAreaLabel = useMigramarAreaLabel(dataviews)
 
   const idsWithData = entries.map((e) => e.id).filter((id) => values[id])
   const idsKey = idsWithData.join(',')
@@ -72,7 +76,10 @@ function MigramarTooltipSection({
                 <ContextTooltipRow
                   id={id}
                   key={`${id}-${index}`}
-                  label={getUserContextLayerLabel(feature, dataset)}
+                  label={
+                    getMigramarAreaLabel(feature.properties?.id as string | undefined) ||
+                    getUserContextLayerLabel(feature, dataset)
+                  }
                   feature={feature}
                   showFeaturesDetails={showFeaturesDetails}
                   canExpand={false}
