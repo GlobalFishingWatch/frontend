@@ -13,6 +13,12 @@ export type MigramarIndicator = {
   label_es_long: string
   label_en_short: string
   label_es_short: string
+  description_en?: string
+  description_es?: string
+  y_axis_en?: string
+  y_axis_es?: string
+  /** 'TRUE' when a higher value is worse*/
+  inverse?: string
 }
 
 export type MigramarOptionsApiResponse =

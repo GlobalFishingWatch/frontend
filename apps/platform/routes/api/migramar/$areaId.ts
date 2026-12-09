@@ -37,10 +37,10 @@ export type MigramarRow = {
   analysis: string
   baseline_years: string
   baseline_value: string
-  P20: string
-  P40: string
-  P60: string
-  P80: string
+  P10: string
+  P25: string
+  P50: string
+  P75: string
   significance_p: string
   Estimated_initial_value: string
   Estimated_final_value: string
