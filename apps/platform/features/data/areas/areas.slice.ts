@@ -14,6 +14,7 @@ import {
 } from '@globalfishingwatch/datasets-client'
 
 import { fetchDatasetByIdThunk, selectDatasetById } from 'features/_map/datasets/datasets.slice'
+import { isUserDatasetId } from 'features/_map/workspace/workspace.slice'
 import { t } from 'features/i18n/i18n'
 import type { RootState } from 'store'
 import type { Bbox } from 'types'
@@ -168,13 +169,16 @@ async function fetchAreaDetail({
   if (geometry) {
     geometry.bbox = getTurfBbox(geometry)
   }
-  // User datasets keep the area name in the property chosen on upload (same as the report title)
+  // User datasets keep the area name in the property chosen on upload (same as the report title).
+  const isUserDataset = !!dataset && isUserDatasetId(dataset.id)
   const valuePropertyId = getDatasetConfiguration(dataset, 'userContextLayerV1').valuePropertyId
   const valueProperties = getDatasetConfigurationProperty({ dataset, property: 'valueProperties' })
   const valueProperty = Array.isArray(valueProperties) ? valueProperties[0] : valueProperties
-  const userAreaName = [valuePropertyId, valueProperty]
-    .map((key) => key && area.properties?.[key])
-    .find((value) => typeof value === 'string' && value)
+  const userAreaName =
+    isUserDataset &&
+    [valuePropertyId, valueProperty]
+      .map((key) => key && area.properties?.[key])
+      .find((value) => typeof value === 'string' && value)
   return {
     id: area.id,
     name:
