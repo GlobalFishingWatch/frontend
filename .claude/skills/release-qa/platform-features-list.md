@@ -82,6 +82,12 @@ The list is checked by `pnpm nx features-list platform-e2e` (`-c write` to updat
 - 🆕 Read-only workspaces hide editing controls
 - 🆕 Legacy workspaces migrate on load
 
+### Default workspace
+
+<!-- code: features/_map/workspace -->
+
+- 🧪 🆕 SSR preload of dataviews and datasets
+
 ### Sidebar
 
 <!-- code: features/_map/sidebar, features/_map/workspace -->
@@ -317,7 +323,7 @@ The list is checked by `pnpm nx features-list platform-e2e` (`-c write` to updat
 - Suggest a correction appears for JAC users
 - Restricted fields are hidden to guest users
 - View in links are properly formed
-- 🧪 🆕 Private VMS identity fields appear for users with access
+- 🆕 Private VMS identity fields appear for users with access
 
 ### Activity
 
