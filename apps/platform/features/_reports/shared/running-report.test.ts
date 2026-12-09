@@ -78,7 +78,15 @@ type Answer = unknown | { throws: unknown } | 'hang'
  * Answers `/4wings/report` and `/4wings/last-report` in order from the given lists (the last answer
  * repeats). `'hang'` never answers until the request is aborted, like a report past Cloudflare's 100 s.
  */
-function stubApi({ report, lastReport = [] }: { report: Answer[]; lastReport?: Answer[] }) {
+function stubApi({
+  report,
+  lastReport = [],
+  cancel = [new Response(null, { status: 204 })],
+}: {
+  report: Answer[]
+  lastReport?: Answer[]
+  cancel?: Answer[]
+}) {
   const calls = { report: 0, lastReport: 0, cancel: 0 }
   const answer = (list: Answer[], index: number, signal?: AbortSignal | null) => {
     const value = list[Math.min(index, list.length - 1)]
@@ -92,8 +100,7 @@ function stubApi({ report, lastReport = [] }: { report: Answer[]; lastReport?: A
   }
   const fetch = vi.spyOn(GFWAPI, 'fetch').mockImplementation(async (url: string, options = {}) => {
     if (url === '/4wings/last-report' && options.method === 'DELETE') {
-      calls.cancel++
-      return new Response(null, { status: 204 })
+      return answer(cancel, calls.cancel++)
     }
     if (url === '/4wings/last-report') return answer(lastReport, calls.lastReport++, options.signal)
     if (url.startsWith('/4wings/report?')) return answer(report, calls.report++, options.signal)
@@ -280,19 +287,33 @@ describe('activity download', () => {
     expect(store.getState().downloadActivity.status).toBe(AsyncReducerStatus.Finished)
   })
 
-  it('cancels on the server, then stops polling and sends nothing more', async () => {
-    const { calls } = stubApi({ report: ['hang'], lastReport: [{ throws: { status: 502 } }] })
+  const cancelWhileWaiting = async (cancel?: Answer[]) => {
+    const api = stubApi({ report: ['hang'], lastReport: [{ throws: { status: 502 } }], cancel })
     const store = makeStore()
     const request = (store.dispatch as AppDispatch)(downloadActivityThunk(downloadParams))
     await advance(REPORT_REQUEST_TIMEOUT_MS + REPORT_POLL_INTERVAL_MS)
+    const lastReportReads = api.calls.lastReport
     await (store.dispatch as AppDispatch)(cancelDownloadActivityThunk())
     await request
+    await advance(5 * REPORT_POLL_INTERVAL_MS)
+    return { ...api, store, lastReportReads }
+  }
+
+  it('stops polling, cancels on the server and sends nothing more', async () => {
+    const { calls, store, lastReportReads } = await cancelWhileWaiting()
     const { status, hadTimeoutError } = store.getState().downloadActivity
     expect(calls.cancel).toBe(1)
     expect(status).toBe(AsyncReducerStatus.Aborted)
     expect(hadTimeoutError).toBe(false)
-    await advance(5 * REPORT_POLL_INTERVAL_MS)
+    // The emptied slot answers 404: a poll after the cancel would send the download again
+    expect(calls.lastReport).toBe(lastReportReads)
     expect(calls.report).toBe(1)
     expect(saveAs).not.toHaveBeenCalled()
+  })
+
+  it('treats "no report in progress" (404) as already cancelled', async () => {
+    const { calls, store } = await cancelWhileWaiting([{ throws: { status: 404 } }])
+    expect(calls.cancel).toBe(1)
+    expect(store.getState().downloadActivity.status).toBe(AsyncReducerStatus.Aborted)
   })
 })

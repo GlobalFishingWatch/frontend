@@ -168,13 +168,13 @@ export const downloadActivityThunk = createAsyncThunk<
   }
 )
 
-/** Stops the running download on the server, then our polling */
+/** Stops our polling, then the download on the server */
 export const cancelDownloadActivityThunk = (): AppThunk<Promise<void>> => async () => {
+  downloadController?.abort()
   try {
     await cancelRunningReport()
-    downloadController?.abort()
   } catch (e) {
-    console.warn('Cancelling the download failed, still waiting for it', e)
+    console.warn('Cancelling the download on the server failed', e)
   }
 }
 

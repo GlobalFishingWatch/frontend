@@ -4,7 +4,6 @@ import cx from 'classnames'
 
 import { Button } from '@globalfishingwatch/ui-components'
 
-import { REPORT_CANCEL_ENABLED } from 'features/_reports/shared/running-report'
 import { useAppDispatch } from 'features/app/app.hooks'
 
 import {
@@ -52,7 +51,6 @@ function ActivityDownloadError() {
           testId="download-activity-cancel"
           type="secondary"
           size="small"
-          disabled={!REPORT_CANCEL_ENABLED}
           onClick={() => dispatch(cancelDownloadActivityThunk())}
         >
           {t((t) => t.analysis.reportCancel)}

@@ -4,7 +4,6 @@ import { Button } from '@globalfishingwatch/ui-components'
 
 import { ReportSlowLoading } from 'features/_reports/shared/placeholders/ReportSlowLoading'
 import ReportVesselsPlaceholder from 'features/_reports/shared/placeholders/ReportVesselsPlaceholder'
-import { REPORT_CANCEL_ENABLED } from 'features/_reports/shared/running-report'
 
 import reportStyles from 'features/_reports/report-area/AreaReport.module.css'
 
@@ -40,13 +39,7 @@ function ReportVesselsWaiting({
           )}
           {/* Cancels whichever report holds the lock: only offered for this one */}
           {!isOtherReport && (
-            <Button
-              testId="report-vessels-cancel"
-              type="secondary"
-              size="small"
-              disabled={!REPORT_CANCEL_ENABLED}
-              onClick={onCancel}
-            >
+            <Button testId="report-vessels-cancel" type="secondary" size="small" onClick={onCancel}>
               {t((t) => t.analysis.reportCancel)}
             </Button>
           )}

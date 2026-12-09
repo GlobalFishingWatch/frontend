@@ -3,7 +3,6 @@ name: report-concurrent-lock
 description: /4wings/report holds a per-user lock that client aborts never release; runReport waits in /4wings/last-report instead of re-sending the report
 paths:
   - 'apps/platform/features/_reports/shared/running-report*.ts'
-  - 'apps/platform/features/_reports/tabs/activity/report-vessels-request*.ts'
   - 'apps/platform/features/_reports/tabs/activity/reports-activity.slice.ts'
   - 'apps/platform/features/_reports/tabs/activity/ReportActivity.tsx'
   - 'apps/platform/features/_map/download/downloadActivity.slice.ts'
@@ -47,13 +46,18 @@ stored result. It also retried only once, and then left an empty placeholder wit
 - Waiting state lives inside the thunk (`waitingFor` / `hadTimeoutError` only drive the UI). Don't
   add component timers or a retry counter in Redux for it.
 
-## Cancel (prepared, disabled as of 2026-12-09)
+## Cancel: `DELETE /4wings/last-report`
 
-Only the server can stop a report. `cancelRunningReport` calls `DELETE /4wings/last-report` (not
-deployed yet), then the caller aborts its polling, so the emptied slot is not read as "nothing
-running" and the report is not sent again. The buttons (vessels waiting screen,
-`DownloadActivityError`) render disabled until `REPORT_CANCEL_ENABLED` is set to `true`. Aborting
-the request alone frees nothing: never offer a cancel that skips the `DELETE`.
+Only the server can stop a report: aborting the request frees nothing, so never offer a cancel that
+skips the `DELETE`. `cancelRunningReport` (`running-report.ts`) sends it; 204 cancelled, 404 nothing
+in progress (treated as done). The tiler then empties the slot and the cancelled request answers 409.
+A report reading a BigQuery dataset cannot be stopped: it is only marked, keeps the lock (new reports
+get 429) until it ends, and stores no result.
+
+**Abort our polling before the `DELETE`**, never after: the emptied slot answers 404, and a poll in
+between reads it as "nothing running" and sends the report again. Callers: the vessels waiting screen
+(`cancelFetchReport` in `area-reports.hooks.tsx`, own report only, since the `DELETE` cancels
+whichever report holds the lock) and `DownloadActivityError` (`cancelDownloadActivityThunk`).
 
 The tiler answers a second report with 429 (lock mode). If it ever switches to "newest report
 wins", every start cancels the running report: add a confirm before sending then.

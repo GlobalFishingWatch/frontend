@@ -474,13 +474,13 @@ export function useFetchReportVessel() {
     })
   }, [dispatch, params, reportQuery, updateWorkspaceReportUrls])
 
-  /** Stops our running report on the server, then our polling; the report goes back to Idle */
+  /** Stops our polling, then the report on the server; the report goes back to Idle */
   const cancelFetchReport = useCallback(async () => {
+    inFlightRef.current?.abort()
     try {
       await cancelRunningReport()
-      inFlightRef.current?.abort()
     } catch (e) {
-      console.warn('Cancelling the report failed, still waiting for it', e)
+      console.warn('Cancelling the report on the server failed', e)
     }
   }, [])
 

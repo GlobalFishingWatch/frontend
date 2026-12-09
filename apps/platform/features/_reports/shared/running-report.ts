@@ -14,11 +14,6 @@ export const REPORT_POLL_INTERVAL_MS = 10_000
 export const REPORT_MAX_WAIT_MS = 16 * 60_000
 export const REPORT_TOOK_TOO_LONG_CODE = 'report-took-too-long'
 
-/**
- * Cancelling a running report needs `DELETE /4wings/last-report`, which the tiler does not have yet
- * (as of 2026-12-09). Until then the cancel buttons render disabled. Enable once it is deployed.
- */
-export const REPORT_CANCEL_ENABLED = false
 export const REPORT_CANCELLED_CODE = 'report-cancelled'
 
 export type ReportError = Partial<ParsedAPIError> & {
@@ -197,11 +192,20 @@ export async function runReport<T>(
 }
 
 /**
- * Stops the user's running report on the server, which also frees the per-user lock
+ * Stops the user's running report on the server, which also frees the per-user lock. Aborting the
+ * request alone stops nothing there. Callers abort their own polling first: the emptied slot
+ * answers 404, which a poll would read as "nothing running" and send the report again.
  */
-export function cancelRunningReport() {
-  return GFWAPI.fetch<Response>('/4wings/last-report', {
-    method: 'DELETE',
-    responseType: 'default',
-  })
+export async function cancelRunningReport() {
+  try {
+    // 204: cancelled. The slot is emptied and the cancelled request answers 409. A report reading
+    // BigQuery cannot be stopped: it is only marked and keeps the lock until it ends.
+    await GFWAPI.fetch<Response>('/4wings/last-report', {
+      method: 'DELETE',
+      responseType: 'default',
+    })
+  } catch (error: any) {
+    // 404: no report in progress, nothing left to cancel
+    if (error?.status !== 404) throw error
+  }
 }
