@@ -102,12 +102,12 @@ export function useMigramarFeaturesValues(
 ): Record<string, MigramarAreaInfo> {
   const { i18n } = useTranslation()
   const { end } = useTimerangeConnect()
+  const endYear = getEndYear(end)
   const enabled = entries.some((e) => isMigramarDataview(e.dataview))
   const { data } = useMigramarData(enabled)
   return useMemo(() => {
     const values: Record<string, MigramarAreaInfo> = {}
     if (!enabled || !data) return values
-    const endYear = getEndYear(end)
     entries.forEach(({ id, dataview, area }) => {
       if (!dataview || !area || !isMigramarDataview(dataview)) return
       const { species, indicator, indicatorData } = getMigramarSelection(
@@ -125,7 +125,7 @@ export function useMigramarFeaturesValues(
       if (value) values[id] = { species, indicator, value }
     })
     return values
-  }, [enabled, data, entries, i18n.language, end])
+  }, [enabled, data, entries, i18n.language, endYear])
 }
 
 /** Species/indicator options and selection for a Migramar layer panel */
@@ -175,12 +175,12 @@ export function useMigramarLayerSelection(dataview: UrlDataviewInstance) {
 export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(dataviews: D[]): D[] {
   const { i18n } = useTranslation()
   const { end } = useTimerangeConnect()
+  const endYear = getEndYear(end)
   const hasMigramar = dataviews.some(isMigramarDataview)
   const { data } = useMigramarData(hasMigramar)
 
   return useMemo(() => {
     if (!hasMigramar || !data) return dataviews
-    const endYear = getEndYear(end)
     return dataviews.map((dataview) => {
       if (!isMigramarDataview(dataview)) return dataview
       const { species, indicator, indicatorData } = getMigramarSelection(
@@ -201,5 +201,5 @@ export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(datavi
         config: { ...dataview.config, featureColors, featureColorProperty: 'id' },
       }
     })
-  }, [dataviews, hasMigramar, data, end, i18n.language])
+  }, [dataviews, hasMigramar, data, endYear, i18n.language])
 }
