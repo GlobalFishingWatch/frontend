@@ -47,6 +47,11 @@ export type MigramarRow = {
   Net_percent_range: string
   data_owner: string
   data_owner_website?: string
+  contact_website?: string
+  contact_name?: string
+  contact_email?: string
+  Comments?: string
+  dispersion_type?: string
   y_axis_en?: string
   y_axis_es?: string
 } & Record<MigramarRowYear, string>

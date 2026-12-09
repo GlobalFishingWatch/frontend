@@ -21,8 +21,36 @@ export type MigramarIndicator = {
   inverse?: string
 }
 
+export type MigramarDispersionType = {
+  id: string
+  label_en: string
+  label_es: string
+}
+
+/** Area names in en/es, keyed by the polygon `id` property used in the data tab's `area` column */
+export type MigramarArea = {
+  id: string
+  label_en: string
+  label_es: string
+}
+
+/** Analysis model of a data row, keyed by the data tab's `analysis` column */
+export type MigramarModel = {
+  id: string
+  name_en: string
+  name_es: string
+  description_en?: string
+  description_es?: string
+}
+
 export type MigramarOptionsApiResponse =
-  | { species: MigramarSpecies[]; indicators: MigramarIndicator[] }
+  | {
+      species: MigramarSpecies[]
+      indicators: MigramarIndicator[]
+      dispersionTypes: MigramarDispersionType[]
+      areas: MigramarArea[]
+      models: MigramarModel[]
+    }
   | { success: false; message: string }
 
 export const Route = createFileRoute('/api/migramar/options')({

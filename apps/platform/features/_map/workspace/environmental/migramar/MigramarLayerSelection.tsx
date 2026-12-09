@@ -24,7 +24,10 @@ function MigramarLayerSelection({ dataview }: { dataview: UrlDataviewInstance })
             <div key={id} className={styles.filter}>
               <label className={styles.tagListLabel}>{label}</label>
               <TagList
-                tags={[{ id: String(option.id), label: String(option.label) }]}
+                // TagItem labels are plain text; the species label is JSX (italic scientific name)
+                tags={[
+                  { id: String(option.id), label: option.labelString ?? String(option.label) },
+                ]}
                 className={styles.tagList}
               />
             </div>
