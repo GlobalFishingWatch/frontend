@@ -5,7 +5,12 @@ import type { MigramarApiResponse } from './$areaId'
 export const Route = createFileRoute('/api/migramar/')({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }: { request: Request }) => {
+        const { isSameOrigin, forbiddenResponse } = await import('server/api/utils/request')
+        // Only the platform frontend reads these routes
+        if (!isSameOrigin(request)) {
+          return forbiddenResponse()
+        }
         try {
           const { getMigramarRows } = await import('server/api/migramar.server')
           const rows = await getMigramarRows()

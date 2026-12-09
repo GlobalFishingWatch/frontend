@@ -20,6 +20,10 @@ export const Route = createFileRoute('/api/ocean-areas/name')({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
+        const { isSameOrigin, forbiddenResponse } = await import('server/api/utils/request')
+        if (!isSameOrigin(request)) {
+          return forbiddenResponse()
+        }
         const body = await request.json().catch(() => ({}))
         const { latitude, longitude, zoom, locale, combineWithEEZ }: GetOceanAreaNameRequest =
           body || {}

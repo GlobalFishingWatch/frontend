@@ -56,7 +56,12 @@ export type MigramarApiResponse = MigramarRow[] | { success: false; message: str
 export const Route = createFileRoute('/api/migramar/$areaId')({
   server: {
     handlers: {
-      GET: async ({ params }: { request: Request; params: { areaId: string } }) => {
+      GET: async ({ request, params }: { request: Request; params: { areaId: string } }) => {
+        const { isSameOrigin, forbiddenResponse } = await import('server/api/utils/request')
+        // Only the platform frontend reads these routes
+        if (!isSameOrigin(request)) {
+          return forbiddenResponse()
+        }
         const { areaId } = params
 
         try {

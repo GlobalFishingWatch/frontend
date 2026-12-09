@@ -28,18 +28,16 @@ export type MigramarOptionsApiResponse =
 export const Route = createFileRoute('/api/migramar/options')({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }: { request: Request }) => {
+        const { isSameOrigin, forbiddenResponse } = await import('server/api/utils/request')
+        // Only the platform frontend reads these routes
+        if (!isSameOrigin(request)) {
+          return forbiddenResponse()
+        }
         try {
-          const { loadSpreadsheetDoc } = await import('server/api/utils/spreadsheets')
-          const { serverEnv } = await import('server/env.server')
-          const doc = await loadSpreadsheetDoc(serverEnv.MIGRAMAR_SPREADSHEET_ID)
-
-          const [speciesSheet, indicatorsSheet] = [
-            doc.sheetsByTitle['species'],
-            doc.sheetsByTitle['indicators'],
-          ]
-
-          if (!speciesSheet || !indicatorsSheet) {
+          const { getMigramarOptions } = await import('server/api/migramar.server')
+          const options = await getMigramarOptions()
+          if (!options) {
             return Response.json(
               {
                 success: false,
@@ -48,20 +46,7 @@ export const Route = createFileRoute('/api/migramar/options')({
               { status: 500 }
             )
           }
-
-          const [speciesRows, indicatorsRows] = await Promise.all([
-            speciesSheet.getRows(),
-            indicatorsSheet.getRows(),
-          ])
-
-          return Response.json({
-            species: speciesRows
-              .map((row) => row.toObject() as MigramarSpecies)
-              .sort((a, b) => a.label_en.localeCompare(b.label_en)),
-            indicators: indicatorsRows
-              .map((row) => row.toObject() as MigramarIndicator)
-              .sort((a, b) => a.label_en_long.localeCompare(b.label_en_long)),
-          } satisfies MigramarOptionsApiResponse)
+          return Response.json(options satisfies MigramarOptionsApiResponse)
         } catch (error: any) {
           console.error('Migramar options API error:', error.message)
           return Response.json(
