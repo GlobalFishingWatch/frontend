@@ -1,7 +1,5 @@
-/* eslint-disable jsx-a11y/no-noninteractive-element-to-interactive-role */
-
 import type { ReactNode } from 'react'
-import React from 'react'
+import React, { useId } from 'react'
 import cx from 'classnames'
 
 import { Icon } from '../icon'
@@ -35,6 +33,7 @@ export function Checkbox(props: CheckboxProps) {
     containerClassName,
     labelClassname,
   } = props
+  const id = useId()
   return (
     <Tooltip content={tooltip as React.ReactNode} placement={tooltipPlacement}>
       <div
@@ -45,6 +44,7 @@ export function Checkbox(props: CheckboxProps) {
         )}
       >
         <button
+          id={id}
           type="button"
           role="checkbox"
           aria-checked={active}
@@ -56,9 +56,9 @@ export function Checkbox(props: CheckboxProps) {
           <span className={styles.nib}>{active && <Icon icon="tick" />}</span>
         </button>
         {label && (
+          // A native label clicks the button for us and gives it its accessible name
           <label
-            role="button"
-            onClick={onClick}
+            htmlFor={id}
             className={cx(styles.Label, { [styles.active]: active }, labelClassname)}
           >
             {label}

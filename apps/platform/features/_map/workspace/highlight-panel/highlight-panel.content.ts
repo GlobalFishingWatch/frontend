@@ -39,7 +39,6 @@ const HIGHLIGHT_POPUP_KEY = 'HighlightPopup'
 // const NEXT_YEAR = Date.now() + 1000 * 60 * 60 * 24 * 365
 const BASE_HIGHLIGHT_CONFIG = {
   localStorageKey: HIGHLIGHT_POPUP_KEY,
-  delayed: 1000,
 }
 // To display a new highlight popup, just add a HighlightPanelConfig element to this array.
 // It's important to define a unique dataviewInstanceId and the releaseDateTimestamp
@@ -48,7 +47,7 @@ const HIGHLIGHT_CONFIGS: HighlightPanelConfig[] = [
   {
     ...BASE_HIGHLIGHT_CONFIG,
     dataviewInstanceId: SENTINEL2_DATAVIEW_INSTANCE_ID,
-    releaseDateTimestamp: Date.parse('2025-07-10T18:00:00:00Z'),
+    releaseDateTimestamp: Date.parse('2025-07-10T18:00:00Z'),
     imageUrl: `${PATH_BASENAME}/images/highlighted-popup/sentinel2.jpg`,
     learnMoreUrl:
       'https://globalfishingwatch.org/article/ai-breakthrough-ocean-monitoring-satellite-imagery-unprecedented-view-global-vessel-activity/',

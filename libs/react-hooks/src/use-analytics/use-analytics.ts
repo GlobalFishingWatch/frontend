@@ -88,6 +88,8 @@ export type useAnalyticsParams = {
   googleMeasurementId?: string
   googleTagManagerId?: string
   gtagUrl?: string
+  /** Schedules `init` and returns a cancel function; the app decides when GA/GTM may load */
+  deferInit: (init: () => void) => () => void
 }
 
 export const useAnalyticsInit = ({
@@ -95,6 +97,7 @@ export const useAnalyticsInit = ({
   googleMeasurementId,
   googleTagManagerId,
   gtagUrl = 'https://www.googletagmanager.com/gtm.js',
+  deferInit,
 }: useAnalyticsParams) => {
   const [initialized, setInitialized] = useState(false)
   const { config, initGtagOptions }: { config: InitOptions[]; initGtagOptions: any } =
@@ -134,17 +137,12 @@ export const useAnalyticsInit = ({
         })
         .catch(() => {})
     }
-    const idleId =
-      typeof requestIdleCallback === 'function'
-        ? requestIdleCallback(init, { timeout: 3000 })
-        : undefined
-    const timeoutId = idleId === undefined ? setTimeout(init, 2000) : undefined
+    const cancelInit = deferInit(init)
     return () => {
       cancelled = true
-      if (idleId !== undefined) cancelIdleCallback(idleId)
-      if (timeoutId !== undefined) clearTimeout(timeoutId)
+      cancelInit()
     }
-  }, [config, initGtagOptions])
+  }, [config, initGtagOptions, deferInit])
 
   return useMemo(() => {
     return {

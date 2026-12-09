@@ -21,8 +21,9 @@ export type BathymetryLabelFeature = Feature<
 
 export type BathymetryTileFeature = BathymetryContourFeature | BathymetryLabelFeature
 
-export type BathymetryContourPickingObject = DeckPickingObject<{
-  properties: { elevation: number }
-}>
+export type BathymetryContourPickingObject = DeckPickingObject<
+  { properties: { elevation: number } },
+  'bathymetry-contour'
+>
 
 export type BathymetryContourPickingInfo = PickingInfo<BathymetryContourPickingObject>

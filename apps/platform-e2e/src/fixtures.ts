@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/rules-of-hooks -- Playwright fixture `use`, not a React hook */
+/* eslint-disable @eslint-react/rules-of-hooks -- Playwright fixture `use`, not a React hook */
 import { test as base } from 'playwright/test'
 
 import { setLowResActivityTiles } from './helpers/map'
@@ -8,14 +8,14 @@ import { LoginPage } from './pages/LoginPage'
 import { MapPage } from './pages/MapPage'
 import { ReportPage } from './pages/ReportPage'
 import { SearchPage } from './pages/SearchPage'
-import { VesselProfilePage } from './pages/VesselProfilePage'
+import { WorkspacePage } from './pages/WorkspacePage'
 
 export const test = base.extend<{
   loginPage: LoginPage
   mapPage: MapPage
   reportPage: ReportPage
   searchPage: SearchPage
-  vesselProfilePage: VesselProfilePage
+  workspacePage: WorkspacePage
   welcomePopupsDisabled: void
   lowResActivityTiles: void
   userResourcesCleanup: void
@@ -67,8 +67,8 @@ export const test = base.extend<{
   searchPage: async ({ page }, use) => {
     await use(new SearchPage(page))
   },
-  vesselProfilePage: async ({ page }, use) => {
-    await use(new VesselProfilePage(page))
+  workspacePage: async ({ page }, use) => {
+    await use(new WorkspacePage(page))
   },
 })
 

@@ -163,7 +163,7 @@ const VesselAreas = ({ updateAreaLayersVisibility }: VesselAreasProps) => {
         action: `click_${option.id}_areas_tab`,
       })
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
     [updateAreaLayersVisibility]
   )
 
@@ -271,7 +271,7 @@ const VesselAreas = ({ updateAreaLayersVisibility }: VesselAreasProps) => {
                           {t((t) => (t.event as any)[key], {
                             defaultValue: key,
                             count: value as number,
-                          } as any)}
+                          })}
                           : <I18nNumber number={value} />
                         </p>
                       )

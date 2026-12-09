@@ -11,7 +11,7 @@ import type { VesselEvent } from 'features/_vessels/vessel/vessel.types'
 import { useReplaceQueryParams } from 'router/routes.hook'
 import type { Bbox } from 'types'
 
-export function useVesselEventBounds(vesselLayer: DeckLayerAtom<VesselLayer>) {
+export function useVesselEventBounds(vesselLayer: DeckLayerAtom<VesselLayer> | undefined) {
   const isSmallScreen = useSmallScreen()
   const fitMapBounds = useMapFitBounds()
   const { replaceQueryParams } = useReplaceQueryParams()

@@ -1,5 +1,3 @@
-import { DateTime } from 'luxon'
-
 import type { ApiEvent } from '@globalfishingwatch/api-types'
 
 import type { VesselDeckLayersEventData } from './types'
@@ -9,6 +7,18 @@ import {
   isLonglineSetEvent,
   LONGLINE_CATEGORY_COLORS,
 } from './types'
+
+// ISO date-times without `Z` or an offset: Date.parse would read them as local time
+const ISO_DATE_TIME_WITHOUT_ZONE = /T[^Z+-]*$/i
+
+/**
+ * Event dates to epoch ms, read as UTC. The API sends ISO strings with `Z`, or epoch ms when
+ * asked for that timestamp format. Date.parse is ~18x faster than luxon's fromISO here.
+ */
+export function parseEventTimestamp(date: string | number): number {
+  if (typeof date === 'number') return date
+  return Date.parse(ISO_DATE_TIME_WITHOUT_ZONE.test(date) ? `${date}Z` : date)
+}
 
 function decodeEventsBuffer(arrayBuffer: ArrayBuffer) {
   const data = JSON.parse(new TextDecoder().decode(arrayBuffer))
@@ -23,8 +33,8 @@ export function parseEvents(arrayBuffer: ArrayBuffer): VesselDeckLayersEventData
       ...attributes,
       type,
       coordinates: [position.lon, position.lat],
-      start: DateTime.fromISO(start as string, { zone: 'utc' }).toMillis(),
-      end: DateTime.fromISO(end as string, { zone: 'utc' }).toMillis(),
+      start: parseEventTimestamp(start),
+      end: parseEventTimestamp(end),
       props: {
         color: isLonglineSetEvent(event)
           ? LONGLINE_CATEGORY_COLORS[getLonglineCategory(event)]

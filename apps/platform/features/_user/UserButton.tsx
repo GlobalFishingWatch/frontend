@@ -117,7 +117,7 @@ const UserButton = ({
         className={cx(styles.saveIcon, { [styles.animating]: isAnimating })}
         onAnimationEnd={() => setIsAnimating(false)}
       >
-        <IconButton icon="workspace" type="map-tool" />
+        <IconButton icon="workspace" type="map-tool" tabIndex={-1} />
       </span>
     </div>
   )

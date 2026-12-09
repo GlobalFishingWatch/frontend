@@ -1,4 +1,4 @@
-import type { Viewport } from '@deck.gl/core'
+import type { PickingInfo, Viewport } from '@deck.gl/core'
 import type { _Tile2DHeader as Tile2DHeader } from '@deck.gl/geo-layers'
 
 import type { Bounds } from '@globalfishingwatch/data-transforms'
@@ -6,9 +6,15 @@ import { isFeatureInBounds } from '@globalfishingwatch/data-transforms'
 import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 import { assignFourwingsFeaturesByteLength } from '@globalfishingwatch/deck-loaders'
 
+import { getViewportBounds } from '#layers/_shared/tiles.utils'
+import type {
+  FourwingsHeatmapLayerProps,
+  FourwingsHeatmapPickingInfo,
+  FourwingsHeatmapPickingObject,
+} from '#layers/fourwings/heatmap/fourwings-heatmap.types'
 import { FourwingsAggregationOperation } from '#layers/fourwings/heatmap/fourwings-heatmap.types'
 import {
-  aggregateSublayerValues,
+  aggregateCellWindow,
   getCellValuesFrameRange,
   isSublayerValueVisible,
 } from '#layers/fourwings/heatmap/fourwings-heatmap.utils'
@@ -17,7 +23,8 @@ import {
   MAX_POSITIONS_PER_TILE_SUPPORTED,
   MAX_POSITIONS_PER_TILE_VISUALIZED,
 } from './fourwings.config'
-import type { FourwingsDeckSublayer } from './fourwings.types'
+import type { FourwingsDeckSublayer, FourwingsDeckVectorSublayer } from './fourwings.types'
+import { getIntervalFrames } from './fourwings.utils'
 
 /** Reused for stale/aborted tile loads so Tileset2D always sees a finite byteLength. */
 export const EMPTY_FOURWINGS_TILE_DATA = assignFourwingsFeaturesByteLength([])
@@ -104,18 +111,16 @@ export function isTilePositionsOverLimit({
       if (!sublayerValues) {
         continue
       }
-      const [from, to] = getCellValuesFrameRange({
+      const [from, frameRangeTo] = getCellValuesFrameRange({
         valuesLength: sublayerValues.length,
         startFrame,
         endFrame,
         startOffset: feature.properties.startOffsets?.[sublayerIndex] ?? 0,
       })
-      let cellSum = 0
-      for (let i = from; i < to; i++) {
-        if (sublayerValues[i]) {
-          cellSum += sublayerValues[i]
-        }
-      }
+      // a single-frame window past the last value would read beyond the running totals
+      const to = Math.min(frameRangeTo, sublayerValues.length)
+      const cellSum =
+        aggregateCellWindow({ cell: feature.properties, sublayerIndex, from, to }) ?? 0
       tileSum += cellSum
       if (!isInBounds) {
         continue
@@ -127,7 +132,13 @@ export function isTilePositionsOverLimit({
         const cellValue =
           aggregationOperation === FourwingsAggregationOperation.Sum
             ? cellSum
-            : aggregateSublayerValues(sublayerValues.slice(from, to), aggregationOperation)
+            : aggregateCellWindow({
+                cell: feature.properties,
+                sublayerIndex,
+                from,
+                to,
+                aggregationOperation,
+              })
         if (!isSublayerValueVisible(cellValue, sublayer)) {
           continue
         }
@@ -157,9 +168,7 @@ export function getAreTilePositionsAvailable({
     maxPositions?: number
     maxSupportedPositions?: number
   }) {
-  const [west, north] = viewport.unproject([0, 0])
-  const [east, south] = viewport.unproject([viewport.width, viewport.height])
-  const bounds = { north, south, west, east }
+  const bounds = getViewportBounds(viewport)
 
   return !tilesData.some((tileData) =>
     isTilePositionsOverLimit({
@@ -173,4 +182,98 @@ export function getAreTilePositionsAvailable({
       aggregationOperation,
     })
   )
+}
+
+type CacheKeySublayer = Partial<
+  Pick<FourwingsDeckSublayer, 'id' | 'datasets' | 'filter' | 'vesselGroups' | 'vesselGroupsLength'>
+>
+
+/** Everything about the sublayers that changes the tile request, so a change refetches the tiles */
+export function getSublayersCacheKey(
+  sublayers?: (CacheKeySublayer | FourwingsDeckVectorSublayer)[]
+): string {
+  const list = (sublayers || []) as CacheKeySublayer[]
+  return [
+    list.map((s) => s.id).join(','),
+    list.flatMap((s) => s.datasets || []).join(','),
+    list.flatMap((s) => s.filter || []).join(','),
+    list.map((s) => s.vesselGroups || []).join(','),
+    list.map((s) => s.vesselGroupsLength || []).join(','),
+  ].join('-')
+}
+
+/** What a per-tile cell layer (heatmap, footprint, vectors) needs to place its frames and picks */
+type CellLayerProps = Pick<
+  FourwingsHeatmapLayerProps,
+  | 'id'
+  | 'tile'
+  | 'startTime'
+  | 'endTime'
+  | 'availableIntervals'
+  | 'tilesCache'
+  | 'category'
+  | 'subcategory'
+> & { sublayers?: FourwingsDeckSublayer[] | FourwingsDeckVectorSublayer[] }
+
+/** Interval and frames of the time range, counted from the start of the tile's loaded chunk */
+export function getCellLayerFrames({
+  startTime,
+  endTime,
+  availableIntervals,
+  tilesCache,
+}: CellLayerProps) {
+  return getIntervalFrames({
+    startTime,
+    endTime,
+    availableIntervals,
+    bufferedStart: tilesCache.bufferedStart,
+  })
+}
+
+/**
+ * Picking info of a per-tile cell layer: the picked cell, plus each sublayer with its value.
+ * Drops the object when no sublayer value is visible. `object` overrides the shared fields.
+ */
+export function getCellPickingInfo({
+  info,
+  props,
+  layerId,
+  object: overrides,
+  isValueVisible = isSublayerValueVisible,
+}: {
+  info: PickingInfo<FourwingsFeature>
+  props: CellLayerProps
+  layerId: string
+  object?: Partial<FourwingsHeatmapPickingObject>
+  isValueVisible?: (value: number | undefined, sublayer: FourwingsDeckSublayer) => boolean
+}): FourwingsHeatmapPickingInfo {
+  const { id, tile, startTime, endTime, category, subcategory, sublayers } = props
+  const object: FourwingsHeatmapPickingObject = {
+    ...(info.object || ({} as FourwingsFeature)),
+    kind: 'fourwings-cell',
+    layerId,
+    id,
+    title: id,
+    tile: tile.index,
+    category,
+    subcategory,
+    // the picking type only knows activity sublayers; vector ones lack `visible` and `colorRamp`
+    sublayers: sublayers as FourwingsDeckSublayer[],
+    startTime,
+    endTime,
+    interval: getCellLayerFrames(props).interval,
+    ...overrides,
+  }
+  if (info.object) {
+    object.sublayers = object.sublayers?.map((sublayer, i) => ({
+      ...sublayer,
+      value: info.object?.aggregatedValues?.[i],
+    }))
+    // the accessors overwrite aggregatedValues in place on the next timebar step
+    object.aggregatedValues = info.object.aggregatedValues?.slice()
+    if (!object.sublayers?.some((sublayer) => isValueVisible(sublayer.value, sublayer))) {
+      return { ...info, object: undefined }
+    }
+  }
+  return { ...info, object }
 }

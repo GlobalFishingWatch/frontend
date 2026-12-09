@@ -10,6 +10,30 @@
   "enabledPlugins": {
     "nx@nx-claude-plugins": true
   },
+  "permissions": {
+    "deny": [
+      "Edit(/apps/platform/public/locales/en/**)",
+      "Edit(/apps/platform/public/locales/es/**)",
+      "Edit(/apps/platform/public/locales/fr/**)",
+      "Edit(/apps/platform/public/locales/id/**)",
+      "Edit(/apps/platform/public/locales/pt/**)",
+      "Edit(/apps/platform/public/locales/val/**)",
+      "Edit(/.claude/skills/modern-web-guidance/SKILL.md)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/typecheck-on-stop.sh",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  },
   "sandbox": {
     "filesystem": {
       "allowRead": ["/tmp/.nx", "~/.nx"],

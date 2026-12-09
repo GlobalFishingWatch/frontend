@@ -8,8 +8,7 @@ import {
   isHeatmapVectorsDataview,
   type UrlDataviewInstance,
 } from '@globalfishingwatch/dataviews-client'
-import { useGetDeckLayer, useGetDeckLayerLegend } from '@globalfishingwatch/deck-layer-composer'
-import type { FourwingsLayer } from '@globalfishingwatch/deck-layers'
+import { useEnvironmentLayer, useGetDeckLayerLegend } from '@globalfishingwatch/deck-layer-composer'
 import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 import { useDebounce } from '@globalfishingwatch/react-hooks'
 
@@ -85,7 +84,7 @@ export const useDataviewHistogram = (
 ) => {
   const { bounds } = useMapBounds()
   const deboncedBounds = useDebounce(bounds, 1000)
-  const layer = useGetDeckLayer<FourwingsLayer>(useDataviewLayerId(dataview))
+  const layer = useEnvironmentLayer(useDataviewLayerId(dataview))
   const sourcesLoaded = layer?.loaded
   const isHeatmapVector = isHeatmapVectorsDataview(dataview)
   const sublayerIndex = layer?.instance?.props?.sublayers?.findIndex((s) => s.id === dataview.id)
@@ -132,10 +131,11 @@ export const useDataviewHistogram = (
   )
   useEffect(() => {
     if (sourcesLoaded) {
-      const features = layer.instance?.getViewportData?.() as FourwingsFeature[]
+      const { instance } = layer
+      const features = instance.getViewportCells()
       updateHistogram(features)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [sourcesLoaded, deboncedBounds, updateHistogram])
 
   return { histogram, loading: !sourcesLoaded }

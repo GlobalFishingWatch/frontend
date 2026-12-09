@@ -1,5 +1,5 @@
 import type { ColorRampsIds } from '#config/colorRamps.config'
-import type { DeckLayerProps, DeckPickingObject } from '#types'
+import type { DeckLayerProps } from '#types'
 
 import type {
   FourwingsHeatmapPickingInfo,
@@ -90,6 +90,4 @@ export type BaseFourwingsLayerProps = DeckLayerProps<{
 }>
 
 export type FourwingsPickingInfo = FourwingsHeatmapPickingInfo | FourwingsPositionsPickingInfo
-export type FourwingsPickingObject = DeckPickingObject<
-  FourwingsHeatmapPickingObject | FourwingsPositionsPickingObject
->
+export type FourwingsPickingObject = FourwingsHeatmapPickingObject | FourwingsPositionsPickingObject

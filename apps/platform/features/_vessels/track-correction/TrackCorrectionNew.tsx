@@ -102,6 +102,10 @@ const TrackCorrectionNew = () => {
           endTime: getUTCDateTime(trackCorrectionTimerange.end).toMillis(),
         })
 
+        if (!trackCorrectionSegments) {
+          throw new Error('The vessel track is not loaded')
+        }
+
         const middlePoint = centerOfMass({
           type: 'FeatureCollection',
           features: trackCorrectionSegments.flatMap((segment) =>

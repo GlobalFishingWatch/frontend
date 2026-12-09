@@ -34,5 +34,5 @@ export type RulersLayerProps = GeoJsonLayerProps & {
 }
 
 export type RulerFeature = Feature<Point, RulerPointProperties>
-export type RulerPickingObject = DeckPickingObject<RulerFeature>
+export type RulerPickingObject = DeckPickingObject<RulerFeature, 'ruler'>
 export type RulerPickingInfo = PickingInfo<RulerPickingObject, { tile?: Tile2DHeader }>

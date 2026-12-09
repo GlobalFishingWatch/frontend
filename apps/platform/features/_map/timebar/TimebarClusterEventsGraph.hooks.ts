@@ -4,9 +4,8 @@ import { useSelector } from 'react-redux'
 import { getUTCDate } from '@globalfishingwatch/data-transforms'
 import {
   getAvailableIntervalsInDataviews,
-  useGetDeckLayers,
+  useFourwingsClustersLayers,
 } from '@globalfishingwatch/deck-layer-composer'
-import type { FourwingsClustersLayer } from '@globalfishingwatch/deck-layers'
 import { getFourwingsChunk } from '@globalfishingwatch/deck-layers'
 import type { FourwingsPointFeature } from '@globalfishingwatch/deck-loaders'
 import { FOURWINGS_REAL_TIME_INTERVALS } from '@globalfishingwatch/deck-loaders'
@@ -34,7 +33,7 @@ export const useClusterEventsGraph = () => {
   const start = getUTCDate(rangeStart).getTime()
   const end = getUTCDate(rangeEnd).getTime()
   const dataviewIds = useMemo(() => dataviews?.map(({ id }) => id), [dataviews])
-  const clusterEventsLayers = useGetDeckLayers<FourwingsClustersLayer>(dataviewIds)
+  const clusterEventsLayers = useFourwingsClustersLayers(dataviewIds)
   const availableIntervals = isRealTimeMode
     ? FOURWINGS_REAL_TIME_INTERVALS
     : getAvailableIntervalsInDataviews(dataviews)
@@ -94,7 +93,7 @@ export const useClusterEventsGraph = () => {
     }
     // Chunk bounds only move when the playhead crosses a chunk, so playback frames
     // don't recompute identical graph data 60 times per second.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [
     loaded,
     instances,

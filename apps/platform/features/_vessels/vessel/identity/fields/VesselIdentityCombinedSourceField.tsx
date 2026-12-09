@@ -1,4 +1,4 @@
-/* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
+/* eslint-disable jsx-a11y-x/no-noninteractive-element-interactions */
 import { Fragment, useCallback, useState } from 'react'
 import { useSelector } from 'react-redux'
 

@@ -128,7 +128,7 @@ export function Timebar({
   // Notify once on mount (preserves the class componentDidMount behavior).
   useEffect(() => {
     notifyChange(start, end, EVENT_SOURCE.MOUNT)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [])
 
   const value = useMemo<TimebarContextProps>(
@@ -170,6 +170,7 @@ export function Timebar({
         <div
           role="button"
           tabIndex={0}
+          aria-label="Resize timebar"
           className={cx(styles.timebarResizer, { [styles.resizing]: isDragging })}
           onMouseDown={onResizerMouseDown}
         />

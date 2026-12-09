@@ -2,10 +2,12 @@ import { TileLayer } from '@deck.gl/geo-layers'
 import { testLayer } from '@deck.gl/test-utils/vitest'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
+import { getFourwingsCellTotals, getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
+
+import { getFourwingsChunk, getIntervalFrames } from '#layers/fourwings/fourwings.utils'
 
 import { FourwingsComparisonMode } from './fourwings-heatmap.types'
-import { getFourwingsChunk, getIntervalFrames, getTileDataCache } from './fourwings-heatmap.utils'
+import { getTileDataCache } from './fourwings-heatmap.utils'
 import { FourwingsHeatmapTileLayer } from './FourwingsHeatmapTileLayer'
 
 const startTime = Date.UTC(2023, 0, 1)
@@ -45,7 +47,7 @@ const makeLayer = (props: Record<string, unknown> = {}) => {
     tilesCacheUpdateTimeout: null,
     tilesCache: getTileDataCache({ zoom: 0, startTime, endTime }),
     colorRanges: [],
-  } as any
+  }
   layer.state.colorRanges = layer._getColorRanges()
   return layer
 }
@@ -59,8 +61,7 @@ const { startFrame } = getIntervalFrames({
 const feature = (values: number[][]) =>
   ({
     properties: {
-      values,
-      initialValues: {},
+      ...getFourwingsCellTotals(values),
       startOffsets: values.map(() => startFrame),
     },
   }) as any
@@ -303,7 +304,7 @@ describe('FourwingsHeatmapTileLayer', () => {
             props: baseProps,
             onAfterUpdate: ({ layer, subLayer }) => {
               expect(subLayer).toBeInstanceOf(TileLayer)
-              const heatmapLayer = layer as FourwingsHeatmapTileLayer
+              const heatmapLayer = layer
               expect(heatmapLayer.state.tilesCache.interval).toBeDefined()
               expect(heatmapLayer.getColorRange()).toHaveLength(2)
               expect(heatmapLayer.getError()).toBe('')
@@ -317,7 +318,7 @@ describe('FourwingsHeatmapTileLayer', () => {
               compareEnd: Date.UTC(2022, 5, 1),
             },
             onAfterUpdate: ({ layer }) => {
-              const heatmapLayer = layer as FourwingsHeatmapTileLayer
+              const heatmapLayer = layer
               expect(heatmapLayer.getColorRange()).toHaveLength(1)
               expect(heatmapLayer.getFourwingsLayers()).toHaveLength(2)
             },

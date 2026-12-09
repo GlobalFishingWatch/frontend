@@ -224,7 +224,8 @@ export const getFourwingsTimeseriesStats = ({
       // The API already aggregated time away, so a static cell holds a single value
       // and it is the one the filter runs on
       const allValues = (features[0].contained as FourwingsFeature[])
-        .flatMap((f) => f.properties?.values?.[0] ?? [])
+        // Array.from: flatMap only flattens plain arrays, and the values are Float32Arrays
+        .flatMap((f) => Array.from(f.properties?.values?.[0] ?? []))
         .filter((value) => !hasVisibleValuesFilter || isSublayerValueVisible(value, sublayer))
       if (allValues.length > 0) {
         return {
@@ -244,24 +245,26 @@ export const getFourwingsTimeseriesStats = ({
       bufferedStart: chunk.bufferedStart,
     })
     const allValues = (features[0].contained as FourwingsFeature[]).flatMap((f) => {
-      const values = sliceCellValues({
-        values: f.properties.values?.[0] || [0],
-        startFrame,
-        endFrame,
-        startOffset: f.properties.startOffsets?.[0] || 0,
-      })
-      if (!values?.length) {
+      // NaN frames hold no data. Array.from: flatMap only flattens plain arrays
+      const values = Array.from(
+        sliceCellValues({
+          values: f.properties.values?.[0] || [0],
+          startFrame,
+          endFrame,
+          startOffset: f.properties.startOffsets?.[0] || 0,
+        })
+      ).filter((value) => !Number.isNaN(value))
+      if (!values.length) {
         return []
       }
       if (!hasVisibleValuesFilter) {
         return values
       }
       const [aggregatedValue] = aggregateCell({
-        cellValues: f.properties.values,
+        cell: f.properties,
         startFrame,
         endFrame,
         aggregationOperation: instance.getAggregationOperation(),
-        cellStartOffsets: f.properties.startOffsets,
       })
       return isSublayerValueVisible(aggregatedValue, sublayer) ? values : []
     })

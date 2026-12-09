@@ -215,7 +215,10 @@ const ReportActivityDatasetComparisonGraph = ({
             scale="linear"
             interval="preserveEnd"
             tickFormatter={tickFormatter}
-            tick={{ style: { fill: leftAxisColor, stroke: leftAxisColor, strokeWidth: 0.5 } }}
+            tick={{
+              className: 'custom-tick-fill',
+              style: { fill: leftAxisColor, stroke: leftAxisColor, strokeWidth: 0.5 },
+            }}
             axisLine={{ stroke: leftAxisColor }}
             tickLine={false}
             orientation="left"
@@ -233,7 +236,10 @@ const ReportActivityDatasetComparisonGraph = ({
               scale="linear"
               interval="preserveEnd"
               tickFormatter={tickFormatter}
-              tick={{ style: { fill: rightAxisColor, stroke: rightAxisColor, strokeWidth: 0.5 } }}
+              tick={{
+                className: 'custom-tick-fill',
+                style: { fill: rightAxisColor, stroke: rightAxisColor, strokeWidth: 0.5 },
+              }}
               axisLine={{ stroke: rightAxisColor }}
               tickLine={false}
               orientation="right"

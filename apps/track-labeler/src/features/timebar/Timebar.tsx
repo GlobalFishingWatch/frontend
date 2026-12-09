@@ -1,4 +1,4 @@
-import React, { createRef, Fragment, memo, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Hotkeys from 'react-hot-keys'
 import { useSelector } from 'react-redux'
 import type { NumberValue } from 'd3-scale'
@@ -112,7 +112,7 @@ const TimebarWrapper = () => {
     [debouncedDispatchTimerange]
   )
 
-  const myRef = createRef<any>()
+  const myRef = useRef<any>(null)
   const { minSpeed, maxSpeed } = useSelector(selectFilteredSpeed)
   const { minElevation, maxElevation } = useSelector(selectFilteredElevation)
   const { minDistanceFromPort, maxDistanceFromPort } = useSelector(selectFilteredDistanceFromPort)

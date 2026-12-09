@@ -248,7 +248,7 @@ export const TimebarHighlighter = ({
       {tooltipContainer !== null &&
         showTooltip &&
         createPortal(
-          // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- click only stops propagation, no interactive semantics
+          // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- click only stops propagation, no interactive semantics
           <div
             data-testid="timebar-highlighter"
             className={cx(styles.tooltipContainer, {

@@ -35,7 +35,7 @@ export const useTimebarTracksGraphExtent = () => {
       extent(vesselExtents),
       vesselsTimebarGraph
     ) as VesselTrackGraphExtent
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [areAllVesselsLoaded, vesselsHash, vesselsTimebarGraph])
 }
 

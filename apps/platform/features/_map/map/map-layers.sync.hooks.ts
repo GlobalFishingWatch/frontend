@@ -111,7 +111,7 @@ export const useSyncMapHighlights = () => {
   const clickedEvent = useSelector(selectClickedEvent)
   const highlightedFeatures = useMemoCompare(
     [
-      ...((clickedEvent?.features ?? []) as DeckLayerPickingObject[]),
+      ...(clickedEvent?.features ?? []),
       ...(useMapHoverInteraction()?.features ?? EMPTY_HOVER_FEATURES),
     ],
     (previousFeatures, nextFeatures) => {

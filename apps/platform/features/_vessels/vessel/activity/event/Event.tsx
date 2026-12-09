@@ -79,7 +79,7 @@ const Event = (props: EventProps) => {
         { [styles.expanded]: expanded }
       )}
       {...(testId && { 'data-test': testId })}
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role
+      // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-to-interactive-role
       role="button"
       onClick={handleClick}
       onMouseEnter={handleMouseEnter}

@@ -34,7 +34,7 @@ const RelatedVessel = ({
   const lengthComparison = isWorkspaceVesselLocation ? 25 : 35
   const tooltip =
     fullLabel?.length > lengthComparison
-      ? [fullLabel, <br />, t((t) => t.vessel.clickToSeeMore)]
+      ? [fullLabel, <br key="br" />, t((t) => t.vessel.clickToSeeMore)]
       : ''
 
   return (

@@ -29,6 +29,9 @@ export default function ReportActivityBeforeAfter() {
     onDurationTypeSelect,
     durationTypeOption,
     durationTypeOptions,
+    durationValue,
+    onDurationBlur,
+    onDurationKeyDown,
     MIN_DATE,
     MAX_DATE,
   } = useReportTimeCompareConnect('beforeAfter')
@@ -96,9 +99,11 @@ export default function ReportActivityBeforeAfter() {
       <div className={styles.durationWrapper}>
         <InputText
           label={t((t) => t.analysis.periodComparisonDuration)}
-          value={timeComparison?.duration}
+          value={durationValue}
           type="number"
           onChange={trackAndChangeDuration}
+          onBlur={onDurationBlur}
+          onKeyDown={onDurationKeyDown}
           className={styles.duration}
           min={1}
           max={

@@ -17,7 +17,6 @@ export declare module 'i18next' {
     defaultNS: typeof DEFAULT_NAMESPACE
     fallbackLng: typeof FALLBACK_LNG
     resources: Resources
-    allowObjectInHTMLChildren: true
     // Keeps large translation sets from slowing IDE/tsc (i18next typescript docs)
     enableSelector: 'optimize'
   }

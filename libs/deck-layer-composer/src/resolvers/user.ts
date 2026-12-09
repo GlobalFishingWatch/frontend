@@ -10,7 +10,6 @@ import {
 import { getDatasetRangeSteps } from '@globalfishingwatch/datasets-client/datasets.ranges'
 import type {
   BaseUserLayerProps,
-  DeckLayerProps,
   DeckLayerSubcategory,
   UserPointsLayerProps,
   UserPolygonsLayerProps,
@@ -143,10 +142,10 @@ export const resolveDeckUserLayerProps: DeckResolverFunction<
 
   const baseDataset = dataview.datasets?.find((d) => d.id === dataview.config?.layers?.[0]?.dataset)
   if (!baseDataset) {
-    return { ...baseLayerProps, layers: [] } as DeckLayerProps<BaseUserLayerProps>
+    return { ...baseLayerProps, layers: [] }
   }
 
-  const timeFilters = getUserContextTimeFilterProps({ dataset: baseDataset!, start, end })
+  const timeFilters = getUserContextTimeFilterProps({ dataset: baseDataset, start, end })
   if (baseDataset?.source === DRAW_DATASET_SOURCE) {
     const geometryType = getDatasetConfigurationProperty({
       dataset: baseDataset,
@@ -227,7 +226,7 @@ export const resolveDeckUserLayerProps: DeckResolverFunction<
     layers,
     ...(timeFilters || {}),
     ...(dataview.config?.maxZoom && { maxZoom: dataview.config.maxZoom }),
-  } as DeckLayerProps<BaseUserLayerProps>
+  }
 }
 
 export const resolveDeckUserContextLayerProps: DeckResolverFunction<

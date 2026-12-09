@@ -3,7 +3,7 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     // Resolve @globalfishingwatch/* to lib src, not dist/*.d.ts.
-    // See .claude/memory/platform-dist-workspace-link.md
+    // See .claude/rules/workspace/platform-dist-workspace-link.md
     "customConditions": ["development"],
     "jsx": "react-jsx",
     "strict": true,

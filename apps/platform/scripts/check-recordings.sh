@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fails when a recorded API response (apps/platform/test/fixtures/api/recorded) holds data that
-# must never be committed. Run by the daily recording job before it opens its PR, and by
+# must never be committed. Run by the weekly recording job before it opens its PR, and by
 # Integration Tests on every PR, which catches recordings made locally.
 #
 # The recorder already skips private datasets and token requests, and anonymises /auth/me

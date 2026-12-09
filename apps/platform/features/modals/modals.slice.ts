@@ -171,6 +171,8 @@ export const selectEditorMenuOpen = (state: RootState) => state.modals.editor
 export const selectDownloadTrackModalOpen = (state: RootState) => state.modals.downloadTrack
 export const selectOnboardingModalOpen = (state: RootState) => state.modals.onboarding
 export const selectUpdateVideoModalOpen = (state: RootState) => state.modals.updateVideo !== false
+export const selectWelcomeModalsOpen = (state: RootState) =>
+  selectOnboardingModalOpen(state) || selectUpdateVideoModalOpen(state)
 export const selectUpdateVideoWithSound = (state: RootState) =>
   state.modals.updateVideo === 'withSound'
 export const selectBigQueryModalOpen = (state: RootState) => state.modals.bigQuery === 'default'

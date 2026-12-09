@@ -1,6 +1,5 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback } from 'react'
 import type { MapView, ViewStateMap } from '@deck.gl/core'
-import { throttle } from 'es-toolkit'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 
 import { boundsAtom, mapInstanceAtom, viewStateAtom } from 'features/_map/map/map.atoms'
@@ -28,13 +27,14 @@ export const getSafeViewState = (coordinates: Partial<ViewStateMap<MapView>>) =>
   return Object.fromEntries(entries)
 }
 
+// Synchronous on purpose. A throttled or debounced writer can fire a queued (older) viewState
+// after a newer write from another caller and put the old camera back.
 export const useMapSetViewState = () => {
   const setViewState = useSetAtom(viewStateAtom)
-  return useMemo(
-    () =>
-      throttle((coordinates: Partial<ViewStateMap<MapView>>) => {
-        setViewState((prev) => ({ ...prev, ...getSafeViewState(coordinates) }))
-      }, 1),
+  return useCallback(
+    (coordinates: Partial<ViewStateMap<MapView>>) => {
+      setViewState((prev) => ({ ...prev, ...getSafeViewState(coordinates) }))
+    },
     [setViewState]
   )
 }
@@ -44,10 +44,12 @@ export function setMapCoordinates(
   jotaiStore: ReturnType<typeof useStore>,
   coordinates: Partial<ViewStateMap<MapView>>
 ) {
-  if (jotaiStore.get(boundsAtom).isTransitioning) return
-  const viewState = getSafeViewState(coordinates)
-  jotaiStore.set(viewStateAtom, (prev) => ({ ...prev, ...viewState }))
-  jotaiStore.get(mapInstanceAtom)?.setProps({ viewState: viewState as ViewStateMap<MapView> })
+  if (jotaiStore.get(boundsAtom).isTransitioning) {
+    return
+  }
+  jotaiStore.set(viewStateAtom, (prev) => ({ ...prev, ...getSafeViewState(coordinates) }))
+  const viewState = jotaiStore.get(viewStateAtom) as ViewStateMap<MapView>
+  jotaiStore.get(mapInstanceAtom)?.setProps({ viewState })
 }
 
 // Hook to set only the map coordinates (longitude, latitude and zoom)

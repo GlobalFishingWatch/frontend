@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux'
 import { uniq } from 'es-toolkit'
 
 import type { Workspace } from '@globalfishingwatch/api-types'
+import { DEFAULT_WORKSPACE_ID } from '@platform/config/map/workspaces'
 
 import {
   fetchDatasetsByIdsThunk,
@@ -14,7 +15,7 @@ import {
   selectAllDataviews,
 } from 'features/_map/dataviews/dataviews.slice'
 import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
-import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import { selectIsGuestUser, selectUserLogged } from 'features/_user/selectors/user.selectors'
 import { useAppDispatch } from 'features/app/app.hooks'
 import { useReplaceQueryParams } from 'router/routes.hook'
@@ -31,6 +32,7 @@ import {
   isWorkspacePasswordProtected,
   selectWorkspaceCustomStatus,
   selectWorkspaceFetchParams,
+  selectWorkspaceServerRendered,
   selectWorkspaceStatus,
 } from './workspace.selectors'
 import type { FetchWorkspacesThunkParams } from './workspace.slice'
@@ -47,7 +49,7 @@ export const useFitWorkspaceBounds = () => {
   const urlViewport = useSelector(selectUrlViewport)
   const isAreaReportLocation = useSelector(selectIsAnyAreaReportLocation)
   const urlTimeRange = useSelector(selectUrlTimeRange)
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
   const setMapCoordinates = useSetMapCoordinates()
 
   const fitWorkspaceBounds = useCallback(
@@ -126,8 +128,16 @@ export const useEnsureWorkspaceLoad = () => {
     if (shouldFetchWorkspace) {
       fetchWorkspace(workspaceFetchParams)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [shouldFetchWorkspace, fetchParamsKey])
+
+  const serverRendered = useSelector(selectWorkspaceServerRendered)
+  useEffect(() => {
+    if (serverRendered && userLogged) {
+      fetchWorkspace({ workspaceId: DEFAULT_WORKSPACE_ID, isServerRendered: true })
+    }
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
+  }, [serverRendered, userLogged])
 }
 
 export const useEnsureUrlDataviewsLoad = () => {

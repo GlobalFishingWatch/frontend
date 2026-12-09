@@ -1,16 +1,21 @@
 import type { Color } from '@deck.gl/core'
 import type { _TileLoadProps as TileLoadProps } from '@deck.gl/geo-layers'
+import { sum } from 'es-toolkit'
 import { DateTime } from 'luxon'
 import { stringify } from 'qs'
 
 import type {
+  FourwingsCellTotals,
   FourwingsFeature,
   FourwingsInterval,
   TileCell,
 } from '@globalfishingwatch/deck-loaders'
-import { CONFIG_BY_INTERVAL, getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
+import { getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
 
-import { COLOR_RAMP_DEFAULT_NUM_STEPS } from '#config/colorRamps.config'
+import {
+  COLOR_RAMP_BIVARIATE_NUM_STEPS,
+  COLOR_RAMP_DEFAULT_NUM_STEPS,
+} from '#config/colorRamps.config'
 import {
   FOOTPRINT_HIGH_RES_ID,
   HEATMAP_API_TILES_URL,
@@ -22,13 +27,13 @@ import {
 import { getSteps, removeOutliers } from '#layers/fourwings/fourwings.stats'
 import type {
   FourwingsColorDomainWithExtent,
+  FourwingsColorObject,
   FourwingsDeckSublayer,
   FourwingsDeckVectorSublayer,
   FourwingsRampFit,
   FourwingsVisualizationMode,
 } from '#layers/fourwings/fourwings.types'
-import type { GetChunkByIntervalParams } from '#layers/fourwings/fourwings.utils'
-import { getChunkByInterval } from '#layers/fourwings/fourwings.utils'
+import { getFourwingsChunk } from '#layers/fourwings/fourwings.utils'
 import { getUTCDateTime } from '#utils'
 
 import type {
@@ -39,28 +44,30 @@ import type {
   FourwingsHeatmapTilesCache,
   FourwingsIntervalCacheMode,
 } from './fourwings-heatmap.types'
-import { FourwingsAggregationOperation } from './fourwings-heatmap.types'
+import { FourwingsAggregationOperation, FourwingsComparisonMode } from './fourwings-heatmap.types'
 
-/** `undefined` when the slice holds no data. A 0 total is a real total: absent frames travel
- * as the no-data sentinel, which the parser drops, so every number here was measured. */
+/** `undefined` when the slice holds no data (`NaN` or `undefined` entries). A 0 total is a real
+ * total, a measured value. Only for raw slices: windows over parsed cells go through
+ * `aggregateCellWindow`, which reads the running totals instead */
 export function aggregateSublayerValues(
-  values: number[],
+  values: ArrayLike<number | undefined>,
   aggregationOperation = FourwingsAggregationOperation.Sum
 ): number | undefined {
-  if (!values.some(Number.isFinite)) {
+  const finiteValues = Array.from(values).filter((value): value is number => Number.isFinite(value))
+  if (!finiteValues.length) {
     return undefined
   }
   if (aggregationOperation === FourwingsAggregationOperation.Avg) {
     let nonEmptyValuesLength = 0
     return (
-      values.reduce((acc: number, value = 0) => {
+      finiteValues.reduce((acc: number, value) => {
         if (value) nonEmptyValuesLength++
         return acc + value
       }, 0) / (nonEmptyValuesLength || 1)
     )
   }
   if (aggregationOperation === FourwingsAggregationOperation.AvgDegrees) {
-    const radians = values.map((degree) => degree * (Math.PI / 180))
+    const radians = finiteValues.map((degree) => degree * (Math.PI / 180))
     const sinSum = radians.reduce((acc, rad) => acc + Math.sin(rad), 0)
     const cosSum = radians.reduce((acc, rad) => acc + Math.cos(rad), 0)
 
@@ -68,9 +75,7 @@ export function aggregateSublayerValues(
     const avgDeg = avgRad * (180 / Math.PI)
     return ((avgDeg % 360) + 360) % 360
   }
-  return values.reduce((acc: number, value = 0) => {
-    return acc + value
-  }, 0)
+  return finiteValues.reduce((acc, value) => acc + value, 0)
 }
 
 export const getCellValuesFrameRange = ({
@@ -92,17 +97,19 @@ export const getCellValuesFrameRange = ({
   return [from, to < valuesLength ? to : valuesLength]
 }
 
-export const sliceCellValues = ({
+type SliceableValues = ArrayLike<number> & { slice(from: number, to: number): ArrayLike<number> }
+
+export const sliceCellValues = <T extends SliceableValues>({
   values,
   startFrame,
   endFrame,
   startOffset,
 }: {
-  values: number[]
+  values: T
   startFrame: number
   endFrame: number
   startOffset: number
-}): number[] => {
+}): ReturnType<T['slice']> | number[] => {
   if (!values || !values.length) {
     return []
   }
@@ -112,54 +119,113 @@ export const sliceCellValues = ({
     endFrame,
     startOffset,
   })
-  return values.slice(from, to)
+  return values.slice(from, to) as ReturnType<T['slice']>
+}
+
+const hasFrames = (cell: FourwingsCellTotals, sublayerIndex: number, from: number, to: number) =>
+  cell.counts[sublayerIndex][to] - cell.counts[sublayerIndex][from] !== 0
+
+/**
+ * Aggregates frames `[from, to)` of one sublayer from the cell's running totals: two reads per
+ * total instead of a pass over the frames. `undefined` when no frame in the window holds data.
+ * Avg divides by the non-zero frames, like `aggregateSublayerValues`
+ */
+export function aggregateCellWindow({
+  cell,
+  sublayerIndex,
+  from,
+  to,
+  aggregationOperation = FourwingsAggregationOperation.Sum,
+}: {
+  cell: FourwingsCellTotals
+  sublayerIndex: number
+  from: number
+  to: number
+  aggregationOperation?: FourwingsAggregationOperation
+}): number | undefined {
+  const sums = cell.sums[sublayerIndex]
+  if (!sums || to <= from) {
+    return undefined
+  }
+  // Nearly every read here is a cache miss: each typed array is its own object (header) and the
+  // two ends of the window are far apart. A non-zero sum or non-zero count already proves the
+  // window holds data, so `counts` is only touched when that can't tell a measured 0 from no data
+  if (aggregationOperation === FourwingsAggregationOperation.AvgDegrees) {
+    // a circular mean can't be built from running totals
+    return hasFrames(cell, sublayerIndex, from, to)
+      ? aggregateSublayerValues(cell.values[sublayerIndex].subarray(from, to), aggregationOperation)
+      : undefined
+  }
+  const sum = sums[to] - sums[from]
+  let value = sum
+  let hasData = sum !== 0
+  if (aggregationOperation === FourwingsAggregationOperation.Avg) {
+    // nonZeroCounts is only parsed for avg datasets; the frames with data is the closest fallback
+    const denominators = cell.nonZeroCounts?.[sublayerIndex] ?? cell.counts[sublayerIndex]
+    const denominator = denominators[to] - denominators[from]
+    hasData ||= denominator !== 0
+    value = sum / (denominator || 1)
+  }
+  return hasData || hasFrames(cell, sublayerIndex, from, to) ? value : undefined
 }
 
 /**
  * Returns `undefined` — not 0 — for a sublayer the cell holds no data
  */
 export const aggregateCell = ({
-  cellValues,
+  cell,
   startFrame,
   endFrame,
-  cellStartOffsets,
   aggregationOperation = FourwingsAggregationOperation.Sum,
+  target,
 }: AggregateCellParams): (number | undefined)[] => {
-  return cellValues.map((sublayerValues, sublayerIndex) => {
-    if (!sublayerValues || !cellStartOffsets) {
-      return undefined
-    }
-    const startOffset = cellStartOffsets[sublayerIndex]
+  const { values, startOffsets } = cell
+  const aggregated: (number | undefined)[] = target ?? new Array(values.length)
+  aggregated.length = values.length
+  for (let sublayerIndex = 0; sublayerIndex < values.length; sublayerIndex++) {
+    const sublayerValues = values[sublayerIndex]
+    const startOffset = startOffsets?.[sublayerIndex]
     if (
+      !sublayerValues ||
+      startOffset === undefined ||
       // all values are before time range
       endFrame - startOffset < 0 ||
       // all values are after time range
       startFrame - startOffset >= sublayerValues.length
     ) {
-      return undefined
+      aggregated[sublayerIndex] = undefined
+      continue
     }
-    return aggregateSublayerValues(
-      sliceCellValues({
-        values: sublayerValues,
-        startFrame,
-        endFrame,
-        startOffset,
-      }),
-      aggregationOperation
-    )
-  })
+    const [from, to] = getCellValuesFrameRange({
+      valuesLength: sublayerValues.length,
+      startFrame,
+      endFrame,
+      startOffset,
+    })
+    aggregated[sublayerIndex] = aggregateCellWindow({
+      cell,
+      sublayerIndex,
+      from,
+      to,
+      aggregationOperation,
+    })
+  }
+  return aggregated
 }
 
 export const compareCell = ({
-  cellValues,
+  cell,
   aggregationOperation = FourwingsAggregationOperation.Sum,
 }: CompareCellParams): number[] => {
-  const [initialValue, comparedValue] = cellValues.map((sublayerValues) => {
-    if (!sublayerValues || !sublayerValues?.length) {
-      return undefined
-    }
-    return aggregateSublayerValues(sublayerValues, aggregationOperation)
-  })
+  const [initialValue, comparedValue] = [0, 1].map((sublayerIndex) =>
+    aggregateCellWindow({
+      cell,
+      sublayerIndex,
+      from: 0,
+      to: cell.values[sublayerIndex]?.length ?? 0,
+      aggregationOperation,
+    })
+  )
   if (initialValue === undefined && comparedValue === undefined) {
     return []
   }
@@ -234,6 +300,32 @@ export function getTimeResolved(
     : (getUTCDateTime(date).startOf('hour').toISO() as string)
 }
 
+/**
+ * The `date-range` a tile request sends for a chunk, `undefined` for YEAR tiles, which send none.
+ * Clamped to the dataset extent and to tomorrow, so neighbouring chunks often request the same
+ * range: the tile data cache keys on this, not on the chunk bounds.
+ */
+export const getDataDateRange = ({
+  chunk,
+  extentStart,
+  intervalCacheMode = 'DATE',
+}: {
+  chunk: FourwingsChunk
+  extentStart?: number
+  intervalCacheMode?: FourwingsIntervalCacheMode
+}): string | undefined => {
+  if (chunk.interval === 'YEAR') {
+    return undefined
+  }
+  const start = extentStart && extentStart > chunk.start ? extentStart : chunk.bufferedStart
+  const tomorrow = DateTime.now().toUTC().endOf('day').plus({ millisecond: 1 }).toMillis()
+  const end = tomorrow && tomorrow < chunk.end ? tomorrow : chunk.bufferedEnd
+  return [
+    getTimeResolved(start < end ? start : end, intervalCacheMode),
+    getTimeResolved(end, intervalCacheMode),
+  ].join(',')
+}
+
 export const getDataUrl = ({
   tile,
   chunk,
@@ -261,10 +353,7 @@ export const getDataUrl = ({
 
   const filter = firstSublayer.filter
 
-  const start = extentStart && extentStart > chunk.start ? extentStart : chunk.bufferedStart
-  const tomorrow = DateTime.now().toUTC().endOf('day').plus({ millisecond: 1 }).toMillis()
-  const end = tomorrow && tomorrow < chunk.end ? tomorrow : chunk.bufferedEnd
-
+  const dateRange = getDataDateRange({ chunk, extentStart, intervalCacheMode })
   const params = {
     format: '4WINGS',
     interval: chunk.interval,
@@ -276,12 +365,7 @@ export const getDataUrl = ({
       filters: [filter],
     }),
     ...(vesselGroup && { 'vessel-groups': [vesselGroup] }),
-    ...(chunk.interval !== 'YEAR' && {
-      'date-range': [
-        getTimeResolved(start < end ? start : end, intervalCacheMode),
-        getTimeResolved(end, intervalCacheMode),
-      ].join(','),
-    }),
+    ...(dateRange && { 'date-range': dateRange }),
   }
   const url = `${tilesUrl}?${stringify(params, {
     arrayFormat: 'indices',
@@ -323,65 +407,12 @@ export const filterCellsByBounds = (cells: TileCell[], bounds: Bounds) => {
 
 export const EMPTY_CELL_COLOR: Color = [0, 0, 0, 0]
 
-export function getFourwingsChunk(
-  params: Omit<GetChunkByIntervalParams, 'interval'> & {
-    availableIntervals?: FourwingsInterval[]
-  }
-): FourwingsChunk {
-  const { start, end, availableIntervals, ...rest } = params
-  const interval = getFourwingsInterval(start, end, availableIntervals)
-  return getChunkByInterval({
-    start,
-    end,
-    interval,
-    ...rest,
-  })
-}
-
-type FourwingsIntervalFrames = {
-  interval: FourwingsInterval
-  tileStartFrame: number
-  startFrame: number
-  endFrame: number
-}
-
-const INTERVAL_FRAMES_CACHE_MAX_SIZE = 1000
-const intervalFramesCache = new Map<string, FourwingsIntervalFrames>()
-
-export function getIntervalFrames({
-  startTime,
-  endTime,
-  availableIntervals,
-  bufferedStart,
-}: {
-  startTime: number
-  endTime: number
-  availableIntervals?: FourwingsInterval[]
-  bufferedStart: number
-}): FourwingsIntervalFrames {
-  const cacheKey = `${startTime}-${endTime}-${bufferedStart}-${availableIntervals?.join(',')}`
-
-  if (intervalFramesCache.has(cacheKey)) {
-    return intervalFramesCache.get(cacheKey)!
-  }
-
-  const interval = getFourwingsInterval(startTime, endTime, availableIntervals)
-  const intervalConfig = CONFIG_BY_INTERVAL[interval]
-  if (!intervalConfig) {
-    console.error(`Invalid interval: ${interval}`)
-    return { interval, tileStartFrame: 0, startFrame: 0, endFrame: 0 }
-  }
-
-  const tileStartFrame = Math.ceil(intervalConfig.getIntervalFrame(bufferedStart) ?? 0)
-  const startFrame = Math.ceil(intervalConfig.getIntervalFrame(startTime) - tileStartFrame)
-  const endFrame = Math.ceil(intervalConfig.getIntervalFrame(endTime) - tileStartFrame)
-
-  const result = { interval, tileStartFrame, startFrame, endFrame } as FourwingsIntervalFrames
-  if (intervalFramesCache.size >= INTERVAL_FRAMES_CACHE_MAX_SIZE) {
-    intervalFramesCache.delete(intervalFramesCache.keys().next().value as string)
-  }
-  intervalFramesCache.set(cacheKey, result)
-  return result
+export function setCellColor(target: number[], { r, g, b, a }: FourwingsColorObject): Color {
+  target[0] = r
+  target[1] = g
+  target[2] = b
+  target[3] = a * 255
+  return target as [number, number, number, number]
 }
 
 export function isSublayerValueVisible(
@@ -462,38 +493,27 @@ type ColorDomainParams = {
   skipColorDomainSampling?: boolean
 }
 
-// One pass feeds the shared domain and every fit. Only the sample pays for an aggregation, which
-// keeps it capped; the extent also reads every cell whose value is already cached (the parser's
-// initialValues, or the render's aggregatedValues for this same time range), so it catches the
-// max outliers a 5% sample misses without aggregating the rest
+// One pass feeds the shared domain and every fit. Aggregating a cell costs two reads of its running
+// totals, so the extent reads every cell and catches the max outliers a 5% sample misses; only the
+// sample feeds the steps
 function getSublayersValues({
   features,
   aggregationOperation,
   startFrame,
   endFrame,
   timeRangeKey,
-  // note this forces the 5% sample instead of skipping it, matching the previous behaviour
   skipColorDomainSampling,
 }: ColorDomainParams) {
   const samples: number[][] = []
   const extents: SublayerExtent[] = []
-  const isSampled = features.length > MAX_RAMP_VALUES || skipColorDomainSampling
+  // above MAX_RAMP_VALUES only a 5% sample feeds the steps, unless the caller asks for every cell
+  const isSampled = features.length > MAX_RAMP_VALUES && !skipColorDomainSampling
   features.forEach((feature, i) => {
     const inSample = !isSampled || filterCells(feature, i)
-    // Values are passed through directly: filtering out empty entries would compact sparse
-    // sublayers out of alignment with startOffsets
     const cellValues =
-      feature.properties.initialValues[timeRangeKey] ||
-      (feature.aggregatedValuesKey === timeRangeKey ? feature.aggregatedValues : undefined) ||
-      (inSample
-        ? aggregateCell({
-            cellValues: feature.properties.values,
-            aggregationOperation,
-            startFrame,
-            endFrame,
-            cellStartOffsets: feature.properties.startOffsets,
-          })
-        : undefined)
+      feature.aggregatedValuesKey === timeRangeKey
+        ? feature.aggregatedValues
+        : aggregateCell({ cell: feature.properties, aggregationOperation, startFrame, endFrame })
     cellValues?.forEach((value, sublayerIndex) => {
       if (value === undefined) return
       const extent = extents[sublayerIndex]
@@ -515,7 +535,11 @@ function getSublayersValues({
 const mergeExtents = (extents: SublayerExtent[]): SublayerExtent =>
   extents.reduce<SublayerExtent>(
     (acc, extent) =>
-      !extent ? acc : !acc ? [...extent] : [Math.min(acc[0], extent[0]), Math.max(acc[1], extent[1])],
+      !extent
+        ? acc
+        : !acc
+          ? [...extent]
+          : [Math.min(acc[0], extent[0]), Math.max(acc[1], extent[1])],
     undefined
   )
 
@@ -527,8 +551,12 @@ const getStepsInRange = (
   const visible =
     minVisibleValue === undefined && maxVisibleValue === undefined
       ? values
-      : values.filter((value) => isSublayerValueVisible(value, { minVisibleValue, maxVisibleValue }))
-  return visible.length ? getSteps(removeOutliers({ allValues: visible, aggregationOperation })) : []
+      : values.filter((value) =>
+          isSublayerValueVisible(value, { minVisibleValue, maxVisibleValue })
+        )
+  return visible.length
+    ? getSteps(removeOutliers({ allValues: visible, aggregationOperation }))
+    : []
 }
 
 /**
@@ -613,6 +641,7 @@ export const getTileDataCache = ({
   chunksBuffer,
   temporalAggregation,
   intervalCacheMode,
+  extentStart,
 }: {
   zoom: number
   startTime: number
@@ -625,9 +654,10 @@ export const getTileDataCache = ({
   chunksBuffer?: number
   temporalAggregation?: boolean
   intervalCacheMode?: FourwingsIntervalCacheMode
+  extentStart?: number
 }): FourwingsHeatmapTilesCache => {
   const interval = getFourwingsInterval(startTime, endTime, availableIntervals)
-  const { start, end, bufferedStart, bufferedEnd } = getFourwingsChunk({
+  const chunk = getFourwingsChunk({
     start: startTime,
     end: endTime,
     availableIntervals,
@@ -636,6 +666,7 @@ export const getTileDataCache = ({
     bufferedStartTime,
     bufferedEndTime,
   })
+  const { start, end, bufferedStart, bufferedEnd } = chunk
   const cacheStart = intervalCacheMode === 'NONE' ? bufferedStart : start
   const cacheEnd = intervalCacheMode === 'NONE' ? bufferedEnd : end
   return {
@@ -647,5 +678,114 @@ export const getTileDataCache = ({
     compareStart,
     compareEnd,
     temporalAggregation,
+    dataDateRange: getDataDateRange({ chunk, extentStart, intervalCacheMode }),
   }
+}
+
+/** One ramp per sublayer axis, from every cell value in the frame window */
+export function getBivariateColorDomain({
+  features,
+  aggregationOperation,
+  startFrame,
+  endFrame,
+}: {
+  features: FourwingsFeature[]
+  aggregationOperation?: FourwingsAggregationOperation
+  startFrame: number
+  endFrame: number
+}): number[][] {
+  const allValues: [number[], number[]] = [[], []]
+  for (const feature of features) {
+    aggregateCell({ cell: feature.properties, aggregationOperation, startFrame, endFrame }).forEach(
+      (value, sublayerIndex) => {
+        if (value !== undefined) {
+          allValues[sublayerIndex].push(value)
+        }
+      }
+    )
+  }
+  return allValues.map((sublayerValues) =>
+    sublayerValues.length
+      ? getSteps(
+          removeOutliers({ allValues: sublayerValues, aggregationOperation }),
+          COLOR_RAMP_BIVARIATE_NUM_STEPS
+        )
+      : []
+  )
+}
+
+/**
+ * A diverging ramp around 0 from the differences between both periods. `undefined` unless
+ * there are both negative and positive differences
+ */
+export function getTimeCompareColorDomain({
+  features,
+  aggregationOperation,
+}: {
+  features: FourwingsFeature[]
+  aggregationOperation?: FourwingsAggregationOperation
+}): number[] | undefined {
+  const allPositiveValues: number[] = []
+  const allNegativeValues: number[] = []
+  for (const feature of features) {
+    const [difference] = compareCell({ cell: feature.properties, aggregationOperation })
+    if (difference !== undefined) {
+      if (difference >= 0) {
+        allPositiveValues.push(difference)
+      } else {
+        allNegativeValues.push(difference)
+      }
+    }
+  }
+  if (!allNegativeValues.length || !allPositiveValues.length) {
+    return undefined
+  }
+  const negativeSteps = getSteps(
+    removeOutliers({ allValues: allNegativeValues, aggregationOperation }),
+    COLOR_RAMP_DEFAULT_NUM_STEPS / 2 - 1
+  )
+  const positiveSteps = getSteps(
+    removeOutliers({ allValues: allPositiveValues, aggregationOperation }),
+    COLOR_RAMP_DEFAULT_NUM_STEPS / 2
+  )
+  return [...negativeSteps, 0, ...positiveSteps]
+}
+
+/**
+ * Average percentage each step moved between two color domains. `Infinity` when they cannot be
+ * compared (no old domain, or time compare mode), so the caller always takes the new one
+ */
+export function getColorDomainChange({
+  oldDomain,
+  newDomain,
+  comparisonMode,
+}: {
+  oldDomain: number[] | number[][]
+  newDomain: number[] | number[][]
+  comparisonMode?: FourwingsComparisonMode
+}): number {
+  if (!oldDomain.length) {
+    return Infinity
+  }
+  let change: number[] = []
+  if (comparisonMode === FourwingsComparisonMode.Bivariate) {
+    change = (oldDomain as number[][]).flatMap((oldAxis, axisIndex) => {
+      if (!oldAxis?.length) {
+        return []
+      }
+      return oldAxis.flatMap((oldValue, i) => {
+        const newValue = (newDomain as number[][])[axisIndex]?.[i]
+        if (!newValue) {
+          return []
+        }
+        return (Math.abs(newValue - oldValue) / oldValue) * 100 || []
+      })
+    })
+  } else if (comparisonMode === FourwingsComparisonMode.Compare) {
+    change = (oldDomain as number[]).map((oldValue, i) => {
+      const newValue = newDomain[i] as number
+      return (Math.abs(newValue - oldValue) / oldValue) * 100 || 0
+    })
+  }
+  return change.length ? sum(change) / change.length : Infinity
 }

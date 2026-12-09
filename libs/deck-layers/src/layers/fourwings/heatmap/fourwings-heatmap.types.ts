@@ -3,7 +3,7 @@ import type { _Tile2DHeader as Tile2DHeader, TileLayerProps } from '@deck.gl/geo
 import type { ScaleLinear } from 'd3-scale'
 
 import type {
-  Cell,
+  FourwingsCellTotals,
   FourwingsFeature,
   FourwingsFeatureProperties,
   FourwingsInterval,
@@ -52,31 +52,37 @@ export type ColorRange = FourwingsColorObject[]
 export type SublayerColorRanges = ColorRange[]
 
 export type FourwingsHeatmapPickingObject = FourwingsFeature<FourwingsFeatureProperties> &
-  DeckPickingObject<{
-    title: string
-    color?: string
-    tile: { x: number; y: number; z: number }
-    startTime: number
-    endTime: number
-    interval: FourwingsInterval
-    value?: number
-    sublayers: FourwingsDeckSublayer[]
-    visualizationMode?: FourwingsVisualizationMode
-    comparisonMode?: FourwingsComparisonMode
-  }>
+  DeckPickingObject<
+    {
+      title: string
+      color?: string
+      tile: { x: number; y: number; z: number }
+      startTime: number
+      endTime: number
+      interval: FourwingsInterval
+      value?: number
+      sublayers: FourwingsDeckSublayer[]
+      visualizationMode?: FourwingsVisualizationMode
+      comparisonMode?: FourwingsComparisonMode
+    },
+    'fourwings-cell'
+  >
 export type FourwingsHeatmapPickingInfo = PickingInfo<FourwingsHeatmapPickingObject>
 
+/** A parsed cell: dense values, their running totals and where each sublayer starts */
+export type FourwingsCell = FourwingsCellTotals & Pick<FourwingsFeatureProperties, 'startOffsets'>
+
 export type AggregateCellParams = {
-  cellValues: Cell
+  cell: FourwingsCell
   startFrame: number
   endFrame: number
   aggregationOperation?: FourwingsAggregationOperation
-  // Optional: aggregateCell returns 0 for a sublayer when offsets are absent.
-  cellStartOffsets?: number[]
+  // array to overwrite instead of allocating one; the accessors pass the cell's previous result
+  target?: (number | undefined)[]
 }
 
 export type CompareCellParams = {
-  cellValues: Cell
+  cell: FourwingsCellTotals
   aggregationOperation?: FourwingsAggregationOperation
 }
 
@@ -94,6 +100,7 @@ export type _FourwingsHeatmapTileLayerProps<DataT = FourwingsFeature> = BaseFour
   compareStart?: number
   compareEnd?: number
   aggregationOperation?: FourwingsAggregationOperation
+  /** Builds the color domain from every cell instead of a 5% sample (screenshot tests set it) */
   skipColorDomainSampling?: boolean
   highlightedFeatures?: FourwingsPickingObject[]
   intervalCacheMode?: FourwingsIntervalCacheMode
@@ -114,6 +121,8 @@ export type FourwingsHeatmapTilesCache = {
   compareStart?: number
   compareEnd?: number
   temporalAggregation?: boolean
+  /** The `date-range` the tile URL requests (see `getDataDateRange`); keys the tile data cache */
+  dataDateRange?: string
 }
 
 export type FourwinsTileLayerScale = ScaleLinear<FourwingsColorObject, FourwingsColorObject, never>
@@ -129,6 +138,7 @@ export type FourwingsTileLayerState = {
   scales?: FourwinsTileLayerScale[]
   rampDirty?: boolean
   viewportLoaded: boolean
+  firstViewportLoaded?: boolean
   tilesCacheUpdateTimeout: ReturnType<typeof setTimeout> | null
 }
 

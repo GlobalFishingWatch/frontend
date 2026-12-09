@@ -258,7 +258,7 @@ function CreateWorkspaceModal({ title, onFinish }: CreateWorkspaceModalProps) {
             testId={CREATE_WORKSPACE_NAME_TESTID}
             label={t((t) => t.common.name)}
             onChange={onNameChange}
-            // eslint-disable-next-line jsx-a11y/no-autofocus
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus
             autoFocus
           />
         </div>

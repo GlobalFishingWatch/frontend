@@ -19,6 +19,7 @@ import cx from 'classnames'
 
 import { PLATFORM_CONTAINER_DOM_ID } from 'data/map/config'
 import { SCROLL_CONTAINER_DOM_ID } from 'features/_map/sidebar/sidebar.utils'
+import { getIsBrowser } from 'utils/dom'
 
 import styles from './ExpandedContainer.module.css'
 
@@ -72,7 +73,8 @@ function ExpandedContainer({
       return state
     },
   }
-  const overflowBoundary = overflowDOMId ? document.getElementById(overflowDOMId) : null
+  const overflowBoundary =
+    overflowDOMId && getIsBrowser() ? document.getElementById(overflowDOMId) : null
   const { refs, floatingStyles, context, isPositioned } = useFloating({
     open: disabled ? false : isOpen,
     strategy: 'fixed',

@@ -90,7 +90,8 @@ export type AnyUserLayerProps = UserPolygonsLayerProps | UserPointsLayerProps | 
 export type UserLayerFeature = Feature<Geometry, Record<string, any>>
 
 export type UserLayerPickingObject = DeckPickingObject<
-  UserLayerFeature & ContextFeatureBaseProperties
+  UserLayerFeature & ContextFeatureBaseProperties,
+  'user'
 >
 
 export type UserLayerPickingInfo = PickingInfo<UserLayerPickingObject, { tile?: Tile2DHeader }>

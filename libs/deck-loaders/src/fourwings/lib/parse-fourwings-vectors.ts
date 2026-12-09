@@ -125,7 +125,8 @@ function createFeature({
   tileStartFrame,
   numTimeSteps = 1,
 }: CreateVectorFeatureParams): FourwingsFeature {
-  const { col, row } = getCellProperties(tileBBox, cellNum, cols[subLayerIndex])
+  const cellProperties = getCellProperties(tileBBox, cellNum, cols[subLayerIndex])
+  const { col, row } = cellProperties
   const sublayersLength = 2
 
   return {
@@ -134,13 +135,15 @@ function createFeature({
       cols: cols[subLayerIndex],
       rows: rows[subLayerIndex],
       tileBBox,
+      cellProperties,
     }),
     properties: {
       col,
       row,
       // not needed for vectors, but required by types
       values: [],
-      initialValues: {},
+      sums: [],
+      counts: [],
       tileStartFrame,
       cellId: generateUniqueId(tile!.index.x, tile!.index.y, cellNum),
       cellNum,

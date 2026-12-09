@@ -76,6 +76,6 @@ export function useZoomOutLoop({ stateRef, propsRef, rangeRef, innerScaleRef }: 
     raf = window.requestAnimationFrame(onEnterFrame)
     return () => window.cancelAnimationFrame(raf)
     // Mounted once: reads happen through stable refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [])
 }

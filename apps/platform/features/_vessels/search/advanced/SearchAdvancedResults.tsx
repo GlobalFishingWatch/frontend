@@ -31,7 +31,7 @@ import { HighlightedText, Tooltip, TransmissionsTimeline } from '@globalfishingw
 import { FIRST_YEAR_OF_DATA, PRIVATE_ICON } from 'data/map/config'
 import { isPrivateDataset } from 'features/_map/datasets/datasets.utils'
 import { selectVesselsDataviews } from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
-import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import AdvancedResultCellWithFilter from 'features/_vessels/search/advanced/AdvancedResultCellWithFilter'
 import type { SearchComponentProps } from 'features/_vessels/search/basic/SearchBasic'
 import { selectSearchQuery } from 'features/_vessels/search/search.config.selectors'
@@ -253,7 +253,7 @@ function SearchAdvancedResults({ fetchResults, fetchMoreResults }: SearchCompone
   const tableRef = useRef<HTMLTableElement>(null)
   const isSearchLocation = useSelector(selectIsStandaloneSearchLocation)
   const vesselDataviews = useSelector(selectVesselsDataviews)
-  const { setTimerange } = useTimerangeConnect()
+  const setTimerange = useSetTimerange()
 
   const onVesselClick = useCallback(
     (e: MouseEvent, vessel: VesselLastIdentity) => {

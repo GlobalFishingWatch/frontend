@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import cx from 'classnames'
 
 import { selectLatestAvailableDataDate } from 'features/_map/workspace/selectors/app.data-date.selectors'
 import { formatTooltipValue } from 'features/_reports/report-area/area-reports.utils'
@@ -12,6 +13,7 @@ import { getUTCDateTime } from 'utils/dates'
 import { COLOR_DECREASE, COLOR_INCREASE } from './PeriodComparisonGraphTooltip'
 
 import styles from './ReportActivityComparisonTotals.module.css'
+import placeholderStyles from 'features/_reports/shared/placeholders/placeholders.module.css'
 
 type ComparisonGraph = 'beforeAfter' | 'periodComparison'
 
@@ -21,9 +23,11 @@ const bucketAvg = (min: number, max: number) => (min + max) / 2
 export default function ReportActivityComparisonTotals({
   data,
   graph,
+  loading = false,
 }: {
   data: ReportGraphProps
   graph: ComparisonGraph
+  loading?: boolean
 }) {
   const { t } = useTranslation()
   const timeComparison = useSelector(selectReportTimeComparison)
@@ -83,11 +87,14 @@ export default function ReportActivityComparisonTotals({
     )
   }, [graph, latestAvailableDataDate, timeComparison, timeseries])
 
-  if (!totals) {
+  if (!totals && !loading) {
     return null
   }
 
-  const { baseline, comparison } = totals
+  const placeholder = (
+    <span className={cx(placeholderStyles.block, placeholderStyles.animate, styles.placeholder)} />
+  )
+  const { baseline, comparison } = totals ?? { baseline: 0, comparison: 0 }
   const change = comparison - baseline
   const changePercentage = baseline ? (change / baseline) * 100 : undefined
 
@@ -99,7 +106,7 @@ export default function ReportActivityComparisonTotals({
             ? t((t) => t.analysis.comparisonTotalBefore)
             : t((t) => t.analysis.comparisonTotalBaseline)}
         </label>
-        {formatTooltipValue(baseline, unit as string)}
+        {totals ? formatTooltipValue(baseline, unit as string) : placeholder}
       </li>
       <li className={styles.total}>
         <label className={styles.label}>
@@ -107,22 +114,26 @@ export default function ReportActivityComparisonTotals({
             ? t((t) => t.analysis.comparisonTotalAfter)
             : t((t) => t.analysis.comparisonTotalCompared)}
         </label>
-        {formatTooltipValue(comparison, unit as string)}
+        {totals ? formatTooltipValue(comparison, unit as string) : placeholder}
       </li>
       <li className={styles.total}>
         <label className={styles.label}>{t((t) => t.analysis.comparisonTotalChange)}</label>
-        <span>
-          <span
-            className={styles.changeDot}
-            style={{ color: change > 0 ? COLOR_INCREASE : COLOR_DECREASE }}
-          ></span>
-          {formatTooltipValue(change, unit as string, true)}
-          {changePercentage !== undefined && (
-            <span className={styles.percentage}>
-              ({formatI18nNumber(changePercentage, { maximumFractionDigits: 1 })}%)
-            </span>
-          )}
-        </span>
+        {totals ? (
+          <span>
+            <span
+              className={styles.changeDot}
+              style={{ color: change > 0 ? COLOR_INCREASE : COLOR_DECREASE }}
+            ></span>
+            {formatTooltipValue(change, unit as string, true)}
+            {changePercentage !== undefined && (
+              <span className={styles.percentage}>
+                ({formatI18nNumber(changePercentage, { maximumFractionDigits: 1 })}%)
+              </span>
+            )}
+          </span>
+        ) : (
+          placeholder
+        )}
       </li>
     </ul>
   )

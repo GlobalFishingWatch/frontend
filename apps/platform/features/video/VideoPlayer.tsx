@@ -55,7 +55,7 @@ function VideoPlayer({
   const togglePlay = () => {
     const video = videoRef.current
     if (!video) return
-    if (video.paused) video.play()
+    if (video.paused) video.play().catch(() => {})
     else video.pause()
   }
 
@@ -67,7 +67,7 @@ function VideoPlayer({
 
   return (
     <div className={cx(styles.player, className)}>
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      {/* eslint-disable-next-line jsx-a11y-x/media-has-caption */}
       <video
         ref={videoRef}
         className={styles.video}
@@ -89,7 +89,7 @@ function VideoPlayer({
           if (!resume) return
           resumeRef.current = null
           e.currentTarget.currentTime = resume.time
-          if (resume.playing) e.currentTarget.play()
+          if (resume.playing) e.currentTarget.play().catch(() => {})
         }}
       />
       <div className={styles.controls}>

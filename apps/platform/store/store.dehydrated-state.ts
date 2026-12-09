@@ -2,11 +2,12 @@ import type { AppStore, RootState } from 'store'
 import { getIsBrowser } from 'utils/dom'
 
 /**
- * Currently used by the vessel profile SSR loader to prerender the vessel identity.
+ * Used by the vessel profile SSR loader to prerender the vessel identity, and by the /map default
+ * workspace loader (dataviews, datasets and, for guests, the workspace itself).
  *
  * `location` and `user` are intentionally excluded: they are already populated in client-side
  */
-export const SSR_DEHYDRATED_SLICES = ['vessel', 'dataviews', 'datasets'] as const
+export const SSR_DEHYDRATED_SLICES = ['vessel', 'dataviews', 'datasets', 'workspace'] as const
 
 type DehydratedReduxState = Partial<Pick<RootState, (typeof SSR_DEHYDRATED_SLICES)[number]>>
 

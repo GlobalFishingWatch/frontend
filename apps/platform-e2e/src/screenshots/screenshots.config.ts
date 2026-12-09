@@ -122,7 +122,7 @@ const PUBLIC_URLS: MapUrl[] = [
 
 // prettier-ignore
 export const MAP_URLS = [
-  ...PUBLIC_URLS,
+  ...PUBLIC_URLS, // use only this one when running tests, ignore the rest to make the iterations faster
   ...MARINE_MANAGER_URLS,
   ...ANALYSTS_URLS
 ]
