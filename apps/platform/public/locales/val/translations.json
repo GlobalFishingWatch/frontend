@@ -212,7 +212,10 @@
     "toolNavigate": "crwdns139065:0crwdne139065:0",
     "toolNavigateBack": "crwdns139067:0crwdne139067:0",
     "toolNavigation": "crwdns139069:0crwdne139069:0",
+    "toolReadMap": "crwdns139095:0crwdne139095:0",
+    "toolReadPage": "crwdns139097:0crwdne139097:0",
     "toolReadSkillResource": "crwdns139071:0crwdne139071:0",
+    "toolReadUserResources": "crwdns139099:0crwdne139099:0",
     "toolRegionLookup": "crwdns139073:0crwdne139073:0",
     "toolRunSkillScript": "crwdns139075:0crwdne139075:0"
   },
