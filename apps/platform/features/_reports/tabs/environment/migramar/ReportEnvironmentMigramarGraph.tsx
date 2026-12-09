@@ -14,9 +14,12 @@ import {
 import {
   CATEGORIES,
   getCategory,
+  getMigramarText,
   getYearsFromRow,
+  isInverseIndicator,
 } from 'features/_reports/tabs/environment/migramar/migramar.utils'
 import type { MigramarRow, MigramarRowYear } from 'routes/api/migramar/$areaId'
+import type { MigramarIndicator } from 'routes/api/migramar/options'
 
 import styles from '../ReportEnvironment.module.css'
 
@@ -78,11 +81,18 @@ function CustomTooltip({ active, payload }: { active?: boolean; payload?: any[] 
   )
 }
 
-function ReportEnvironmentMigramarGraph({ row }: { row: MigramarRow }) {
+function ReportEnvironmentMigramarGraph({
+  row,
+  indicator,
+}: {
+  row: MigramarRow
+  indicator?: MigramarIndicator
+}) {
   const { t, i18n } = useTranslation()
 
   const baselineYears = row.baseline_years ? parseBaselineYears(row.baseline_years) : null
 
+  const inverse = isInverseIndicator(indicator)
   const data = useMemo<ChartPoint[]>(() => {
     const initialVal = parseFloat(row.Estimated_initial_value) || null
     const finalVal = parseFloat(row.Estimated_final_value) || null
@@ -106,17 +116,17 @@ function ReportEnvironmentMigramarGraph({ row }: { row: MigramarRow }) {
           year,
           status,
           gamm,
-          category: status !== null ? getCategory(status, row) : null,
+          category: status !== null ? getCategory(status, row, inverse) : null,
           trend,
         }
       })
       .filter((point) => point.status !== null)
-  }, [row])
+  }, [row, inverse])
 
+  // a data row can override the indicator's default y-axis title
   const yAxisLabel =
-    (i18n.language === 'es'
-      ? row.y_axis_es?.trim() || row.y_axis_en?.trim()
-      : row.y_axis_en?.trim() || row.y_axis_es?.trim()) || undefined
+    getMigramarText(row, 'y_axis', i18n.language) ||
+    getMigramarText(indicator, 'y_axis', i18n.language)
 
   return (
     <>
@@ -133,9 +143,11 @@ function ReportEnvironmentMigramarGraph({ row }: { row: MigramarRow }) {
           <XAxis dataKey="year" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
           <YAxis
             tick={{ fontSize: 11 }}
+            tickFormatter={(value: number) => String(parseFloat(value.toFixed(2)))}
             tickLine={false}
             axisLine={false}
-            width={60}
+            // extra room for the rotated title so it never touches long tick values (e.g. 1.105)
+            width={yAxisLabel ? 76 : 60}
             domain={['auto', 'auto']}
             label={
               yAxisLabel

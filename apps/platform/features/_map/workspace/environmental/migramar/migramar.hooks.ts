@@ -14,6 +14,7 @@ import {
   getMigramarRowValue,
   hasLevels,
   hasYearData,
+  isInverseIndicator,
   MIGRAMAR_DATASET_PREFIX,
   type MigramarRowValue,
 } from 'features/_reports/tabs/environment/migramar/migramar.utils'
@@ -79,8 +80,9 @@ function getMigramarSelection(
     }))
   const indicator =
     indicatorOptions.find((i) => i.id === dataview.config?.migramarIndicator) || indicatorOptions[0]
+  const indicatorData = data?.indicators.find((ind) => ind.id === indicator?.id)
 
-  return { speciesOptions, indicatorOptions, species, indicator }
+  return { speciesOptions, indicatorOptions, species, indicator, indicatorData }
 }
 
 // end is exclusive: a range ending on Jan 1st does not include that year
@@ -108,12 +110,18 @@ export function useMigramarFeaturesValues(
     const endYear = getEndYear(end)
     entries.forEach(({ id, dataview, area }) => {
       if (!dataview || !area || !isMigramarDataview(dataview)) return
-      const { species, indicator } = getMigramarSelection(data, dataview, i18n.language)
+      const { species, indicator, indicatorData } = getMigramarSelection(
+        data,
+        dataview,
+        i18n.language
+      )
       if (!species || !indicator) return
       const row = data.rows.find(
         (r) => r.area === area && r.species === species.id && r.indicator === indicator.id
       )
-      const value = row ? getMigramarRowValue(row, endYear) : null
+      const value = row
+        ? getMigramarRowValue(row, endYear, isInverseIndicator(indicatorData))
+        : null
       if (value) values[id] = { species, indicator, value }
     })
     return values
@@ -148,7 +156,7 @@ export function useMigramarLayerSelection(dataview: UrlDataviewInstance) {
     [dataview.id, upsertDataviewInstance]
   )
 
-  // Category legend only makes sense when the selected rows have P20-P80 thresholds
+  // Category legend only makes sense when the selected rows have P10-P75 thresholds
   const showLevels = useMemo(
     () =>
       !!data?.rows.some(
@@ -175,12 +183,17 @@ export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(datavi
     const endYear = getEndYear(end)
     return dataviews.map((dataview) => {
       if (!isMigramarDataview(dataview)) return dataview
-      const { species, indicator } = getMigramarSelection(data, dataview, i18n.language)
+      const { species, indicator, indicatorData } = getMigramarSelection(
+        data,
+        dataview,
+        i18n.language
+      )
       if (!species || !indicator) return dataview
       const featureColors = getMigramarAreaColors(data.rows, {
         species: species.id as string,
         indicator: indicator.id as string,
         endYear,
+        inverse: isInverseIndicator(indicatorData),
       })
       return {
         ...dataview,

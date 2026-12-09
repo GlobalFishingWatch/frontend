@@ -70,3 +70,59 @@
   gap: var(--space-S);
   width: 100%;
 }
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-XS);
+}
+
+/* zero height so the icon does not make the label row taller */
+.labelInfo {
+  display: flex;
+  align-items: center;
+  height: 0;
+}
+
+.infoContent {
+  max-width: 80rem;
+  font: var(--font-S);
+  line-height: 1.5;
+}
+
+.infoContent h2 {
+  font: var(--font-M);
+  margin: var(--space-M) 0 var(--space-XS);
+}
+
+.infoContent h2:first-child {
+  margin-top: 0;
+}
+
+.infoContent p {
+  margin-bottom: var(--space-S);
+}
+
+/* citation blocks */
+.infoContent em {
+  font: var(--font-S);
+  opacity: var(--opacity-secondary);
+}
+
+.infoContent ul {
+  list-style: disc;
+  margin: 0 0 var(--space-S) var(--space-M);
+}
+
+.infoContent table {
+  border-collapse: collapse;
+  margin-bottom: var(--space-S);
+}
+
+.infoContent th,
+.infoContent td {
+  padding: var(--space-XS);
+  border-bottom: var(--border);
+  text-align: left;
+  vertical-align: top;
+}

@@ -4,15 +4,13 @@ import { CATEGORIES } from 'features/_reports/tabs/environment/migramar/migramar
 // other languages fall back to en.
 // TODO(content): "more information", Plan and toolkit links are pending
 
-export type MigramarInfoContent = Record<'en' | 'es', { title: string; html: string }>
+type MigramarInfoContent = Record<'en' | 'es', string>
 
 const swatch = (category: number) =>
   `<span style="display:inline-block;width:1rem;height:1rem;border-radius:0.5rem;background:${CATEGORIES[category]}"></span>`
 
 export const MIGRAMAR_PLAN_INFO: MigramarInfoContent = {
-  en: {
-    title: 'Species Monitoring Plan',
-    html: `
+  en: `
       <p>Virtual indicator platform for the Regional Monitoring Plan for Priority Species of the Eastern Tropical Pacific, developed by MigraMar for the Eastern Tropical Pacific Marine Corridor (CMAR). This work was made possible through the collaboration of multiple stakeholders across the region who took part in the participatory processes and who are currently contributing the data that feed this platform.</p>
       <h2>Objective</h2>
       <p>The objective of this tool is to centralize biological monitoring data from different countries and institutions, facilitate the comparison of indicators across space and time, and support Marine Protected Area (MPA) managers and decision-makers in assessing population trends of priority species, in order to evaluate the effectiveness of management and conservation actions in the Eastern Tropical Pacific.</p>
@@ -23,11 +21,8 @@ export const MIGRAMAR_PLAN_INFO: MigramarInfoContent = {
       <p><em>CMAR (Eastern Tropical Pacific Marine Corridor)-MigraMar (2026). Regional indicators of the Regional Monitoring Plan for Priority Species of the Eastern Tropical Pacific. Available on Global Fishing Watch Marine Manager: [URL]. Accessed on [date].</em></p>
       <p>If you use data from one or more specific indicators, also cite the institution that owns those data, using the data sources listed below the analysis of each indicator:</p>
       <p><em>[Data-owning institution] ([year]). [Indicator name] of [species] in [area], [first year]–[last year]. In: CMAR (Eastern Tropical Pacific Marine Corridor)-MigraMar (eds.): Regional indicators of the Regional Monitoring Plan for Priority Species of the Eastern Tropical Pacific. Available on Global Fishing Watch Marine Manager: [indicator URL]. Accessed on [date].</em></p>
-    `,
-  },
-  es: {
-    title: 'Plan de Monitoreo de Especies',
-    html: `
+  `,
+  es: `
       <p>Plataforma virtual de indicadores del Plan Regional de Monitoreo de Especies Prioritarias del Pacífico Este Tropical desarrollado por MigraMar para el Corredor Marino del Pacífico Este Tropical (CMAR). Este trabajo ha sido construido gracias a la colaboración de múltiples actores a lo largo de la región que estuvieron presentes en los procesos participativos y que actualmente están aportando datos que alimentan esta plataforma.</p>
       <h2>Objetivo</h2>
       <p>El objetivo de esta herramienta es centralizar datos de monitoreo biológico provenientes de distintos países e instituciones, facilitar la comparación de indicadores en el espacio y el tiempo, y apoyar a los administradores de Áreas Marinas Protegidas (AMP) y a los tomadores de decisiones en la evaluación de tendencias poblacionales de especies prioritarias que permitan evaluar la eficacia de las acciones de gestión y conservación en el Pacífico Este Tropical.</p>
@@ -38,14 +33,15 @@ export const MIGRAMAR_PLAN_INFO: MigramarInfoContent = {
       <p><em>CMAR (Corredor Marino del Pacífico Este Tropical)-MigraMar (2026). Indicadores regionales del Plan Regional de Monitoreo de Especies Prioritarias del Pacífico Este Tropical. Disponible en Marine Manager de Global Fishing Watch: [URL]. Consultado el [fecha].</em></p>
       <p>Si usa los datos de uno o varios indicadores específicos, cite además a la institución propietaria de esos datos utilizando las fuentes de datos que se indican abajo del análisis de cada indicador:</p>
       <p><em>[Institución propietaria] ([año]). [Nombre del indicador] de [especie] en [área], [primer año]–[último año]. En: CMAR (Corredor Marino del Pacífico Este Tropical)-MigraMar (eds.): Indicadores regionales del Plan Regional de Monitoreo de Especies Prioritarias del Pacífico Este Tropical. Disponible en Marine Manager de Global Fishing Watch: [URL del indicador]. Consultado el [fecha].</em></p>
-    `,
-  },
+  `,
 }
 
+/** Side panel `subcontentId` that shows the analysis text instead of the plan text */
+export const MIGRAMAR_ANALYSIS_SUBCONTENT = 'migramar-analysis'
+
 export const MIGRAMAR_ANALYSIS_INFO: MigramarInfoContent = {
-  en: {
-    title: 'How are the annual values of each indicator interpreted?',
-    html: `
+  en: `
+      <h2>How are the annual values of each indicator interpreted?</h2>
       <p>The graphs show the magnitude and variability of the indicator from year to year. Differences between years may be due to natural variability or to anthropogenic pressures. Interpretation should be made with judgement, considering all the variables that may influence changes in populations.</p>
       <p>There are three different statistics you can view: direct value, observed value (Permissible Range of Variation (PRV) assessment) and the value predicted by a long-term statistical trend model, where applicable.</p>
       <h2>Direct value</h2>
@@ -73,11 +69,9 @@ export const MIGRAMAR_ANALYSIS_INFO: MigramarInfoContent = {
       </ul>
       <p><strong>How is it interpreted?</strong> The curve is drawn using the values predicted by the model. Its fluctuations show how the indicator fluctuates over the years. The statistical values obtained indicate whether the trend is negative or positive and statistically significant (that is, whether there is a significant change in the trend). It is normal for predicted values not to match the observed values exactly, because the model filters out the year-to-year “noise” to show the overall pattern.</p>
       <p>A model is only fitted when there are enough years and data. Otherwise, please refer to the direct value.</p>
-    `,
-  },
-  es: {
-    title: '¿Cómo se interpretan los valores anuales de cada indicador?',
-    html: `
+  `,
+  es: `
+      <h2>¿Cómo se interpretan los valores anuales de cada indicador?</h2>
       <p>Los gráficos permiten ver la magnitud y la variabilidad del indicador año a año. Las diferencias entre años pueden deberse a la variabilidad natural o a presiones antropogénicas. La interpretación debe hacerse a discreción, tomando en cuenta todas las variables que pueden influir en cambios de las poblaciones.</p>
       <p>Hay tres estadísticos distintos que podrá observar: valor directo, valor observado (evaluación de ámbito de variación permisible (AVP)) y predicho por un modelo estadístico de tendencia a largo plazo, cuando aplique.</p>
       <h2>Valor directo</h2>
@@ -105,6 +99,5 @@ export const MIGRAMAR_ANALYSIS_INFO: MigramarInfoContent = {
       </ul>
       <p><strong>¿Cómo se interpreta?</strong> La curva se dibuja con los valores que predice el modelo. Las fluctuaciones de la curva muestran las fluctuaciones del indicador con el paso de los años. Según los valores estadísticos obtenidos se conocerá si la tendencia es negativa o positiva y estadísticamente significativa (es decir, que existe un cambio significativo en la tendencia). Es normal que los valores predichos no coincidan exactamente con los observados, porque el modelo filtra el “ruido” de cada año para mostrar el patrón general.</p>
       <p>Solo se ajusta un modelo cuando hay suficientes años y datos. En caso contrario, consulte el valor directo.</p>
-    `,
-  },
+  `,
 }

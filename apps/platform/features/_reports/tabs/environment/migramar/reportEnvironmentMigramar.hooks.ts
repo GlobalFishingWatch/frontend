@@ -93,6 +93,8 @@ export function useMigramar(areaId?: string) {
     [selectedIndicator, indicatorOptions, layerIndicatorId]
   )
 
+  const indicatorData = indicators.find((ind) => ind.id === effectiveIndicator?.id)
+
   const graphData = useMemo(
     () =>
       effectiveSpecies && effectiveIndicator
@@ -132,6 +134,8 @@ export function useMigramar(areaId?: string) {
     selectSpecies,
     selectIndicator,
     graphData,
+    indicatorData,
+    migramarDataviewId: migramarDataview?.id,
     loading: optionsLoading || dataLoading,
   }
 }

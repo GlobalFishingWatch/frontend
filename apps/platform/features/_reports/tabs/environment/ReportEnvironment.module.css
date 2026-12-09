@@ -95,6 +95,19 @@
   flex: 1;
 }
 
+.migramarSelectors label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-XS);
+}
+
+/* zero height so the icon does not make its label taller than the one next to it */
+.migramarLabelInfo {
+  display: flex;
+  align-items: center;
+  height: 0;
+}
+
 .migramarSelectors .migramarSelect {
   width: 100%;
   height: auto;
