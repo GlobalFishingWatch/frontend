@@ -3,6 +3,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 
 import { GUEST_USER_TYPE } from '@globalfishingwatch/api-client'
+import { Button } from '@globalfishingwatch/ui-components/button'
 import { Icon } from '@globalfishingwatch/ui-components/icon'
 import { Modal } from '@globalfishingwatch/ui-components/modal'
 import { Spinner } from '@globalfishingwatch/ui-components/spinner'
@@ -26,6 +27,7 @@ import {
   selectUserLogged,
 } from 'features/_user/selectors/user.selectors'
 import SettingsButton from 'features/_user/SettingsButton'
+import { useYearEndSeen } from 'features/onboarding/onboarding.auto-open.hooks'
 
 import { selectGroupsWithoutDatasetPermission } from './selectors/user.groups.selectors'
 import {
@@ -46,6 +48,7 @@ function UserInfo() {
   const { t } = useTranslation()
   const userLogged = useSelector(selectUserLogged)
   const isGFWUser = useSelector(selectIsGFWUser)
+  const [, setYearEndSeen] = useYearEndSeen()
   const userData = useSelector(selectUserData)
   const userGroups = useSelector(selectUserGroupsClean)
   const groupsWithoutDatasetPermission = useSelector(selectGroupsWithoutDatasetPermission)
@@ -180,6 +183,11 @@ function UserInfo() {
                   )
                 })}
               </ul>
+            </div>
+            <div className={styles.row}>
+              <Button type="secondary" onClick={() => setYearEndSeen(false)}>
+                Watch 2026 year end
+              </Button>
             </div>
             <Modal
               isOpen={badgesModalOpen}

@@ -35,8 +35,12 @@ import {
   toggleEditorMenu,
   toggleTurningTidesModal,
 } from 'features/modals/modals.slice'
-import { useOnboardingAutoOpen } from 'features/onboarding/onboarding.auto-open.hooks'
+import {
+  useOnboardingAutoOpen,
+  useYearEndSeen,
+} from 'features/onboarding/onboarding.auto-open.hooks'
 import useSecretMenu, { useSecretKeyboardCombo } from 'hooks/secret-menu.hooks'
+import { useIsClientHydrated } from 'hooks/ssr.hooks'
 import { getRouterRef } from 'router/router-ref'
 import { SAVE_WORKSPACE_BEFORE_LEAVE_KEY } from 'router/routes'
 import { getIsBrowser } from 'utils/dom'
@@ -59,6 +63,7 @@ const FeedbackModal = lazy(() => import('features/feedback/FeedbackModal'))
 const DetectionFeedbackModal = lazy(() => import('features/feedback/DetectionFeedbackModal'))
 const OnboardingModal = lazy(() => import('features/onboarding/OnboardingModal'))
 const UpdateVideoModal = lazy(() => import('features/onboarding/UpdateVideoModal'))
+const YearEndModal = lazy(() => import('features/year-end/YearEndModal'))
 const VesselCorrectionModal = lazy(
   () => import('features/_vessels/vessel/vesselCorrection/VesselCorrectionModal')
 )
@@ -123,6 +128,8 @@ const AppModals = () => {
   const updateVideoModalOpen = useSelector(selectUpdateVideoModalOpen)
   const vesselCorrectionModalOpen = useSelector(selectVesselCorrectionModalOpen)
   const detectionFeedbackModalOpen = useSelector(selectDetectionFeedbackModalOpen)
+  const [yearEndSeen] = useYearEndSeen()
+  const isClientHydrated = useIsClientHydrated()
 
   const [saveWorkspaceBeforeLeave, setSaveWorkspaceBeforeLeave] = useSessionStorage<
     boolean | undefined
@@ -298,6 +305,17 @@ const AppModals = () => {
           <OnboardingModal />
         </Suspense>
       )}
+      {isGFWUser &&
+        isClientHydrated &&
+        isWorkspaceReady &&
+        !yearEndSeen &&
+        !updateVideoModalOpen &&
+        !onboardingModalOpen &&
+        !anyAppModalOpen && (
+          <Suspense fallback={null}>
+            <YearEndModal />
+          </Suspense>
+        )}
       {isVesselGroupModalOpen && (
         <Suspense fallback={null}>
           <VesselGroupModal />
