@@ -50,7 +50,9 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? undefined : 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
+  // Never auto-open: on a local failure the default serves the report and waits for Ctrl+C, so the
+  // run (and every split `e2e-ci--*` task) never exits. Open it with `pnpm nx show-report platform-e2e`.
+  reporter: [['html', { open: 'never' }]],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Origin only; tests navigate to /platform/map via appPath() / MAP_PATH. */
