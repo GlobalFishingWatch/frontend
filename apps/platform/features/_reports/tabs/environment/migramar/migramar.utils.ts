@@ -8,11 +8,11 @@ export const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
 export const YEAR_REGEX = /^\d{4}$/
 
 export const CATEGORIES: Record<number, string> = {
-  1: '#c82c2c',
-  2: '#ffa333',
-  3: '#eac806',
-  4: '#73fb73',
-  5: '#077f07',
+  1: '#B40001',
+  2: '#E98101',
+  3: '#EED200',
+  4: '#C6EE00',
+  5: '#7EFF86',
 }
 
 export function hasYearData(row: MigramarRow): boolean {
