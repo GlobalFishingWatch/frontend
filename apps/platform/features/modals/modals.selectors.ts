@@ -81,10 +81,12 @@ export const selectWelcomeModalKey = createSelector(
     ) {
       return 'deep-sea-mining'
     }
-    if (workspaceId === SPECIES_MONITORING_CMAR_WORKSPACE_ID) {
-      return 'species-monitoring-cmar'
+    if (isAnyVesselLocation || isStandaloneSearchLocation) {
+      return 'vessel-profile'
     }
-    return isAnyVesselLocation || isStandaloneSearchLocation ? 'vessel-profile' : undefined
+    return workspaceId === SPECIES_MONITORING_CMAR_WORKSPACE_ID
+      ? 'species-monitoring-cmar'
+      : undefined
   }
 )
 
