@@ -1,6 +1,7 @@
 import { isNil, omitBy } from 'es-toolkit'
 
 import type { ApiEvent, Dataset, TrackSegment } from '@globalfishingwatch/api-types'
+import { DataviewType } from '@globalfishingwatch/api-types'
 import type { DeckLayerAtom } from '@globalfishingwatch/deck-layer-composer'
 import { deckLayersAtom } from '@globalfishingwatch/deck-layer-composer'
 import type {
@@ -19,6 +20,7 @@ import {
   VesselLayer,
 } from '@globalfishingwatch/deck-layers'
 import { OceanAreaLocale } from '@globalfishingwatch/ocean-areas'
+import type { AssistantContextToolOutput } from '@globalfishingwatch/skills/context-tools'
 import type { MiniglobeBounds } from '@globalfishingwatch/ui-components'
 
 import { selectAllDatasets } from 'features/_map/datasets/datasets.slice'
@@ -36,13 +38,19 @@ import { timerangeState } from 'features/_map/timebar/timerange.hooks'
 import { filterFeaturesByDistance } from 'features/_map/workspace/context-areas/context.utils'
 import { selectViewport } from 'features/_map/workspace/selectors/app.viewport.selectors'
 import { selectWorkspaceWithCurrentState } from 'features/_map/workspace/selectors/app.workspace.selectors'
-import type { AssistantContextDeps } from 'features/assistant/assistant-context'
+import type {
+  AssistantContextDeps,
+  AssistantContextModule,
+  AssistantPageMatch,
+} from 'features/assistant/assistant-context'
 import { getOceanAreaNameFn } from 'hooks/ocean-areas'
 import type { MapCoordinates, QueryParams } from 'types'
 
+import { getTimebar } from './timebar-assistant-tool'
+
 /**
  * Summary of what the user sees on the map right now, read from the deck layers
- * already loaded for the viewport. Sent to the agent with each assistant message so it
+ * already loaded for the viewport. Read when the agent calls a map context tool, so it
  * can answer "is there any vessel here?", "what areas are visible?" or "where is
  * the activity?". Only what is rendered in the viewport for the current time range:
  * tiles outside the view are not loaded, so this is never a global answer.
@@ -284,14 +292,12 @@ type GetMapViewParams = {
   viewport: MapCoordinates
   datasets: Dataset[]
   areaName?: string
-  clicked: SliceInteractionEvent | null
 }
 
-export function getMapView(params: GetMapViewParams) {
-  const { deckLayers, bounds, areaName, clicked, datasets } = params
+export function getMapView(params: GetMapViewParams): AssistantContextToolOutput<'get_map_view'> {
+  const { deckLayers, bounds, areaName } = params
   return {
     areaName,
-    clicked: getClickedSummary(clicked, datasets),
     bounds: roundBbox([bounds.west, bounds.south, bounds.east, bounds.north]),
     layers: deckLayers.flatMap((layer) => {
       if (layer.instance.props.visible === false) return []
@@ -313,6 +319,46 @@ type VesselLike = { id?: string; name?: string; shipname?: string; flag?: string
 const pickVessel = (vessel?: VesselLike) =>
   vessel && { id: vessel.id, name: vessel.name ?? vessel.shipname, flag: vessel.flag }
 
+const roundOptional = (n?: number) => (Number.isFinite(n) ? round(n as number) : undefined)
+
+const pickRfmoAuthorization = ({ rfmo, authorized }: { rfmo: string; authorized: boolean }) => ({
+  rfmo,
+  authorized,
+})
+
+/** One event as the popups and the vessel profile show it. Shared with the vessel profile tools */
+export function getSingleEventSummary(event: ApiEvent) {
+  const { encounter } = event
+  return {
+    id: event.id,
+    type: event.type,
+    start: toISO(event.start),
+    end: toISO(event.end),
+    position: event.position && [round(event.position.lon), round(event.position.lat)],
+    vessel: pickVessel(event.vessel),
+    encounteredVessel: pickVessel(encounter?.vessel),
+    port: event.port_visit?.intermediateAnchorage?.name ?? event.port?.name,
+    durationHrs: roundOptional(
+      event.port_visit?.durationHrs ?? event.loitering?.totalTimeHours ?? event.gap?.durationHours
+    ),
+    distanceFromShoreKm: roundOptional(
+      event.distances?.startDistanceFromShoreKm ?? event.loitering?.averageDistanceFromShoreKm
+    ),
+    nextPort: event.vessel?.nextPort?.name ?? event.nextPort?.name,
+    encounteredVesselNextPort: encounter?.vessel?.nextPort?.name,
+    ...(encounter && {
+      authorization: {
+        status: encounter.authorizationStatus,
+        rfmos: encounter.regionAuthorizations?.map(pickRfmoAuthorization),
+        vessels: encounter.vesselAuthorizations?.map(({ id, authorizations }) => ({
+          id,
+          rfmos: authorizations.map(pickRfmoAuthorization),
+        })),
+      },
+    }),
+  }
+}
+
 function getEventSummary(apiEvent: ExtendedFeatureEvent | VesselEventPickingObject) {
   if ('vessels' in apiEvent) {
     // events grouped by vessel (e.g. port visits in one port)
@@ -327,18 +373,7 @@ function getEventSummary(apiEvent: ExtendedFeatureEvent | VesselEventPickingObje
         .map((v) => ({ ...pickVessel(v), events: v.events })),
     }
   }
-  const event = apiEvent as ApiEvent
-  return {
-    id: event.id,
-    type: event.type,
-    start: toISO(event.start),
-    end: toISO(event.end),
-    position: event.position && [round(event.position.lon), round(event.position.lat)],
-    vessel: pickVessel(event.vessel),
-    encounteredVessel: pickVessel(event.encounter?.vessel),
-    port: event.port_visit?.intermediateAnchorage?.name ?? event.port?.name,
-    durationHrs: event.port_visit?.durationHrs,
-  }
+  return getSingleEventSummary(apiEvent as ApiEvent)
 }
 
 function getClickedFeatureSummary(feature: SliceExtendedFeature, datasets: Dataset[]) {
@@ -354,6 +389,16 @@ function getClickedFeatureSummary(feature: SliceExtendedFeature, datasets: Datas
     case 'vessel-event':
       return { ...base, event: getEventSummary(feature) }
     case 'fourwings-cell': {
+      if (feature.subcategory === DataviewType.FourwingsVector) {
+        const [speed, direction] = feature.aggregatedValues || []
+        return {
+          ...base,
+          cellCenter: getCellCenter(feature.coordinates).map(round),
+          speed: roundOptional(speed),
+          directionDeg: roundOptional(direction),
+          unit: feature.sublayers?.[0]?.unit,
+        }
+      }
       // activity / detections / environment cell, with the vessels the API returned for it
       return {
         ...base,
@@ -385,6 +430,21 @@ function getClickedFeatureSummary(feature: SliceExtendedFeature, datasets: Datas
         value: properties.value,
       }
     }
+    case 'vessel-track':
+      // a point of a vessel track: time, speed and depth as the popup shows them
+      return {
+        ...base,
+        trackPoint: {
+          name: feature.title,
+          vesselId: feature.vesselId,
+          timestamp: toISO(feature.timestamp),
+          speedKnots: roundOptional(feature.speed),
+          depthM: roundOptional(feature.depth),
+          courseDeg: roundOptional(feature.course),
+        },
+      }
+    case 'bathymetry-contour':
+      return { ...base, elevationM: feature.properties?.elevation }
     case 'context':
     case 'user':
       return {
@@ -401,7 +461,10 @@ function getClickedFeatureSummary(feature: SliceExtendedFeature, datasets: Datas
 }
 
 /** The last place the user clicked on the map and what the popup showed there */
-function getClickedSummary(clicked: SliceInteractionEvent | null, datasets: Dataset[]) {
+export function getClickedSummary(
+  clicked: SliceInteractionEvent | null,
+  datasets: Dataset[]
+): AssistantContextToolOutput<'get_clicked_feature'> | undefined {
   if (!clicked) return undefined
   return {
     longitude: round(clicked.longitude),
@@ -461,7 +524,6 @@ async function getCurrentMapView({ reduxStore, jotaiStore }: AssistantContextDep
       viewport,
       datasets: selectAllDatasets(state),
       areaName,
-      clicked: selectClickedEvent(state),
     })
   } catch (e) {
     console.warn('assistant: could not read the map view', e)
@@ -469,20 +531,40 @@ async function getCurrentMapView({ reduxStore, jotaiStore }: AssistantContextDep
   }
 }
 
-export async function getContext(deps: AssistantContextDeps) {
+/** Workspace settings and layers the url does not hold: the agent has the url already */
+function getWorkspace(
+  { reduxStore }: AssistantContextDeps,
+  match: AssistantPageMatch
+): AssistantContextToolOutput<'get_workspace'> {
   const { id, name, state, dataviewInstances } = selectWorkspaceWithCurrentState(
-    deps.reduxStore.getState()
+    reduxStore.getState()
   )
-  const workspace = {
+  const urlState = (match.search ?? {}) as Record<string, unknown>
+  const urlInstances = (urlState.dataviewInstances ?? []) as { id?: string }[]
+  const inUrl = new Set(urlInstances.map((d) => d.id))
+  return {
     id,
     name,
-    state: omitBy(state || {}, isNil),
-    dataviewInstances: dataviewInstances?.filter((d) => d.config?.visible !== false),
+    state: omitBy(state || {}, (value, key) => isNil(value) || key in urlState),
+    dataviewInstances: dataviewInstances?.filter(
+      (d) => d.config?.visible !== false && !inUrl.has(d.id)
+    ),
   }
-  return { workspace, mapView: await getCurrentMapView(deps) }
 }
 
-export type MapAssistantContext = Awaited<ReturnType<typeof getContext>>
+function getClickedFeature({
+  reduxStore,
+}: AssistantContextDeps): AssistantContextToolOutput<'get_clicked_feature'> {
+  const state = reduxStore.getState()
+  return getClickedSummary(selectClickedEvent(state), selectAllDatasets(state)) ?? null
+}
+
+export const tools: AssistantContextModule['tools'] = {
+  get_workspace: getWorkspace,
+  get_map_view: getCurrentMapView,
+  get_clicked_feature: getClickedFeature,
+  get_timebar: getTimebar,
+}
 
 export function onNavigate(search: QueryParams, { jotaiStore }: AssistantContextDeps) {
   const { start, end, latitude, longitude, zoom } = search
