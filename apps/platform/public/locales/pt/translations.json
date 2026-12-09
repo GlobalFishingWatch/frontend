@@ -69,6 +69,7 @@
     "linkToReport": "Veja o relatório dinâmico aqui",
     "migramar": {
       "avp": "Status (AVP)",
+      "baselineYears": "Baseline years",
       "category_1": "Critical (≤20%)",
       "category_2": "Alert (21-40%)",
       "category_3": "Stable (41-60%)",
