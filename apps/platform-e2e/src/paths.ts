@@ -1,3 +1,5 @@
+import { ROUTE_PATHS } from '@platform/config/routes'
+
 /** Matches platform `VITE_PUBLIC_URL` / router basename. */
 export const PATH_BASENAME = (process.env.PLAYWRIGHT_PATH_BASENAME || '/platform').replace(
   /\/$/,
@@ -14,3 +16,4 @@ export function appPath(path = '/'): string {
 }
 
 export const MAP_PATH = appPath('/map')
+export const USER_PATH = appPath(ROUTE_PATHS.USER)

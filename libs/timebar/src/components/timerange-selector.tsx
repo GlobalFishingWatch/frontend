@@ -347,7 +347,8 @@ function TimeRangeSelector({
       return
     }
     setValues(nextValues)
-    setValids((prev) => ({ ...prev, [property]: e.target.validity.valid }))
+    const valid = e.target.validity.valid
+    setValids((prev) => ({ ...prev, [property]: valid }))
   }
 
   const onDateBlur = (

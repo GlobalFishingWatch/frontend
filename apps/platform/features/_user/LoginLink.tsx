@@ -44,6 +44,7 @@ function LoginLink(
         ref={ref}
         role="button"
         tabIndex={0}
+        aria-label={tooltip}
         onClick={onLoginClick}
         className={className}
         data-testid={dataTestId}

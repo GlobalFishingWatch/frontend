@@ -122,10 +122,14 @@ body:has(.printing) {
 }
 
 .recharts-cartesian-axis-tick-value {
-  fill: var(--color-secondary-blue);
   font: var(--font-XS);
   text-transform: uppercase;
   width: 4rem;
+}
+
+/* recharts >= 3.11 writes the axis stroke (#666) as an inline fill. */
+.recharts-cartesian-axis-tick-value:not(.custom-tick-fill) {
+  fill: var(--color-secondary-blue) !important;
 }
 
 /* .recharts-cartesian-axis-line, */

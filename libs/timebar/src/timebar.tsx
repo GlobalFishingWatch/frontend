@@ -170,6 +170,7 @@ export function Timebar({
         <div
           role="button"
           tabIndex={0}
+          aria-label="Resize timebar"
           className={cx(styles.timebarResizer, { [styles.resizing]: isDragging })}
           onMouseDown={onResizerMouseDown}
         />

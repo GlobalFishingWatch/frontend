@@ -138,6 +138,7 @@ export type FourwingsTileLayerState = {
   scales?: FourwinsTileLayerScale[]
   rampDirty?: boolean
   viewportLoaded: boolean
+  firstViewportLoaded?: boolean
   tilesCacheUpdateTimeout: ReturnType<typeof setTimeout> | null
 }
 

@@ -94,7 +94,7 @@ export default function ReportActivity() {
   const hasData = layersTimeseriesFiltered?.length > 0
   const isInitialLoad = loading || !hasData
   const isEmptyData = hasData && layersTimeseriesFiltered.every((data) => !data?.timeseries?.length)
-  const showSelectors = !isInitialLoad
+  const showSelectors = !isInitialLoad || isTimeComparisonGraph(reportActivityGraph)
   const isDatasetComparison = reportActivityGraph === REPORT_ACTIVITY_GRAPH_DATASET_COMPARISON
 
   const GraphElement = useMemo(() => {
@@ -156,30 +156,30 @@ export default function ReportActivity() {
       )}
       {/* Dataset Comparison Selectors needs to go above the graph instead of time comparison selectors */}
       {showSelectors && SelectorsComponent && isDatasetComparison && <SelectorsComponent />}
-      {reportAreaStatus === AsyncReducerStatus.Error ? (
-        <ReportActivityPlaceholder showHeader={false} animate={false}>
-          {t((t) => t.errors.areaLoad)}
-        </ReportActivityPlaceholder>
-      ) : isInitialLoad || reportAreaStatus !== AsyncReducerStatus.Finished ? (
-        <ReportActivityPlaceholder showHeader={!showSelectors} loading />
-      ) : isEmptyData || hasError ? (
-        <ReportActivityPlaceholder showHeader={false} animate={false}>
-          {hasError
-            ? t((t) => t.errors.layerLoading)
-            : isEmptyData && t((t) => t.analysis.noDataByArea)}
-        </ReportActivityPlaceholder>
-      ) : (
-        <div ref={graphRef}>{GraphElement}</div>
-      )}
-      {!isInitialLoad &&
-        !isEmptyData &&
-        !hasError &&
-        isTimeComparisonGraph(reportActivityGraph) && (
-          <ReportActivityComparisonTotals
-            data={layersTimeseriesFiltered[0]}
-            graph={reportActivityGraph as 'beforeAfter' | 'periodComparison'}
-          />
+      <div className={styles.graphArea}>
+        {reportAreaStatus === AsyncReducerStatus.Error ? (
+          <ReportActivityPlaceholder showHeader={false} animate={false}>
+            {t((t) => t.errors.areaLoad)}
+          </ReportActivityPlaceholder>
+        ) : isInitialLoad || reportAreaStatus !== AsyncReducerStatus.Finished ? (
+          <ReportActivityPlaceholder showHeader={!showSelectors} loading />
+        ) : isEmptyData || hasError ? (
+          <ReportActivityPlaceholder showHeader={false} animate={false}>
+            {hasError
+              ? t((t) => t.errors.layerLoading)
+              : isEmptyData && t((t) => t.analysis.noDataByArea)}
+          </ReportActivityPlaceholder>
+        ) : (
+          <div ref={graphRef}>{GraphElement}</div>
         )}
+      </div>
+      {!isEmptyData && !hasError && isTimeComparisonGraph(reportActivityGraph) && (
+        <ReportActivityComparisonTotals
+          data={layersTimeseriesFiltered[0]}
+          graph={reportActivityGraph as 'beforeAfter' | 'periodComparison'}
+          loading={isInitialLoad}
+        />
+      )}
       {showSelectors && SelectorsComponent && !isDatasetComparison && <SelectorsComponent />}
       {!isInitialLoad && (
         <Fragment>

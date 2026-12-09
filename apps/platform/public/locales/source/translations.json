@@ -1272,6 +1272,7 @@
   },
   "updateVideo": {
     "learnMore": "Learn more about the latest map update",
+    "thumbnailAlt": "Preview of the latest map update video",
     "title": "What's new in the map"
   },
   "user": {

@@ -29,7 +29,8 @@ test(
   }
 )
 
-test(
+// User has no permission to this repo
+test.fixme(
   'WS02 - a private workspace opens for its owner',
   {
     tag: [TAGS.EXTENDED],

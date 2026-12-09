@@ -30,6 +30,7 @@ export interface ButtonProps {
   target?: string
   htmlType?: HTMLButtonType
   testId?: string
+  'aria-label'?: string
   /**
    * Lets a router link (eg. tanstack's `Link`) look like a button
    * without this lib depending on a router.
@@ -78,6 +79,7 @@ export function Button(props: ButtonProps) {
     htmlType,
     testId,
     asChild = false,
+    'aria-label': ariaLabel,
   } = props
   const spinner = (
     <Spinner
@@ -115,6 +117,7 @@ export function Button(props: ButtonProps) {
           onClick={(e) => !loading && !disabled && onClick && onClick(e)}
           onMouseEnter={(e) => onMouseEnter && onMouseEnter(e)}
           onMouseLeave={(e) => onMouseLeave && onMouseLeave(e)}
+          aria-label={ariaLabel}
           {...(testId && { 'data-testid': testId })}
           {...(htmlType ? { type: htmlType } : {})}
         >

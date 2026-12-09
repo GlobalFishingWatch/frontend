@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import cx from 'classnames'
@@ -20,7 +20,7 @@ import {
 } from 'features/_map/content-panel/contentPanel.hooks'
 import EmptyContent from 'features/_map/content-panel/EmptyContent'
 import DatasetLabel from 'features/_map/datasets/DatasetLabel'
-import { selectDatasetsStatus } from 'features/_map/datasets/datasets.slice'
+import { fetchDatasetByIdThunk, selectDatasetsStatus } from 'features/_map/datasets/datasets.slice'
 import { getDatasetLabel } from 'features/_map/datasets/datasets.utils'
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
 import {
@@ -30,6 +30,7 @@ import {
 } from 'features/_map/workspace/environmental/migramar/migramar.content'
 import { isMigramarDataview } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { selectWorkspaceStatus } from 'features/_map/workspace/workspace.selectors'
+import { useAppDispatch } from 'features/app/app.hooks'
 import type { UserGuideSlug } from 'features/cms/user-guide.types'
 import ContentMarkdown from 'features/help/markdown/ContentMarkdown'
 import UserGuideLink from 'features/help/UserGuideLink'
@@ -46,6 +47,7 @@ const DatasetInfoContainer = ({
 }: Omit<SidePanelState, 'type'>) => {
   const { t, ready: i18nReady, i18n } = useTranslation()
   const { openSidePanel } = useSidePanel()
+  const dispatch = useAppDispatch()
   const scrollContainerRef = useScrollToTopOnChange<HTMLDivElement>(sidePanelId)
   const workspaceStatus = useSelector(selectWorkspaceStatus)
 
@@ -98,6 +100,17 @@ const DatasetInfoContainer = ({
     const match = selectedId ? options.find((o) => o.id === selectedId) : undefined
     return match ?? options[0]
   }, [options, selectedId])
+
+  // The SSR preload ships datasets without `description`
+  const activeDataset = dataview?.datasets?.find((d) => d.id === activeTab?.id)
+  const missingDescriptionId =
+    activeDataset && activeDataset.description === undefined ? activeDataset.id : undefined
+  const requestedDescriptionsRef = useRef(new Set<string>())
+  useEffect(() => {
+    if (!missingDescriptionId || requestedDescriptionsRef.current.has(missingDescriptionId)) return
+    requestedDescriptionsRef.current.add(missingDescriptionId)
+    dispatch(fetchDatasetByIdThunk({ id: missingDescriptionId, useApiCache: true }))
+  }, [dispatch, missingDescriptionId])
 
   if (!dataview) {
     return loaded && !loading ? <EmptyContent /> : <Spinner size="small" />
