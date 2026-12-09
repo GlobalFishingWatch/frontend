@@ -23,20 +23,24 @@ import DatasetLabel from 'features/_map/datasets/DatasetLabel'
 import { selectDatasetsStatus } from 'features/_map/datasets/datasets.slice'
 import { getDatasetLabel } from 'features/_map/datasets/datasets.utils'
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
+import { MIGRAMAR_PLAN_INFO } from 'features/_map/workspace/environmental/migramar/migramar.content'
+import { isMigramarDataview } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { selectWorkspaceStatus } from 'features/_map/workspace/workspace.selectors'
 import type { UserGuideSlug } from 'features/cms/user-guide.types'
 import ContentMarkdown from 'features/help/markdown/ContentMarkdown'
 import UserGuideLink from 'features/help/UserGuideLink'
 import type { SidePanelState } from 'types'
 import { AsyncReducerStatus } from 'utils/async-slice'
+import { htmlSafeParse } from 'utils/html-parser'
 
 import styles from '../ContentPanel.module.css'
+import migramarStyles from 'features/_map/workspace/environmental/migramar/Migramar.module.css'
 
 const DatasetInfoContainer = ({
   id: sidePanelId,
   subcontentId: sidePanelSubcontentId,
 }: Omit<SidePanelState, 'type'>) => {
-  const { ready: i18nReady } = useTranslation()
+  const { ready: i18nReady, i18n } = useTranslation()
   const { openSidePanel } = useSidePanel()
   const scrollContainerRef = useScrollToTopOnChange<HTMLDivElement>(sidePanelId)
   const workspaceStatus = useSelector(selectWorkspaceStatus)
@@ -140,7 +144,14 @@ const DatasetInfoContainer = ({
           </div>
         )}
         <div className={cx(styles.content)}>
-          <ContentMarkdown>{dataset?.description}</ContentMarkdown>
+          {isMigramarDataview(dataview) ? (
+            // bilingual text kept in the repo, the dataset description is English only
+            <div className={migramarStyles.infoContent}>
+              {htmlSafeParse(MIGRAMAR_PLAN_INFO[i18n.language === 'es' ? 'es' : 'en'].html)}
+            </div>
+          ) : (
+            <ContentMarkdown>{dataset?.description}</ContentMarkdown>
+          )}
         </div>
       </div>
     </div>

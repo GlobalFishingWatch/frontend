@@ -34,6 +34,7 @@ import { getFiltersInDataview } from 'features/_map/dataviews/dataviews.filters'
 import { useMapDrawConnect } from 'features/_map/map/map-draw.hooks'
 import DatasetLoginRequired from 'features/_map/workspace/shared/DatasetLoginRequired'
 import FitBounds from 'features/_map/workspace/shared/FitBounds'
+import InfoButton from 'features/_map/workspace/shared/InfoButton'
 import InfoError from 'features/_map/workspace/shared/InfoError'
 import { useLayerPanelDataviewSort } from 'features/_map/workspace/shared/layer-panel-sort.hook'
 import {
@@ -292,6 +293,8 @@ function UserPanel({
                   }
                 />
               )}
+              {/* TODO:Migramar, change when the layer is in environment */}
+              {isMigramar && <InfoButton dataview={dataview} />}
               <FitBounds
                 hasError={Boolean(error)}
                 layer={instance as UserTracksLayer}

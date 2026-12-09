@@ -286,6 +286,11 @@ const AppModals = () => {
               <Welcome contentKey="deep-sea-mining" />
             </Suspense>
           )}
+          {welcomePopupContentKey === 'species-monitoring-cmar' && (
+            <Suspense fallback={null}>
+              <Welcome contentKey="species-monitoring-cmar" />
+            </Suspense>
+          )}
         </Fragment>
       )}
       {updateVideoModalOpen && (

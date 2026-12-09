@@ -32,12 +32,12 @@
   margin-bottom: var(--space-S);
 }
 
-.contentContainer > ul {
+.contentContainer ul {
   list-style: disc;
   margin-bottom: var(--space-M);
 }
 
-.contentContainer > ul > li {
+.contentContainer ul > li {
   margin-left: var(--space-M);
 }
 
@@ -54,6 +54,11 @@
 
 .contentContainer p {
   margin-bottom: var(--space-S);
+}
+
+.contentContainer em {
+  font: var(--font-S);
+  opacity: var(--opacity-secondary);
 }
 
 .contentContainer a {

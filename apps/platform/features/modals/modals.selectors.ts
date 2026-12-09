@@ -1,6 +1,10 @@
 import { createSelector } from '@reduxjs/toolkit'
 
-import { DEEP_SEA_MINING_WORKSPACE_ID, WorkspaceCategory } from '@platform/config/map/workspaces'
+import {
+  DEEP_SEA_MINING_WORKSPACE_ID,
+  SPECIES_MONITORING_CMAR_WORKSPACE_ID,
+  WorkspaceCategory,
+} from '@platform/config/map/workspaces'
 
 import { selectDownloadActivityModalOpen } from 'features/_map/download/download.selectors'
 import { selectVesselGroupModalOpen } from 'features/_user/vessel-groups/vessel-groups-modal.slice'
@@ -76,6 +80,9 @@ export const selectWelcomeModalKey = createSelector(
       workspaceId === DEEP_SEA_MINING_WORKSPACE_ID
     ) {
       return 'deep-sea-mining'
+    }
+    if (workspaceId === SPECIES_MONITORING_CMAR_WORKSPACE_ID) {
+      return 'species-monitoring-cmar'
     }
     return isAnyVesselLocation || isStandaloneSearchLocation ? 'vessel-profile' : undefined
   }
