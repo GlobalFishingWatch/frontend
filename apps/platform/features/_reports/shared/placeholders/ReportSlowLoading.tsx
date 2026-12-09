@@ -48,7 +48,9 @@ export function ReportSlowLoading({ startedAt, message, children }: ReportSlowLo
   }, [])
 
   const elapsed = now - start
-  const isSlow = message !== undefined || elapsed >= SLOW_REPORT_DELAY_MS
+  // The waiting UI (`message`) always shows; the generic slow-report overlay is still behind the
+  // SlowReportTips flag until its copy is signed off
+  const isSlow = message !== undefined || (showTips && elapsed >= SLOW_REPORT_DELAY_MS)
   if (!isSlow) {
     return null
   }

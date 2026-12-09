@@ -7,27 +7,33 @@ import { GFWAPI } from '@globalfishingwatch/api-client'
 // `utils/dates` first throws "Cannot access 'getUTCDateTime' before initialization". The app always
 // loads the config first; this pre-existing cycle only bites a test that imports a slice first.
 import { DEFAULT_TIME_RANGE } from 'data/map/config'
-import { WORKSPACE_ENV } from 'data/workspace-env'
 import type { DownloadActivityParams } from 'features/_map/download/downloadActivity.slice'
 import {
+  cancelDownloadActivityThunk,
+  downloadActivityThunk,
   getDownloadActivityQuery,
-  startDownloadActivityThunk,
 } from 'features/_map/download/downloadActivity.slice'
 import type { FetchReportVesselsThunkParams } from 'features/_reports/tabs/activity/reports-activity.slice'
 import {
+  fetchReportVesselsThunk,
   getReportQuery,
-  requestReportVesselsThunk,
 } from 'features/_reports/tabs/activity/reports-activity.slice'
 import type { AppDispatch } from 'store'
 import { makeStore } from 'store'
 import { AsyncReducerStatus } from 'utils/async-slice'
 
 import {
-  checkBeforeStartingReport,
-  clearTabRunningReport,
-  REPORT_REPLACES_RUNNING_ENVS,
-  setTabRunningReport,
+  getIsConcurrentReportError,
+  getIsReportTookTooLongError,
+  getIsSameReportQuery,
+  REPORT_MAX_WAIT_MS,
+  REPORT_POLL_INTERVAL_MS,
+  REPORT_REQUEST_TIMEOUT_MS,
+  runReport,
 } from './running-report'
+
+const saveAs = vi.hoisted(() => vi.fn())
+vi.mock('file-saver', () => ({ saveAs }))
 
 const params = {
   region: { id: '8466', dataset: 'public-eez-areas' },
@@ -39,118 +45,209 @@ const params = {
   areaId: '8466',
 } as unknown as FetchReportVesselsThunkParams
 const query = getReportQuery(params)
-const otherAreaQuery = getReportQuery({
-  ...params,
-  areaId: '5690',
-  region: { id: '5690', dataset: 'public-eez-areas' },
+const otherQuery = getReportQuery({ ...params, filters: ["flag in ('ESP')"] })
+
+const entries = [{ 'public-global-fishing-effort:v3.0': [] }]
+const concurrentError = (running: string) => ({
+  status: 429,
+  message: 'Too many requests',
+  metadata: { currentReportUrl: `/v3/4wings/report?${running}` },
 })
-
-const slotResponse = (body: unknown, uri: string) =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: {
-      'content-type': 'application/json',
-      'x-last-report-uri': `/v3/4wings/report?${uri}`,
+/**
+ * A `/4wings/last-report` answer. Not a real Response: reading a real body takes event-loop tasks
+ * that fake timers do not run, so a poll scheduled after the read would start late. These reads
+ * are plain promises, so the fake clock alone drives the polling.
+ */
+const slotAnswer = (content: string, headers: Record<string, string>) =>
+  ({
+    headers: new Headers(headers),
+    clone() {
+      return this
     },
+    json: async () => JSON.parse(content),
+    blob: async () => content,
+  }) as unknown as Response
+const slot = (body: unknown, uri: string) =>
+  slotAnswer(JSON.stringify(body), {
+    'content-type': 'application/json',
+    'x-last-report-uri': `/v3/4wings/report?${uri}`,
   })
 
-/** Answers `/4wings/last-report` with `slot` (undefined = 404) and records report requests */
-function stubApi(slot?: Response) {
-  return vi.spyOn(GFWAPI, 'fetch').mockImplementation(async (url: string) => {
-    if (url === '/4wings/last-report') {
-      // A body can be read once: every read gets its own copy
-      if (slot) return slot.clone()
-      throw { status: 404, message: 'Not Found' }
+type Answer = unknown | { throws: unknown } | 'hang'
+/**
+ * Answers `/4wings/report` and `/4wings/last-report` in order from the given lists (the last answer
+ * repeats). `'hang'` never answers until the request is aborted, like a report past Cloudflare's 100 s.
+ */
+function stubApi({ report, lastReport = [] }: { report: Answer[]; lastReport?: Answer[] }) {
+  const calls = { report: 0, lastReport: 0, cancel: 0 }
+  const answer = (list: Answer[], index: number, signal?: AbortSignal | null) => {
+    const value = list[Math.min(index, list.length - 1)]
+    if (value === 'hang') {
+      return new Promise((_, reject) =>
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      )
     }
-    return { entries: [] }
+    if (value && typeof value === 'object' && 'throws' in value) return Promise.reject(value.throws)
+    return Promise.resolve(value)
+  }
+  const fetch = vi.spyOn(GFWAPI, 'fetch').mockImplementation(async (url: string, options = {}) => {
+    if (url === '/4wings/last-report' && options.method === 'DELETE') {
+      calls.cancel++
+      return new Response(null, { status: 204 })
+    }
+    if (url === '/4wings/last-report') return answer(lastReport, calls.lastReport++, options.signal)
+    if (url.startsWith('/4wings/report?')) return answer(report, calls.report++, options.signal)
+    throw new Error(`Unexpected request ${url}`)
   })
+  return { fetch, calls }
 }
 
-const reportRequests = (fetch: ReturnType<typeof stubApi>) =>
-  fetch.mock.calls.filter(([url]) => url.startsWith('/4wings/report?'))
+// Reading a Response body takes a real event-loop task, which fake timers do not advance: step
+// the clock and let real tasks run between steps, or a poll scheduled after a body read never fires
+const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
 beforeEach(() => {
-  REPORT_REPLACES_RUNNING_ENVS.push(WORKSPACE_ENV)
+  vi.useFakeTimers()
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
-  REPORT_REPLACES_RUNNING_ENVS.length = 0
-  clearTabRunningReport(query)
-  clearTabRunningReport(otherAreaQuery)
+  saveAs.mockReset()
 })
 
-describe('checking for a running report before starting one', () => {
-  it('starts when nothing is running, without asking', async () => {
-    stubApi()
-    const confirm = vi.fn(() => true)
-    expect(await checkBeforeStartingReport(query, confirm)).toBe('start')
-    expect(confirm).not.toHaveBeenCalled()
-  })
-
-  it('waits for the same report instead of starting it over', async () => {
-    stubApi(slotResponse({ status: 'running' }, query))
-    const confirm = vi.fn(() => true)
-    expect(await checkBeforeStartingReport(query, confirm)).toBe('wait')
-    expect(confirm).not.toHaveBeenCalled()
-  })
-
-  it('asks before replacing another running report, and respects the answer', async () => {
-    stubApi(slotResponse({ status: 'running' }, otherAreaQuery))
-    expect(await checkBeforeStartingReport(query, () => true)).toBe('start')
-    expect(await checkBeforeStartingReport(query, () => false)).toBe('skip')
-  })
-
-  it('asks when this tab’s previous area is still running, without reading the slot', async () => {
-    const fetch = stubApi()
-    setTabRunningReport(otherAreaQuery)
-    const confirm = vi.fn(() => false)
-    expect(await checkBeforeStartingReport(query, confirm)).toBe('skip')
-    expect(confirm).toHaveBeenCalledOnce()
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('does not warn before the tiler replaces reports, since nothing would be cancelled', async () => {
-    REPORT_REPLACES_RUNNING_ENVS.length = 0
-    stubApi(slotResponse({ status: 'running' }, otherAreaQuery))
-    const confirm = vi.fn(() => true)
-    expect(await checkBeforeStartingReport(query, confirm)).toBe('start')
-    expect(confirm).not.toHaveBeenCalled()
-  })
-
-  it('starts when a finished or failed report is in the slot', async () => {
-    stubApi(slotResponse({ entries: [], total: 0 }, otherAreaQuery))
-    expect(await checkBeforeStartingReport(query, () => false)).toBe('start')
-  })
-})
-
-describe('starting a vessels report', () => {
-  const start = async (slot: Response | undefined, confirm: () => boolean) => {
-    const store = makeStore()
-    const fetch = stubApi(slot)
-    await (store.dispatch as AppDispatch)(
-      requestReportVesselsThunk(params, { confirmReplace: confirm })
+describe('report query matching', () => {
+  it('matches the same params in any order, with or without the tiler path', () => {
+    const [first, ...rest] = query.split('&')
+    expect(getIsSameReportQuery(`/v3/4wings/report?${[...rest, first].join('&')}`, query)).toBe(
+      true
     )
-    return { fetch, report: store.getState().report }
+    expect(getIsSameReportQuery(otherQuery, query)).toBe(false)
+    expect(getIsSameReportQuery(null, query)).toBe(false)
+  })
+
+  it('reads a 429 as "already running" only when the tiler says which report', () => {
+    expect(getIsConcurrentReportError(concurrentError(query))).toBe(true)
+    // The gateway's own 429s (blocked token, anonymous rate limit) never clear by waiting
+    expect(getIsConcurrentReportError({ status: 429, message: 'Blocked user' })).toBe(false)
+  })
+})
+
+describe('running a report', () => {
+  const run = (onWaiting = vi.fn()) => {
+    const controller = new AbortController()
+    const result = runReport(query, { signal: controller.signal, onWaiting })
+    // Assertions on rejections are attached later: keep the runtime from reporting them unhandled
+    result.catch(() => {})
+    return { result, controller, onWaiting }
   }
 
-  it('sends nothing when the user keeps the running report', async () => {
-    const { fetch, report } = await start(
-      slotResponse({ status: 'running' }, otherAreaQuery),
-      () => false
-    )
-    expect(reportRequests(fetch)).toHaveLength(0)
-    expect(report?.status ?? AsyncReducerStatus.Idle).toBe(AsyncReducerStatus.Idle)
+  it('returns the file when the report answers in time', async () => {
+    const { calls } = stubApi({ report: [{ entries }] })
+    const { result, onWaiting } = run()
+    expect(await result).toEqual({ entries })
+    expect(calls.lastReport).toBe(0)
+    expect(onWaiting).not.toHaveBeenCalled()
   })
 
-  it('never re-sends a report that is still running: Try again only waits', async () => {
-    const { fetch, report } = await start(slotResponse({ status: 'running' }, query), () => true)
-    expect(reportRequests(fetch)).toHaveLength(0)
-    expect(report?.retryAttempt).toBe(1)
+  it('after our own timeout, picks the result from the slot without sending it again', async () => {
+    const { calls } = stubApi({
+      report: ['hang'],
+      lastReport: [slot({ status: 'running' }, query), slot({ entries }, query)],
+    })
+    const { result, onWaiting } = run()
+    await advance(REPORT_REQUEST_TIMEOUT_MS + 2 * REPORT_POLL_INTERVAL_MS)
+    expect(await result).toEqual({ entries })
+    expect(onWaiting).toHaveBeenCalledWith(query)
+    expect(calls.report).toBe(1)
+  })
+
+  it('waits on a 429 for another report, then sends ours once it finished', async () => {
+    const { calls } = stubApi({
+      report: [{ throws: concurrentError(otherQuery) }, { entries }],
+      lastReport: [slot({ status: 'running' }, otherQuery), slot({ entries: [] }, otherQuery)],
+    })
+    const { result, onWaiting } = run()
+    await advance(2 * REPORT_POLL_INTERVAL_MS)
+    expect(await result).toEqual({ entries })
+    expect(onWaiting).toHaveBeenCalledWith(`/v3/4wings/report?${otherQuery}`)
+    expect(calls.report).toBe(2)
+  })
+
+  it('keeps polling through a slot read that fails', async () => {
+    stubApi({
+      report: [{ throws: concurrentError(query) }],
+      lastReport: [{ throws: { status: 502 } }, slot({ entries }, query)],
+    })
+    const { result } = run()
+    await advance(2 * REPORT_POLL_INTERVAL_MS)
+    expect(await result).toEqual({ entries })
+  })
+
+  it('fails with our report’s error instead of running it again', async () => {
+    const { calls } = stubApi({
+      report: [{ throws: concurrentError(query) }],
+      lastReport: [slot({ status: 422, message: { message: 'Geometry too large' } }, query)],
+    })
+    const { result } = run()
+    await advance(REPORT_POLL_INTERVAL_MS)
+    await expect(result).rejects.toMatchObject({ status: 422, message: 'Geometry too large' })
+    expect(calls.report).toBe(1)
+  })
+
+  it('gives up after the tiler maximum runtime', async () => {
+    stubApi({
+      report: [{ throws: concurrentError(query) }],
+      lastReport: [slot({ status: 'running' }, query)],
+    })
+    const { result } = run()
+    await advance(REPORT_MAX_WAIT_MS + REPORT_POLL_INTERVAL_MS)
+    await expect(result).rejects.toSatisfy(getIsReportTookTooLongError)
+  })
+
+  it('stops polling when aborted', async () => {
+    const { calls } = stubApi({
+      report: [{ throws: concurrentError(query) }],
+      lastReport: [slot({ status: 'running' }, query)],
+    })
+    const { result, controller } = run()
+    await advance(REPORT_POLL_INTERVAL_MS)
+    controller.abort()
+    await expect(result).rejects.toThrow('Aborted')
+    await advance(5 * REPORT_POLL_INTERVAL_MS)
+    expect(calls.lastReport).toBe(1)
   })
 })
 
-describe('starting an activity download', () => {
+describe('vessels report', () => {
+  it('shows what it waits for, then the result', async () => {
+    stubApi({
+      report: [{ throws: concurrentError(query) }],
+      lastReport: [slot({ entries }, query)],
+    })
+    const store = makeStore()
+    const request = (store.dispatch as AppDispatch)(fetchReportVesselsThunk(params))
+    await advance(0)
+    expect(store.getState().report?.waitingFor).toBe(`/v3/4wings/report?${query}`)
+    await advance(REPORT_POLL_INTERVAL_MS)
+    await request
+    const report = store.getState().report!
+    expect(report.status).toBe(AsyncReducerStatus.Finished)
+    expect(report.data).toEqual(entries)
+    expect(report.waitingFor).toBeNull()
+  })
+
+  it('goes back to Idle when the view aborts the request', async () => {
+    stubApi({ report: ['hang'] })
+    const store = makeStore()
+    const request = (store.dispatch as AppDispatch)(fetchReportVesselsThunk(params))
+    request.abort()
+    await request
+    expect(store.getState().report?.status).toBe(AsyncReducerStatus.Idle)
+  })
+})
+
+describe('activity download', () => {
   const downloadParams = {
     dateRange: DEFAULT_TIME_RANGE,
     areaId: '8466',
@@ -160,26 +257,42 @@ describe('starting an activity download', () => {
     format: 'csv',
   } as unknown as DownloadActivityParams
 
-  it('asks before a download replaces a running vessels report', async () => {
+  it('saves the file after waiting for it in the slot', async () => {
+    stubApi({
+      report: ['hang'],
+      lastReport: [
+        slotAnswer('zip', {
+          'content-type': 'application/zip',
+          'x-last-report-uri': `/v3/4wings/report?${getDownloadActivityQuery(downloadParams)}`,
+        }),
+      ],
+    })
     const store = makeStore()
-    const fetch = stubApi(slotResponse({ status: 'running' }, query))
-    const confirm = vi.fn(() => false)
-    const decision = await (store.dispatch as AppDispatch)(
-      startDownloadActivityThunk(downloadParams, { confirmReplace: confirm })
+    const request = (store.dispatch as AppDispatch)(downloadActivityThunk(downloadParams))
+    await advance(REPORT_REQUEST_TIMEOUT_MS)
+    expect(store.getState().downloadActivity.hadTimeoutError).toBe(true)
+    await advance(REPORT_POLL_INTERVAL_MS)
+    await request
+    expect(saveAs).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.stringMatching(/^Spain - .+\.zip$/)
     )
-    expect(decision).toBe('skip')
-    expect(confirm).toHaveBeenCalledOnce()
-    expect(reportRequests(fetch)).toHaveLength(0)
+    expect(store.getState().downloadActivity.status).toBe(AsyncReducerStatus.Finished)
   })
 
-  it('polls the slot for the same download instead of starting it over', async () => {
+  it('cancels on the server, then stops polling and sends nothing more', async () => {
+    const { calls } = stubApi({ report: ['hang'], lastReport: [{ throws: { status: 502 } }] })
     const store = makeStore()
-    stubApi(slotResponse({ status: 'running' }, getDownloadActivityQuery(downloadParams)))
-    const decision = await (store.dispatch as AppDispatch)(
-      startDownloadActivityThunk(downloadParams, { confirmReplace: () => true })
-    )
-    expect(decision).toBe('wait')
-    expect(store.getState().downloadActivity.status).toBe(AsyncReducerStatus.Loading)
-    expect(store.getState().downloadActivity.hadTimeoutError).toBe(true)
+    const request = (store.dispatch as AppDispatch)(downloadActivityThunk(downloadParams))
+    await advance(REPORT_REQUEST_TIMEOUT_MS + REPORT_POLL_INTERVAL_MS)
+    await (store.dispatch as AppDispatch)(cancelDownloadActivityThunk())
+    await request
+    const { status, hadTimeoutError } = store.getState().downloadActivity
+    expect(calls.cancel).toBe(1)
+    expect(status).toBe(AsyncReducerStatus.Aborted)
+    expect(hadTimeoutError).toBe(false)
+    await advance(5 * REPORT_POLL_INTERVAL_MS)
+    expect(calls.report).toBe(1)
+    expect(saveAs).not.toHaveBeenCalled()
   })
 })

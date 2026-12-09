@@ -3,21 +3,16 @@ import type { PayloadAction } from '@reduxjs/toolkit'
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { stringify } from 'qs'
 
-import {
-  getIsRateLimitExceeded,
-  getIsTimeoutError,
-  GFWAPI,
-  parseAPIError,
-} from '@globalfishingwatch/api-client'
-import type { Dataview, DownloadActivity } from '@globalfishingwatch/api-types'
+import { getIsRateLimitExceeded, getIsTimeoutError } from '@globalfishingwatch/api-client'
+import type { Dataview } from '@globalfishingwatch/api-types'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 
 import { ENTIRE_WORLD_REPORT_AREA_ID } from 'features/_reports/report-area/area-reports.config'
-import type { StartReportDecision } from 'features/_reports/shared/running-report'
+import type { ReportError } from 'features/_reports/shared/running-report'
 import {
-  checkBeforeStartingReport,
-  clearTabRunningReport,
-  setTabRunningReport,
+  cancelRunningReport,
+  REPORT_CANCELLED_CODE,
+  runReport,
 } from 'features/_reports/shared/running-report'
 import type { AreaKeyId, AreaKeys } from 'features/data/areas/areas.slice'
 import type { RootState } from 'reducers'
@@ -40,8 +35,8 @@ interface DownloadActivityState {
   areaDataview: Dataview | UrlDataviewInstance | undefined
   error: AsyncError | undefined
   status: AsyncReducerStatus
+  /** The download is being calculated on the server and is polled for: the dialog can close */
   hadTimeoutError: boolean
-  fileName: string
   activeTabId: HeatmapDownloadTab
 }
 
@@ -51,7 +46,6 @@ const initialState: DownloadActivityState = {
   error: undefined,
   status: AsyncReducerStatus.Idle,
   hadTimeoutError: false,
-  fileName: '',
   activeTabId: HeatmapDownloadTab.ByVessel,
 }
 
@@ -74,39 +68,6 @@ export type DownloadActivityParams = {
   temporalResolution?: TemporalResolution
   groupBy?: GroupBy
 }
-
-export const downloadActivityLastReportThunk = createAsyncThunk(
-  'downloadActivity/last-report',
-  async (_, { getState, rejectWithValue }) => {
-    const fileName = (getState() as RootState)?.downloadActivity?.fileName || 'activity-download'
-    try {
-      const response = await GFWAPI.fetch<Response>(`/4wings/last-report`, {
-        responseType: 'default',
-      })
-
-      if (response.ok) {
-        const contentType = response.headers.get('content-type')
-        if (contentType?.includes('application/json')) {
-          const data = (await response.json()) as { status: string }
-          return data.status
-        } else {
-          const data = await response.blob()
-          const { saveAs } = await import('file-saver')
-          saveAs(data as any, fileName)
-          return 'finished'
-        }
-      }
-    } catch (error: any) {
-      return rejectWithValue(parseAPIError(error))
-    }
-  },
-  {
-    condition: (_, { getState }) => {
-      const { downloadActivity } = getState() as RootState
-      return downloadActivity?.hadTimeoutError
-    },
-  }
-)
 
 function getDownloadActivityQueryParams({
   areaId,
@@ -155,39 +116,48 @@ export function getDownloadActivityQuery(params: DownloadActivityParams) {
   return stringify(getDownloadActivityQueryParams(params), { arrayFormat: 'indices' })
 }
 
+function getDownloadFileName(params: DownloadActivityParams) {
+  const dateRange = getDownloadActivityQueryParams(params)['date-range']
+  const extension = params.format === HeatmapDownloadFormat.Json ? 'json' : 'zip'
+  return `${params.areaName} - ${dateRange}.${extension}`
+}
+
+// Stops the download in flight on cancel. One at a time: the thunk's `condition` allows no second
+let downloadController: AbortController | null = null
+
 export const downloadActivityThunk = createAsyncThunk<
-  DownloadActivity,
+  void,
   DownloadActivityParams,
   {
     rejectValue: AsyncError
   }
 >(
   'downloadActivity/create',
-  async (params: DownloadActivityParams, { dispatch, rejectWithValue }) => {
-    const query = getDownloadActivityQuery(params)
+  async (params: DownloadActivityParams, { dispatch, signal, rejectWithValue }) => {
+    const controller = new AbortController()
+    signal.addEventListener('abort', () => controller.abort(), { once: true })
+    downloadController = controller
     try {
-      const { areaName, format } = params
-      const downloadActivityParams = getDownloadActivityQueryParams(params)
-      const fileName = `${areaName} - ${downloadActivityParams['date-range']}.${
-        format === HeatmapDownloadFormat.Json ? 'json' : 'zip'
-      }`
-      dispatch(setFileName(fileName))
-      const downloadUrl = `/4wings/report?${query}`
-
-      setTabRunningReport(query)
-      const createdDownload: any = await GFWAPI.fetch<DownloadActivity>(downloadUrl, {
+      // Keeps running after the dialog closes: the thunk is not tied to any component
+      const blob = await runReport<Blob>(getDownloadActivityQuery(params), {
         responseType: 'blob',
-      }).then(async (blob) => {
-        const { saveAs } = await import('file-saver')
-        saveAs(blob as any, fileName)
+        signal: controller.signal,
+        onWaiting: () => dispatch(downloadActivityWaiting()),
       })
-
-      return createdDownload
-    } catch (e: any) {
+      const { saveAs } = await import('file-saver')
+      saveAs(blob, getDownloadFileName(params))
+    } catch (e) {
+      if (controller.signal.aborted) {
+        return rejectWithValue({
+          status: 499,
+          code: REPORT_CANCELLED_CODE,
+          message: 'Cancelled',
+        } as AsyncError)
+      }
       console.warn(e)
-      return rejectWithValue(parseAPIError(e))
+      return rejectWithValue(e as ReportError as AsyncError)
     } finally {
-      clearTabRunningReport(query)
+      if (downloadController === controller) downloadController = null
     }
   },
   {
@@ -198,36 +168,20 @@ export const downloadActivityThunk = createAsyncThunk<
   }
 )
 
-/**
- * Starts a download, unless the user keeps the report already running for them, or that running
- * report is this same download: then it polls the user's last report instead of starting it over.
- * `confirmReplace` asks before a new report cancels the running one (a translated `window.confirm`).
- */
-export const startDownloadActivityThunk =
-  (
-    params: DownloadActivityParams,
-    { confirmReplace }: { confirmReplace: () => boolean }
-  ): AppThunk<Promise<StartReportDecision>> =>
-  async (dispatch) => {
-    const decision = await checkBeforeStartingReport(
-      getDownloadActivityQuery(params),
-      confirmReplace
-    )
-    if (decision === 'wait') {
-      dispatch(downloadActivityWaitingForRunning())
-    } else if (decision === 'start') {
-      await dispatch(downloadActivityThunk(params))
-    }
-    return decision
+/** Stops the running download on the server, then our polling */
+export const cancelDownloadActivityThunk = (): AppThunk<Promise<void>> => async () => {
+  try {
+    await cancelRunningReport()
+    downloadController?.abort()
+  } catch (e) {
+    console.warn('Cancelling the download failed, still waiting for it', e)
   }
+}
 
 const downloadActivitySlice = createSlice({
   name: 'downloadActivity',
   initialState,
   reducers: {
-    setFileName: (state, action: PayloadAction<string>) => {
-      state.fileName = action.payload
-    },
     setDownloadActiveTab: (state, action: PayloadAction<HeatmapDownloadTab>) => {
       state.activeTabId = action.payload
     },
@@ -245,16 +199,9 @@ const downloadActivitySlice = createSlice({
       state.areaKey = undefined
       state.status = AsyncReducerStatus.Idle
       state.error = undefined
-      state.fileName = ''
       state.hadTimeoutError = false
     },
-    /**
-     * The same download is already running (another tab, or a reload): poll the user's last report
-     * instead of sending it again, which would cancel it and start it over
-     */
-    downloadActivityWaitingForRunning: (state) => {
-      state.status = AsyncReducerStatus.Loading
-      state.error = undefined
+    downloadActivityWaiting: (state) => {
       state.hadTimeoutError = true
     },
     resetDownloadActivityStateKeepPolling: (state) => {
@@ -264,21 +211,6 @@ const downloadActivitySlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(downloadActivityLastReportThunk.pending, (state) => {
-      state.status = AsyncReducerStatus.Loading
-      state.error = undefined
-    })
-    builder.addCase(downloadActivityLastReportThunk.fulfilled, (state, action) => {
-      if (action.payload === 'finished') {
-        state.status = AsyncReducerStatus.Finished
-        state.hadTimeoutError = false
-        state.fileName = ''
-      }
-    })
-    builder.addCase(downloadActivityLastReportThunk.rejected, (state) => {
-      state.status = AsyncReducerStatus.Finished
-      state.hadTimeoutError = false
-    })
     builder.addCase(downloadActivityThunk.pending, (state) => {
       state.status = AsyncReducerStatus.Loading
       state.error = undefined
@@ -288,30 +220,26 @@ const downloadActivitySlice = createSlice({
       state.hadTimeoutError = false
     })
     builder.addCase(downloadActivityThunk.rejected, (state, action) => {
-      if (action.error.message === 'Aborted') {
+      state.hadTimeoutError = false
+      if (
+        action.error.message === 'Aborted' ||
+        (action.payload as ReportError | undefined)?.code === REPORT_CANCELLED_CODE
+      ) {
         state.status = AsyncReducerStatus.Aborted
       } else {
         state.status = AsyncReducerStatus.Error
-        if (action.payload?.message) {
-          const isTimeoutError =
-            getIsTimeoutError(action.payload) || getIsRateLimitExceeded(action.payload)
-          if (isTimeoutError) {
-            state.hadTimeoutError = true
-          }
-          state.error = action.payload
-        }
+        state.error = action.payload
       }
     })
   },
 })
 
 export const {
-  setFileName,
   setDownloadActiveTab,
   setDownloadActivityAreaKey,
   resetDownloadActivityState,
   resetDownloadActivityStateKeepPolling,
-  downloadActivityWaitingForRunning,
+  downloadActivityWaiting,
 } = downloadActivitySlice.actions
 
 const selectDownloadActivityStatus = (state: RootState) => state.downloadActivity.status

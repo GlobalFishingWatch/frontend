@@ -1,30 +1,39 @@
 import { isEqual } from 'es-toolkit'
 import { parse } from 'qs'
 
-import { GFWAPI } from '@globalfishingwatch/api-client'
-import type { ReportVesselsByDataset } from '@globalfishingwatch/api-types'
-
-import type { WorkspaceEnv } from 'data/workspace-env'
-import { WORKSPACE_ENV } from 'data/workspace-env'
+import type { ParsedAPIError } from '@globalfishingwatch/api-client'
+import { getIsRateLimitExceeded, GFWAPI } from '@globalfishingwatch/api-client'
 
 /**
- * Environments whose tiler cancels a user's running report when the same user starts another
- * ("newest report wins", agreed with the backend team on 2026-12-01). Add an environment only once
- * that tiler change is deployed there: before it, the tiler answers a second report with a 429 and
- * the warning below would promise a cancel that does not happen.
+ * Aborts `/4wings/report` just before Cloudflare answers 524 (100 s)
  */
-// Exported so tests can enable the behaviour for one test; app code edits it only here
-export const REPORT_REPLACES_RUNNING_ENVS: WorkspaceEnv[] = []
+export const REPORT_REQUEST_TIMEOUT_MS = 90_000
+/** A slot check is a Redis read: cheap to poll */
+export const REPORT_POLL_INTERVAL_MS = 10_000
+/** The tiler stops a report at 900 s (ClickHouse `max_execution_time`, Cloud Run timeout) */
+export const REPORT_MAX_WAIT_MS = 16 * 60_000
+export const REPORT_TOOK_TOO_LONG_CODE = 'report-took-too-long'
 
-export const getDoesNewReportReplaceRunning = () =>
-  REPORT_REPLACES_RUNNING_ENVS.includes(WORKSPACE_ENV)
+/**
+ * Cancelling a running report needs `DELETE /4wings/last-report`, which the tiler does not have yet
+ * (as of 2026-12-09). Until then the cancel buttons render disabled. Enable once it is deployed.
+ */
+export const REPORT_CANCEL_ENABLED = false
+export const REPORT_CANCELLED_CODE = 'report-cancelled'
+
+export type ReportError = Partial<ParsedAPIError> & {
+  code?: string
+  metadata?: { currentReportUrl?: string } | null
+}
 
 /**
  * Same report: every query param equal, in any order. Accepts a bare query, a
  * `/v3/4wings/report?…` path (the tiler's RequestURI) or a full URL.
  */
 export function getIsSameReportQuery(a?: string | null, b?: string | null) {
-  if (!a || !b) return false
+  if (!a || !b) {
+    return false
+  }
   const toParams = (url: string) => {
     const queryStart = url.indexOf('?')
     return parse(queryStart === -1 ? url : url.slice(queryStart + 1))
@@ -32,97 +41,167 @@ export function getIsSameReportQuery(a?: string | null, b?: string | null) {
   return isEqual(toParams(a), toParams(b))
 }
 
-export type LastReportState =
-  /** The report in the slot is still running */
-  | { kind: 'running'; uri: string | null }
-  /** A finished JSON report */
-  | { kind: 'result'; uri: string | null; entries: ReportVesselsByDataset[] }
-  /** The report finished with an error */
-  | { kind: 'failed'; uri: string | null; status: number; message: string }
-  /** Nothing usable: empty slot, a download (zip), or a worker that stopped sending heartbeats */
-  | { kind: 'none' }
-
 /**
- * Reads the body `/4wings/last-report` answers with HTTP 200. A body with a `status` key is never
- * a result: `"running"`, a number for a report that failed, or the string `"500"` for a worker
- * whose heartbeat went stale (12 s).
+ * The tiler's 429 "a report is already running for this user" always says which report. The
+ * gateway's own 429s (`Blocked user`, anonymous per-IP limit) carry no metadata and never clear.
  */
-export function parseLastReportBody(body: any, uri: string | null): LastReportState {
-  if (!body || typeof body !== 'object') return { kind: 'none' }
-  if ('status' in body) {
-    if (body.status === 'running') return { kind: 'running', uri }
-    if (typeof body.status === 'number') {
-      const message = body.message?.message ?? body.message?.detail ?? 'Report failed'
-      return { kind: 'failed', uri, status: body.status, message: String(message) }
+export function getIsConcurrentReportError(error?: ReportError | null) {
+  return Boolean(error && getIsRateLimitExceeded(error) && error.metadata?.currentReportUrl)
+}
+
+export function getIsReportTookTooLongError(error?: ReportError | null) {
+  return error?.code === REPORT_TOOK_TOO_LONG_CODE
+}
+
+function sleep(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal.aborted) {
+      return reject(new DOMException('Aborted', 'AbortError'))
     }
-    return { kind: 'none' }
-  }
-  if (Array.isArray(body.entries)) return { kind: 'result', uri, entries: body.entries }
-  return { kind: 'none' }
+    const timer = setTimeout(resolve, ms)
+    // The signal lives as long as one report: a listener per sleep is fine
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer)
+        reject(new DOMException('Aborted', 'AbortError'))
+      },
+      { once: true }
+    )
+  })
 }
+
+/** `json` (default) for the vessels report, `blob` for downloads (zip, or a JSON file saved as is) */
+export type ReportResponseType = 'json' | 'blob'
+type ReportAnswer<T> = { result: T } | { waitFor: string }
 
 /**
- * The user's report slot. It is shared by every report the user starts (vessels reports and
- * activity downloads, in any tab, device or API token), so callers must check `uri` is theirs.
- * Any failure, 404 included, reads as an empty slot.
+ * Sends the report. Resolves its result, or the query of the report the user has running (ours
+ * after our timeout, or the one holding the per-user lock after a 429), to wait for in the slot.
  */
-export async function fetchLastReport(): Promise<LastReportState> {
-  let response: Response
-  try {
-    response = await GFWAPI.fetch<Response>('/4wings/last-report', { responseType: 'default' })
-  } catch {
-    return { kind: 'none' }
-  }
-  if (!response.headers.get('content-type')?.includes('application/json')) {
-    return { kind: 'none' }
-  }
-  const uri = response.headers.get('x-last-report-uri')
-  return parseLastReportBody(await response.json(), uri)
-}
-
-// The query of the report this tab has in flight, vessels report or download (they share the
-// server slot). Read before the slot, so this tab's own checks never depend on how fast the slot
-// updates after a new report starts. Module-level: only the browser starts reports.
-let tabRunningReportQuery: string | null = null
-
-export function setTabRunningReport(query: string) {
-  tabRunningReportQuery = query
-}
-
-/** Clears only if `query` is still this tab's latest report: a newer one may have replaced it */
-export function clearTabRunningReport(query: string) {
-  if (tabRunningReportQuery === query) {
-    tabRunningReportQuery = null
-  }
-}
-
-/**
- * - `start`: send the report
- * - `wait`: the same report is already running; wait for its result instead of re-sending it,
- *   which would cancel it and start it over
- * - `skip`: the user chose to keep the running report
- */
-export type StartReportDecision = 'start' | 'wait' | 'skip'
-
-/**
- * Run before starting any `/4wings/report`. Starting a report cancels the user's running one, so
- * the user confirms (`confirmReplace`, a `window.confirm` with translated text) unless the running
- * report is the same query.
- */
-export async function checkBeforeStartingReport(
+async function sendReport<T>(
   query: string,
-  confirmReplace: () => boolean
-): Promise<StartReportDecision> {
-  const runningQuery = tabRunningReportQuery ?? (await getRunningReportQueryFromSlot())
-  if (!runningQuery) return 'start'
-  if (getIsSameReportQuery(runningQuery, query)) return 'wait'
-  // Before the tiler replaces reports, starting another one gets a 429 and waits: no cancel to warn about
-  if (!getDoesNewReportReplaceRunning()) return 'start'
-  return confirmReplace() ? 'start' : 'skip'
+  responseType: ReportResponseType,
+  signal: AbortSignal
+): Promise<ReportAnswer<T>> {
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  signal.addEventListener('abort', abort, { once: true })
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, REPORT_REQUEST_TIMEOUT_MS)
+  try {
+    const result = await GFWAPI.fetch<T>(`/4wings/report?${query}`, {
+      responseType,
+      signal: controller.signal,
+    })
+    return { result }
+  } catch (error: any) {
+    if (timedOut) {
+      return { waitFor: query }
+    }
+    if (getIsConcurrentReportError(error)) {
+      return { waitFor: error.metadata.currentReportUrl }
+    }
+    throw error
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', abort)
+  }
 }
 
-async function getRunningReportQueryFromSlot() {
-  const lastReport = await fetchLastReport()
-  // A running report without its uri is still somebody's report: compare against an empty query
-  return lastReport.kind === 'running' ? (lastReport.uri ?? '?') : null
+/**
+ * Polls `/4wings/last-report`, the user's single result slot, shared by every report of the user
+ * (vessels reports and downloads, any tab or device). Resolves our finished report, or `null` when
+ * ours is not there and nothing is running, so it has to be sent (again).
+ */
+async function waitForOwnReport<T>(
+  query: string,
+  responseType: ReportResponseType,
+  deadline: number,
+  signal: AbortSignal
+): Promise<{ result: T } | null> {
+  while (Date.now() < deadline) {
+    await sleep(REPORT_POLL_INTERVAL_MS, signal)
+    let response: Response
+    try {
+      response = await GFWAPI.fetch<Response>('/4wings/last-report', {
+        responseType: 'default',
+        signal,
+      })
+    } catch (error: any) {
+      if (signal.aborted) throw error
+      // 404: nothing stored. Anything else (network, 5xx) says nothing about the report: try again
+      if (error?.status === 404) return null
+      continue
+    }
+    const isOwn = getIsSameReportQuery(response.headers.get('x-last-report-uri'), query)
+    if (!response.headers.get('content-type')?.includes('application/json')) {
+      // A finished download (zip)
+      return isOwn ? { result: (await response.blob()) as T } : null
+    }
+    // Cloned: a JSON download is saved from the untouched body
+    const body = await response.clone().json()
+    // A body with a `status` key is never a result
+    if (body?.status === 'running') continue // ours or another: the lock is held, a send gets 429
+    if (!isOwn) return null
+    if (typeof body?.status === 'number') {
+      // Ours failed: running it again would most likely fail the same way
+      throw {
+        status: body.status,
+        message: String(body.message?.message ?? body.message?.detail ?? 'Report failed'),
+      } satisfies ReportError
+    }
+    if (body && 'status' in body) return null // `"500"`: the worker's heartbeat went stale
+    return { result: responseType === 'json' ? body : ((await response.blob()) as T) }
+  }
+  throw {
+    status: 504,
+    code: REPORT_TOOK_TOO_LONG_CODE,
+    message: 'Report took too long',
+  } satisfies ReportError
+}
+
+/**
+ * Requests `/4wings/report` until it finishes. The tiler runs one report per user and answers
+ * any other with a 429, so when ours times out or another holds the lock, it waits in the slot
+ * instead of sending again: re-sending after ours finished would start it over (up to 15 min).
+ * Aborting `signal` stops only this client; the server report keeps running.
+ */
+export async function runReport<T>(
+  query: string,
+  {
+    responseType = 'json',
+    signal,
+    onWaiting,
+  }: {
+    responseType?: ReportResponseType
+    signal: AbortSignal
+    onWaiting?: (runningQuery: string) => void
+  }
+): Promise<T> {
+  const deadline = Date.now() + REPORT_MAX_WAIT_MS
+  while (true) {
+    const sent = await sendReport<T>(query, responseType, signal)
+    if ('result' in sent) {
+      return sent.result
+    }
+    onWaiting?.(sent.waitFor)
+    const own = await waitForOwnReport<T>(query, responseType, deadline, signal)
+    if (own) {
+      return own.result
+    }
+  }
+}
+
+/**
+ * Stops the user's running report on the server, which also frees the per-user lock
+ */
+export function cancelRunningReport() {
+  return GFWAPI.fetch<Response>('/4wings/last-report', {
+    method: 'DELETE',
+    responseType: 'default',
+  })
 }

@@ -1,4 +1,3 @@
-import { useActivityDownloadTimeoutRefresh } from 'features/_map/download/downloadActivity.hooks'
 import {
   useEnsureUrlDataviewsLoad,
   useEnsureWorkspaceLoad,
@@ -17,7 +16,6 @@ export function useAppShell() {
   useUserLanguageUpdate()
   useFeatureFlagsToast()
   useFetchTrackCorrections()
-  useActivityDownloadTimeoutRefresh()
   useEnsureWorkspaceLoad()
   useLoginPopupListener()
   useSettingsMessageListener()

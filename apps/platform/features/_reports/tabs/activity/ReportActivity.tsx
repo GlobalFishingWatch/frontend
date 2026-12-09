@@ -40,7 +40,10 @@ import {
 } from 'features/_reports/reports.selectors'
 import { ReportCategory } from 'features/_reports/reports.types'
 import ReportVesselsPlaceholder from 'features/_reports/shared/placeholders/ReportVesselsPlaceholder'
-import { getIsSameReportQuery } from 'features/_reports/shared/running-report'
+import {
+  getIsReportTookTooLongError,
+  getIsSameReportQuery,
+} from 'features/_reports/shared/running-report'
 import ReportSummary from 'features/_reports/shared/summary/ReportSummary'
 import ReportVessels from 'features/_reports/shared/vessels/ReportVessels'
 import ReportDownload from 'features/_reports/tabs/activity/download/ReportDownload'
@@ -49,6 +52,7 @@ import {
   getReportRequestHash,
   selectReportRequestHash,
   selectReportVesselsStartedAt,
+  selectReportVesselsWaitingFor,
   setReportRequestHash,
 } from 'features/_reports/tabs/activity/reports-activity.slice'
 import { selectHasReportVessels } from 'features/_reports/tabs/activity/vessels/report-activity-vessels.selectors'
@@ -63,13 +67,6 @@ import { selectIsVesselGroupReportLocation } from 'router/routes.selectors'
 import { AsyncReducerStatus } from 'utils/async-slice'
 import { htmlSafeParse } from 'utils/html-parser'
 
-import {
-  getAreReportVesselsRetriesExhausted,
-  getIsConcurrentReportError,
-  getIsReportReplacedError,
-  getIsRetryableReportVesselsError,
-  getReportVesselsRetryDelay,
-} from './report-vessels-request'
 import ReportActivitySubsectionSelector from './ReportActivitySubsectionSelector'
 import ReportVesselsWaiting from './ReportVesselsWaiting'
 
@@ -91,6 +88,7 @@ function ActivityReport() {
   const reportBufferOperation = useSelector(selectReportBufferOperation)
   const reportRequestHash = useSelector(selectReportRequestHash)
   const reportStartedAt = useSelector(selectReportVesselsStartedAt)
+  const reportWaitingFor = useSelector(selectReportVesselsWaitingFor)
   const reportCategory = useSelector(selectReportCategory)
   const userData = useSelector(selectUserData)
   const isRealTimeMode = useSelector(selectIsRealTimeMode)
@@ -105,9 +103,9 @@ function ActivityReport() {
   const {
     status: reportStatus,
     error: statusError,
-    retryAttempt,
     reportQuery,
     dispatchFetchReport,
+    cancelFetchReport,
   } = useFetchReportVessel()
   const hasVessels = useSelector(selectHasReportVessels)
   const isVesselGroupReportLocation = useSelector(selectIsVesselGroupReportLocation)
@@ -140,25 +138,15 @@ function ActivityReport() {
     dataview.datasets?.some((dataset) => getIsBQEditorDataset(dataset))
   )
 
-  // A retryable error means the report is still being calculated on the server: wait and retry
-  const isRetryableError = reportError && getIsRetryableReportVesselsError(statusError)
-  const isRetrying = reportLoading && retryAttempt > 0
-  const retriesExhausted = getAreReportVesselsRetriesExhausted(retryAttempt)
-  const currentReportUrl = statusError?.metadata?.currentReportUrl
-  // Compared by the report query: the old full-page-URL comparison broke on any pan, zoom or rewrite
-  const isOtherReport =
-    getIsConcurrentReportError(statusError) &&
-    !!currentReportUrl &&
-    !getIsSameReportQuery(currentReportUrl, reportQuery)
-  const otherReportWorkspaceUrl =
-    isOtherReport && currentReportUrl
-      ? lastReports.find((report) => getIsSameReportQuery(report.reportUrl, currentReportUrl))
-          ?.workspaceUrl
-      : undefined
+  // Waiting in the last-report slot: for ours (after a timeout) or for another report holding the
+  // per-user lock. Compared by query: a full-page-URL comparison broke on any pan or zoom
+  const isWaiting = reportLoading && !!reportWaitingFor
+  const isOtherReport = isWaiting && !getIsSameReportQuery(reportWaitingFor, reportQuery)
+  const otherReportWorkspaceUrl = isOtherReport
+    ? lastReports.find((report) => getIsSameReportQuery(report.reportUrl, reportWaitingFor))
+        ?.workspaceUrl
+    : undefined
 
-  const retryFetchReport = useCallback(() => {
-    dispatchFetchReport({ isRetry: true })
-  }, [dispatchFetchReport])
   const restartFetchReport = useCallback(() => {
     dispatchFetchReport()
   }, [dispatchFetchReport])
@@ -194,31 +182,17 @@ function ActivityReport() {
       )
     }
     if (statusError) {
-      if (getIsReportReplacedError(statusError)) {
-        // Try again goes through the same check, so it warns before replacing the newer report
+      if (getIsReportTookTooLongError(statusError)) {
+        // The server stops a report at 15 min: past that, the user decides whether to run it again
         return (
           <ReportVesselsPlaceholder animate={false}>
             <div className={cx(styles.cover, styles.center, styles.top)}>
-              <p>{t((t) => t.analysis.reportReplacedByNewer)}</p>
+              <p>{t((t) => t.analysis.reportTakingTooLong)}</p>
               <Button testId="report-vessels-retry" type="secondary" onClick={restartFetchReport}>
                 {t((t) => t.analysis.reportTryAgain)}
               </Button>
             </div>
           </ReportVesselsPlaceholder>
-        )
-      }
-      if (isRetryableError) {
-        return (
-          <ReportVesselsWaiting
-            // A new mount per failed attempt restarts the countdown and its retry timer
-            key={retryAttempt}
-            state={retriesExhausted ? 'exhausted' : 'waiting'}
-            delayMs={getReportVesselsRetryDelay(retryAttempt)}
-            isOtherReport={isOtherReport}
-            otherReportWorkspaceUrl={otherReportWorkspaceUrl}
-            startedAt={reportStartedAt}
-            onRetry={retriesExhausted ? restartFetchReport : retryFetchReport}
-          />
         )
       }
 
@@ -263,16 +237,9 @@ function ActivityReport() {
     datasetId,
     guestUser,
     hasAuthError,
-    isOtherReport,
-    isRetryableError,
     isVesselGroupReportLocation,
-    otherReportWorkspaceUrl,
     reportDataviews?.length,
     restartFetchReport,
-    retriesExhausted,
-    reportStartedAt,
-    retryAttempt,
-    retryFetchReport,
     statusError,
     t,
   ])
@@ -291,13 +258,13 @@ function ActivityReport() {
         </ReportVesselsPlaceholder>
       )
     }
-    if (isRetrying) {
+    if (isWaiting) {
       return (
         <ReportVesselsWaiting
-          state="checking"
           isOtherReport={isOtherReport}
+          otherReportWorkspaceUrl={otherReportWorkspaceUrl}
           startedAt={reportStartedAt}
-          onRetry={retryFetchReport}
+          onCancel={cancelFetchReport}
         />
       )
     }
@@ -418,10 +385,11 @@ function ActivityReport() {
   }, [
     isRealTimeMode,
     isBQEditorDataset,
-    isRetrying,
+    isWaiting,
     isOtherReport,
+    otherReportWorkspaceUrl,
     reportStartedAt,
-    retryFetchReport,
+    cancelFetchReport,
     workspaceStatus,
     timerangeTooLong,
     reportError,

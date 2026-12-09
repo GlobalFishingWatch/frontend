@@ -1,6 +1,6 @@
 ---
 name: report-concurrent-lock
-description: /4wings/report holds a per-user lock that client aborts never release; retries must read /4wings/last-report instead of re-sending the report
+description: /4wings/report holds a per-user lock that client aborts never release; runReport waits in /4wings/last-report instead of re-sending the report
 paths:
   - 'apps/platform/features/_reports/shared/running-report*.ts'
   - 'apps/platform/features/_reports/tabs/activity/report-vessels-request*.ts'
@@ -32,28 +32,31 @@ a 429. Facts from the tiler and gateway code, collected 2026-11-27:
 finished, that request started the same report over, for another 15 minutes, because it wiped the
 stored result. It also retried only once, and then left an empty placeholder with no way out.
 
-**How to apply:**
+**How to apply:** every `/4wings/report` goes through `runReport`
+(`features/_reports/shared/running-report.ts`), used by the vessels report and activity downloads:
 
-- While waiting, poll `/4wings/last-report` and reuse a finished result whose `x-last-report-uri`
-  matches your full query (`getIsSameReportQuery` in `features/_reports/shared/running-report.ts`).
-  Re-send the report only when the slot is not `running`.
-- Treat a 429 as concurrent only with `currentReportUrl` present (`getIsConcurrentReportError`).
-- Don't add a client-side "cancel" for reports: aborting the request frees nothing on the server.
-  A browser-side cancel and its store listener were built and removed on 2026-12-01 for this reason.
+- It aborts the request itself at `REPORT_REQUEST_TIMEOUT_MS` (90 s), before Cloudflare's 524 at
+  100 s, so a timeout is ours and never guessed from the browser's `TypeError` message.
+- After that timeout, or a 429 with `currentReportUrl` (`getIsConcurrentReportError`), it polls
+  `/4wings/last-report` and returns a finished result whose `x-last-report-uri` matches the full
+  query (`getIsSameReportQuery`). It sends the report again only when the slot is not `running`.
+- A slot read that fails (network, 5xx) means "check again", never "nothing running": sending then
+  could start the report over.
+- Aborting the thunk's signal stops only our polling. The vessels hook aborts the previous request
+  when it sends a new one; asking again for the same query just waits for it (429, then the slot).
+- Waiting state lives inside the thunk (`waitingFor` / `hadTimeoutError` only drive the UI). Don't
+  add component timers or a retry counter in Redux for it.
 
-## Changing (agreed 2026-12-01): newest report wins
+## Cancel (prepared, disabled as of 2026-12-09)
 
-The backend team will make a new report **cancel** the user's running one instead of answering 429.
-Starting a report then has a side effect, so every start goes through `checkBeforeStartingReport`
-(`features/_reports/shared/running-report.ts`), from both the vessels report and the three activity
-download dialogs:
+Only the server can stop a report. `cancelRunningReport` calls `DELETE /4wings/last-report` (not
+deployed yet), then the caller aborts its polling, so the emptied slot is not read as "nothing
+running" and the report is not sent again. The buttons (vessels waiting screen,
+`DownloadActivityError`) render disabled until `REPORT_CANCEL_ENABLED` is set to `true`. Aborting
+the request alone frees nothing: never offer a cancel that skips the `DELETE`.
 
-- same query already running → wait for it (re-sending would cancel it and start it over);
-- any other running report → `window.confirm` before replacing it;
-- nothing running → start.
+The tiler answers a second report with 429 (lock mode). If it ever switches to "newest report
+wins", every start cancels the running report: add a confirm before sending then.
 
-The warning is enabled per environment in `REPORT_REPLACES_RUNNING_ENVS` (same file). Add an
-environment only after the tiler change is deployed there; until then a second report still gets the
-429 above. Rewrite this note once every environment has it.
-
-See [[platform-testing]] for running the unit and integration specs that cover this.
+See [[platform-testing]] for running the specs that cover this
+(`features/_reports/shared/running-report.test.ts`).

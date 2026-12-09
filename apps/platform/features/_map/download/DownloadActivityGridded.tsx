@@ -29,6 +29,7 @@ import type {
   DownloadActivityParams,
 } from 'features/_map/download/downloadActivity.slice'
 import {
+  downloadActivityThunk,
   resetDownloadActivityStateKeepPolling,
   selectDownloadActivityAreaKey,
   selectIsDownloadActivityConcurrentError,
@@ -36,7 +37,6 @@ import {
   selectIsDownloadActivityFinished,
   selectIsDownloadActivityLoading,
   selectIsDownloadActivityTimeoutError,
-  startDownloadActivityThunk,
 } from 'features/_map/download/downloadActivity.slice'
 import DownloadActivityProductsBanner from 'features/_map/download/DownloadActivityProductsBanner'
 import { DownloadAreaLabel } from 'features/_map/download/DownloadAreaLabel'
@@ -73,7 +73,6 @@ import {
   SPATIAL_RESOLUTION_OPTIONS,
   SpatialResolution,
 } from './downloadActivity.config'
-import { useActivityDownloadTimeoutRefresh } from './downloadActivity.hooks'
 import ActivityDownloadError from './DownloadActivityError'
 
 import styles from './DownloadModal.module.css'
@@ -229,13 +228,7 @@ function DownloadActivityGridded({ onDownloadCallback }: { onDownloadCallback?: 
       bufferValue,
       bufferOperation,
     }
-    const decision = await dispatch(
-      startDownloadActivityThunk(downloadParams, {
-        confirmReplace: () => window.confirm(t((t) => t.analysis.confirmReplaceRunningReport)),
-      })
-    )
-    // Kept the running report, or waiting for this same download: nothing new to track
-    if (decision !== 'start') return
+    const action = await dispatch(downloadActivityThunk(downloadParams))
 
     trackEvent({
       category: TrackCategory.DataDownloads,
@@ -247,8 +240,8 @@ function DownloadActivityGridded({ onDownloadCallback }: { onDownloadCallback?: 
           .flat(),
       ]),
     })
+    return action
   }
-  useActivityDownloadTimeoutRefresh()
   const isDownloadReportSupported = getDownloadReportSupported(start, end)
 
   return (

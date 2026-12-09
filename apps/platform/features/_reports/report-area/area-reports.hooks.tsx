@@ -61,14 +61,13 @@ import {
   selectCurrentReport,
   selectReportAreaIds,
 } from 'features/_reports/reports.current.selectors'
-import { getIsSameReportQuery } from 'features/_reports/shared/running-report'
+import { cancelRunningReport, getIsSameReportQuery } from 'features/_reports/shared/running-report'
 import type { FetchReportVesselsThunkParams } from 'features/_reports/tabs/activity/reports-activity.slice'
 import {
+  fetchReportVesselsThunk,
   getReportQuery,
-  requestReportVesselsThunk,
   selectReportVesselsData,
   selectReportVesselsError,
-  selectReportVesselsRetryAttempt,
   selectReportVesselsStatus,
 } from 'features/_reports/tabs/activity/reports-activity.slice'
 import { useAppDispatch } from 'features/app/app.hooks'
@@ -389,7 +388,6 @@ export function useFetchReportArea() {
 }
 
 export function useFetchReportVessel() {
-  const { t } = useTranslation()
   const dispatch = useAppDispatch()
   const [, setLastReportUrl] = useLocalStorage<LastReportStorage[]>(LAST_REPORTS_STORAGE_KEY, [])
   const timerange = useSelector(selectTimeRange)
@@ -402,8 +400,6 @@ export function useFetchReportVessel() {
   const reportBufferValue = useSelector(selectReportBufferValue)
   const reportBufferOperation = useSelector(selectReportBufferOperation)
   const timeComparisonValues = useSelector(selectTimeComparisonValues)
-
-  const retryAttempt = useSelector(selectReportVesselsRetryAttempt)
 
   const params = useMemo<FetchReportVesselsThunkParams>(
     () => ({
@@ -457,29 +453,47 @@ export function useFetchReportVessel() {
     [setLastReportUrl]
   )
 
-  const dispatchFetchReport = useCallback(
-    ({ isRetry = false }: { isRetry?: boolean } = {}) => {
-      updateWorkspaceReportUrls(reportQuery)
-      dispatch(
-        requestReportVesselsThunk(params, {
-          isRetry,
-          confirmReplace: () => window.confirm(t((t) => t.analysis.confirmReplaceRunningReport)),
-        })
-      )
-    },
-    [dispatch, params, reportQuery, t, updateWorkspaceReportUrls]
-  )
+  // The request in flight. A new one aborts it: that stops only our polling, the server report
+  // keeps running, and asking for the same query again just waits for it (429, then the slot)
+  const inFlightRef = useRef<{ query: string; abort: () => void } | null>(null)
+  useEffect(() => () => inFlightRef.current?.abort(), [])
+
+  const dispatchFetchReport = useCallback(() => {
+    if (inFlightRef.current?.query === reportQuery) {
+      return
+    }
+    inFlightRef.current?.abort()
+    updateWorkspaceReportUrls(reportQuery)
+    const request = dispatch(fetchReportVesselsThunk(params))
+    const inFlight = { query: reportQuery, abort: () => request.abort() }
+    inFlightRef.current = inFlight
+    request.finally(() => {
+      if (inFlightRef.current === inFlight) {
+        inFlightRef.current = null
+      }
+    })
+  }, [dispatch, params, reportQuery, updateWorkspaceReportUrls])
+
+  /** Stops our running report on the server, then our polling; the report goes back to Idle */
+  const cancelFetchReport = useCallback(async () => {
+    try {
+      await cancelRunningReport()
+      inFlightRef.current?.abort()
+    } catch (e) {
+      console.warn('Cancelling the report failed, still waiting for it', e)
+    }
+  }, [])
 
   return useMemo(
     () => ({
       status,
       data,
       error,
-      retryAttempt,
       reportQuery,
       dispatchFetchReport,
+      cancelFetchReport,
     }),
-    [status, data, error, retryAttempt, reportQuery, dispatchFetchReport]
+    [status, data, error, reportQuery, dispatchFetchReport, cancelFetchReport]
   )
 }
 
