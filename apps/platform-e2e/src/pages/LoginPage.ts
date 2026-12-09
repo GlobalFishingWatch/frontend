@@ -14,6 +14,7 @@ import {
 } from '../../../platform/features/app/cookies.config'
 import { waitForHydration } from '../helpers/hydration'
 import { disableWelcomePopups } from '../helpers/modals'
+import type { TestUserLock } from '../helpers/test-user-lock'
 import { MAP_PATH } from '../paths'
 
 // Set by the API gateway on its own domain (was `koa.sess` until 2026-12).
@@ -30,6 +31,7 @@ function requireEnv(name: string): string {
 export class LoginPage {
   private page: Page
   readonly context: BrowserContext
+  private readonly testUserLock: TestUserLock
   readonly guestLoginIcon: Locator
   readonly userLink: Locator
   readonly logoutButton: Locator
@@ -39,9 +41,10 @@ export class LoginPage {
   readonly TEST_USER_PASSWORD = requireEnv('TEST_USER_PASSWORD')
   readonly TEST_USER_NAME = requireEnv('TEST_USER_NAME')
 
-  constructor(page: Page, context: BrowserContext) {
+  constructor(page: Page, context: BrowserContext, testUserLock: TestUserLock) {
     this.page = page
     this.context = context
+    this.testUserLock = testUserLock
     this.guestLoginIcon = page.getByTestId(SIDEBAR_LOGIN_LINK_TESTID)
     this.userLink = page.getByTestId(SIDEBAR_USER_LINK_TESTID)
     this.logoutButton = page.getByTestId(LOGOUT_BUTTON_TESTID)
@@ -67,6 +70,7 @@ export class LoginPage {
   }
 
   async login() {
+    await this.testUserLock.acquire()
     const popup = await this.openLoginPopup()
 
     await popup.getByRole('textbox', { name: 'Email' }).fill(this.TEST_USER_EMAIL)
@@ -78,6 +82,7 @@ export class LoginPage {
   }
 
   async loginWithPopupsBlocked() {
+    await this.testUserLock.acquire()
     await this.page.addInitScript(() => {
       window.open = () => null
     })
@@ -120,7 +125,7 @@ export class LoginPage {
     await disableWelcomePopups(tab)
     await tab.goto(MAP_PATH)
     await waitForHydration(tab)
-    return new LoginPage(tab, this.context)
+    return new LoginPage(tab, this.context, this.testUserLock)
   }
 
   async openUserPanel() {
