@@ -10,19 +10,28 @@ import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selecto
 import { isMigramarDataview } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import type { MigramarRow } from 'routes/api/migramar/$areaId'
-import type { MigramarIndicator, MigramarSpecies } from 'routes/api/migramar/options'
+import type {
+  MigramarDispersionType,
+  MigramarIndicator,
+  MigramarModel,
+  MigramarSpecies,
+} from 'routes/api/migramar/options'
 
 import { hasYearData } from './migramar.utils'
+import { getMigramarSpeciesOption } from './migramarSpeciesOption'
 
 export function useMigramar(areaId?: string) {
   const { i18n } = useTranslation()
 
   const [species, setSpecies] = useState<MigramarSpecies[]>([])
   const [indicators, setIndicators] = useState<MigramarIndicator[]>([])
+  const [dispersionTypes, setDispersionTypes] = useState<MigramarDispersionType[]>([])
+  const [models, setModels] = useState<MigramarModel[]>([])
   const [optionsLoading, setOptionsLoading] = useState(true)
 
   const [rows, setRows] = useState<MigramarRow[]>([])
-  const [dataLoading, setDataLoading] = useState(!!areaId)
+  // area id whose rows are loaded; differs from areaId while the report area or its rows load
+  const [loadedAreaId, setLoadedAreaId] = useState<string | undefined>()
 
   const [selectedSpecies, setSelectedSpecies] = useState<SelectOption | undefined>()
   const [selectedIndicator, setSelectedIndicator] = useState<SelectOption | undefined>()
@@ -40,6 +49,8 @@ export function useMigramar(areaId?: string) {
       .then((data) => {
         setSpecies(data.species || [])
         setIndicators(data.indicators || [])
+        setDispersionTypes(data.dispersionTypes || [])
+        setModels(data.models || [])
       })
       .catch(() => {})
       .finally(() => {
@@ -61,7 +72,7 @@ export function useMigramar(areaId?: string) {
       .catch(() => {})
       .finally(() => {
         if (!controller.signal.aborted) {
-          setDataLoading(false)
+          setLoadedAreaId(areaId)
         }
       })
     return () => controller.abort()
@@ -71,7 +82,7 @@ export function useMigramar(areaId?: string) {
     () =>
       species
         .filter((s) => rows.some((r) => r.species === s.id && hasYearData(r)))
-        .map((s) => ({ id: s.id, label: i18n.language === 'es' ? s.label_es : s.label_en })),
+        .map((s) => getMigramarSpeciesOption(s, i18n.language)),
     [species, rows, i18n.language]
   )
 
@@ -121,6 +132,11 @@ export function useMigramar(areaId?: string) {
     [rows, effectiveSpecies, effectiveIndicator]
   )
 
+  const dispersionTypeData = dispersionTypes.find(
+    (type) => type.id === graphData?.dispersion_type?.trim()
+  )
+  const modelData = models.find((model) => model.id === graphData?.analysis?.trim())
+
   const selectSpecies = (option: SelectOption) => {
     setSelectedSpecies(option)
     setSelectedIndicator(undefined)
@@ -151,7 +167,9 @@ export function useMigramar(areaId?: string) {
     selectIndicator,
     graphData,
     indicatorData,
+    dispersionTypeData,
+    modelData,
     migramarDataviewId: migramarDataview?.id,
-    loading: optionsLoading || dataLoading,
+    loading: optionsLoading || !areaId || loadedAreaId !== areaId,
   }
 }

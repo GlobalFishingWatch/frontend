@@ -7,6 +7,9 @@ export const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
 
 export const YEAR_REGEX = /^\d{4}$/
 
+// end is exclusive: a range ending on Jan 1st does not include that year
+export const getEndYear = (end: string) => new Date(new Date(end).getTime() - 1).getUTCFullYear()
+
 export const CATEGORIES: Record<number, string> = {
   1: '#B40001',
   2: '#E98101',
@@ -15,13 +18,26 @@ export const CATEGORIES: Record<number, string> = {
   5: '#7EFF86',
 }
 
+export type MigramarYearCell = {
+  value: number | null
+  dispersion: number | null
+  model: number | null
+}
+
+const parseSlot = (slot?: string): number | null => {
+  // NA (or anything else non-numeric, e.g. an empty slot) means no value
+  const value = parseFloat(slot ?? '')
+  return isNaN(value) ? null : value
+}
+
+/** A year cell is `value;dispersion;model`, with NA for an empty slot (`NA;NA;NA` = no data) */
+export function parseYearCell(raw?: string): MigramarYearCell {
+  const [value, dispersion, model] = (raw ?? '').split(';')
+  return { value: parseSlot(value), dispersion: parseSlot(dispersion), model: parseSlot(model) }
+}
+
 export function hasYearData(row: MigramarRow): boolean {
-  return Object.keys(row).some(
-    (key) =>
-      YEAR_REGEX.test(key) &&
-      (row as Record<string, string>)[key] != null &&
-      (row as Record<string, string>)[key] !== ''
-  )
+  return getYearsFromRow(row).some((year) => getYearStatus(row, year) !== null)
 }
 
 export const isInverseIndicator = (indicator?: MigramarIndicator) =>
@@ -38,21 +54,53 @@ export function getMigramarText(
   return (language === 'es' ? es || en : en || es) || undefined
 }
 
-/** Rows without P10-P75 thresholds have no category levels (graph dots stay default blue) */
-export function hasLevels({ P10, P25, P50, P75 }: MigramarRow): boolean {
-  return [P10, P25, P50, P75].every((p) => !isNaN(parseFloat(p)))
+/**
+ * Rows need baseline years and P10-P75 thresholds to have category levels; without either the
+ * graph dots stay default blue and the area is not coloured
+ */
+export function hasLevels({ baseline_years, P10, P25, P50, P75 }: MigramarRow): boolean {
+  return !!baseline_years?.trim() && [P10, P25, P50, P75].every((p) => !isNaN(parseFloat(p)))
 }
 
 /** 1 (critical) to 5 (very good); inverse indicators flip the scale, a high value is critical */
-export function getCategory(
-  value: number,
-  { P10, P25, P50, P75 }: MigramarRow,
-  inverse = false
-): number | null {
-  const thresholds = [P10, P25, P50, P75].map((p) => parseFloat(p))
-  if (thresholds.some(isNaN)) return null
+export function getCategory(value: number, row: MigramarRow, inverse = false): number | null {
+  if (!hasLevels(row)) return null
+  const thresholds = [row.P10, row.P25, row.P50, row.P75].map((p) => parseFloat(p))
   const category = thresholds.filter((t) => value >= t).length + 1
   return inverse ? 6 - category : category
+}
+
+export type MigramarModelSummary = {
+  pValue: string | null
+  estimatedInitial: string | null
+  estimatedFinal: string | null
+  netChange: string | null
+}
+
+const parseNumber = (raw?: string): number | null => {
+  const value = parseFloat(raw ?? '')
+  return isNaN(value) ? null : value
+}
+
+/**
+ * Model summary values, formatted as the build list asks: p-values run from 0.001 to 1 and
+ * anything smaller shows as <0.001; estimated values have two decimals; net change (a percent)
+ * has a minus sign for a fall and no sign for a rise. null when the row has no value.
+ */
+export function getMigramarModelSummary(row: MigramarRow): MigramarModelSummary | null {
+  const p = parseNumber(row.significance_p)
+  const initial = parseNumber(row.Estimated_initial_value)
+  const final = parseNumber(row.Estimated_final_value)
+  const net = parseNumber(row.Net_percent_range)
+  if (p === null && initial === null && final === null && net === null) return null
+  // round first so a tiny fall does not show as -0.00%
+  const netRounded = net === null ? null : Number(net.toFixed(2)) || 0
+  return {
+    pValue: p === null ? null : p < 0.001 ? '<0.001' : String(Number(Math.min(p, 1).toFixed(3))),
+    estimatedInitial: initial === null ? null : initial.toFixed(2),
+    estimatedFinal: final === null ? null : final.toFixed(2),
+    netChange: netRounded === null ? null : `${netRounded.toFixed(2)}%`,
+  }
 }
 
 export function getYearsFromRow(row: MigramarRow): number[] {
@@ -62,12 +110,9 @@ export function getYearsFromRow(row: MigramarRow): number[] {
     .sort((a, b) => a - b)
 }
 
-/** Status (AVP) is the first `;`-separated value of a year cell, GAMM the second */
+/** Status (AVP) is the indicator value, the first slot of a year cell */
 export function getYearStatus(row: MigramarRow, year: number): number | null {
-  const raw = row[String(year) as MigramarRowYear]?.trim()
-  if (!raw) return null
-  const status = parseFloat(raw.split(';')[0])
-  return isNaN(status) ? null : status
+  return parseYearCell(row[String(year) as MigramarRowYear]).value
 }
 
 /**

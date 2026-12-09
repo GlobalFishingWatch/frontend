@@ -32,6 +32,7 @@ import { getMapCoordinatesFromBounds } from 'features/_map/map/map-bounds.hooks'
 import { useDeckMap } from 'features/_map/map/map-context.hooks'
 import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
 import { useMapViewState } from 'features/_map/map/map-viewport.hooks'
+import { useMigramarAreaLabel } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { selectScreenshotMode } from 'features/_map/workspace/selectors/app.selectors'
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
 import type { LastReportStorage } from 'features/_reports/report-area/area-reports.config'
@@ -484,6 +485,7 @@ export function useReportTitle() {
   const urlBufferValue = useSelector(selectReportBufferValue)
   const urlBufferOperation = useSelector(selectReportBufferOperation)
   const urlBufferUnit = useSelector(selectReportBufferUnit)
+  const getMigramarAreaLabel = useMigramarAreaLabel(areaDataviews || [])
   const reportTitle = useMemo(() => {
     if (reportId && !report) {
       return ''
@@ -547,9 +549,11 @@ export function useReportTitle() {
                 (reportArea as any)?.[valuePropertyId?.toLowerCase()] ||
                 (reportArea as any)?.[valueProperty?.toLowerCase()]
               areaName =
-                propertyValue && typeof propertyValue === 'string'
+                // Migramar areas are named in en/es in the areas tab of their spreadsheet
+                getMigramarAreaLabel(reportArea?.properties?.id) ||
+                (propertyValue && typeof propertyValue === 'string'
                   ? propertyValue
-                  : getDatasetLabel(dataset)
+                  : getDatasetLabel(dataset))
               areaName = areaName.replace('Exclusive Economic Zone', 'EEZ')
             }
           }
@@ -600,6 +604,7 @@ export function useReportTitle() {
     reportArea,
     urlBufferUnit,
     areaDataviews,
+    getMigramarAreaLabel,
   ])
 
   return reportTitle

@@ -30,12 +30,17 @@ function ReportEnvironmentMigramar() {
     selectIndicator,
     graphData,
     indicatorData,
+    dispersionTypeData,
+    modelData,
     migramarDataviewId,
     loading,
   } = useMigramar(reportArea?.properties?.id)
   const graphRef = useRef<HTMLDivElement>(null)
   const { openSidePanel } = useSidePanel()
   const indicatorDescription = getMigramarText(indicatorData, 'description', i18n.language)
+  // a data row whose analysis id is not in the models tab still shows that id
+  const modelName = getMigramarText(modelData, 'name', i18n.language) || graphData?.analysis?.trim()
+  const modelDescription = getMigramarText(modelData, 'description', i18n.language)
   const dataOwnerUrl = graphData?.data_owner_website?.trim()
   const dataSource = graphData?.data_owner && (
     <span>
@@ -46,6 +51,28 @@ function ReportEnvironmentMigramar() {
         </a>
       ) : (
         graphData.data_owner
+      )}
+    </span>
+  )
+
+  const contactName = graphData?.contact_name?.trim()
+  const contactWebsite = graphData?.contact_website?.trim()
+  const contactEmail = graphData?.contact_email?.trim()
+  const contactHref =
+    contactWebsite && /^https?:\/\//.test(contactWebsite)
+      ? contactWebsite
+      : contactEmail
+        ? `mailto:${contactEmail}`
+        : undefined
+  const contact = contactName && (
+    <span>
+      {t((t) => t.analysis.migramar.contact)}:{' '}
+      {contactHref ? (
+        <a href={contactHref} target="_blank" rel="noopener noreferrer">
+          {contactName}
+        </a>
+      ) : (
+        contactName
       )}
     </span>
   )
@@ -140,7 +167,13 @@ function ReportEnvironmentMigramar() {
       )}
       {graphData ? (
         <div ref={graphRef}>
-          <ReportEnvironmentMigramarGraph row={graphData} indicator={indicatorData} />
+          <ReportEnvironmentMigramarGraph
+            row={graphData}
+            indicator={indicatorData}
+            dispersionType={dispersionTypeData}
+            modelName={modelName}
+            modelDescription={modelDescription}
+          />
         </div>
       ) : (
         <ReportActivityPlaceholder showHeader={false}>
@@ -150,7 +183,8 @@ function ReportEnvironmentMigramar() {
             t((t) => t.analysis.migramar.noData)}
         </ReportActivityPlaceholder>
       )}
-      {dataSource && <p className={styles.disclaimer}>{dataSource}</p>}
+      {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}
+      {contact && <p className={styles.migramarModel}>{contact}</p>}
     </div>
   )
 }

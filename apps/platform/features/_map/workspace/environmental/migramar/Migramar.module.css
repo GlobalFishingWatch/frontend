@@ -84,6 +84,11 @@
   height: 0;
 }
 
+/* tooltip-only info buttons: no click action */
+.labelInfo button {
+  cursor: help;
+}
+
 .infoContent {
   max-width: 80rem;
   font: var(--font-S);
