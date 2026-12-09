@@ -8,7 +8,6 @@ import { LoginPage } from './pages/LoginPage'
 import { MapPage } from './pages/MapPage'
 import { ReportPage } from './pages/ReportPage'
 import { SearchPage } from './pages/SearchPage'
-import { VesselProfilePage } from './pages/VesselProfilePage'
 import { WorkspacePage } from './pages/WorkspacePage'
 
 export const test = base.extend<{
@@ -16,7 +15,6 @@ export const test = base.extend<{
   mapPage: MapPage
   reportPage: ReportPage
   searchPage: SearchPage
-  vesselProfilePage: VesselProfilePage
   workspacePage: WorkspacePage
   welcomePopupsDisabled: void
   lowResActivityTiles: void
@@ -68,9 +66,6 @@ export const test = base.extend<{
   },
   searchPage: async ({ page }, use) => {
     await use(new SearchPage(page))
-  },
-  vesselProfilePage: async ({ page }, use) => {
-    await use(new VesselProfilePage(page))
   },
   workspacePage: async ({ page }, use) => {
     await use(new WorkspacePage(page))

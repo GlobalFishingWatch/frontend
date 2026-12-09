@@ -22,7 +22,7 @@ import { useOnboardingDismissed } from 'features/onboarding/onboarding.auto-open
 import {
   getCopilotExamples,
   getOnboardingCards,
-  getUpdateVideoSource,
+  UPDATE_VIDEO_THUMBNAIL,
 } from 'features/onboarding/onboarding.config'
 import {
   useOnboardingCardActions,
@@ -122,7 +122,12 @@ function OnboardingModal() {
       <div className={cx(styles.messages, { [styles.withVideo]: hasMessages })}>
         <button type="button" className={styles.updateVideo} onClick={openUpdateVideo}>
           <span className={styles.updateVideoThumbnail}>
-            <img src={getUpdateVideoSource(i18n.language).poster} alt="" />
+            <img
+              src={UPDATE_VIDEO_THUMBNAIL}
+              alt={t((t) => t.updateVideo.thumbnailAlt)}
+              width={240}
+              height={135}
+            />
             <Icon icon="play" className={styles.updateVideoPlay} />
           </span>
           <span className={styles.intro}>{t((t) => t.updateVideo.learnMore)}</span>

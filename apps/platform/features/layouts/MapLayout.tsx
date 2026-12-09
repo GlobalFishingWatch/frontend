@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useCallback, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { getRouteApi, Outlet, useRouterState } from '@tanstack/react-router'
 
@@ -125,9 +125,7 @@ function MapLayout() {
               onToggle={onToggle}
               aside={
                 <Sidebar>
-                  <Suspense fallback={null}>
-                    <Outlet />
-                  </Suspense>
+                  <Outlet />
                 </Sidebar>
               }
               main={<Main />}

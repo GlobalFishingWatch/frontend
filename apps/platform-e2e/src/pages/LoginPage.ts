@@ -16,6 +16,7 @@ import { waitForHydration } from '../helpers/hydration'
 import { disableWelcomePopups } from '../helpers/modals'
 import { MAP_PATH } from '../paths'
 
+// Set by the API gateway on its own domain (was `koa.sess` until 2026-12).
 const GATEWAY_SESSION_COOKIE = 'sso.session'
 
 function requireEnv(name: string): string {
@@ -48,10 +49,14 @@ export class LoginPage {
     this.appContainer = page.locator('#app-layout-content')
   }
 
+  private async waitForLoginLinkHydrated() {
+    await waitForHydration(this.page, `[data-testid="${SIDEBAR_LOGIN_LINK_TESTID}"]`)
+  }
+
   private async openLoginPopup() {
     await expect(this.guestLoginIcon).toBeVisible()
 
-    await waitForHydration(this.page)
+    await this.waitForLoginLinkHydrated()
 
     const popupPromise = this.page.waitForEvent('popup', { timeout: 30_000 })
     await this.guestLoginIcon.click()
@@ -77,7 +82,7 @@ export class LoginPage {
       window.open = () => null
     })
     await this.page.reload()
-    await waitForHydration(this.page)
+    await this.waitForLoginLinkHydrated()
 
     const returnPath = new URL(this.page.url()).pathname
     await this.guestLoginIcon.click()
@@ -195,10 +200,9 @@ export class LoginPage {
   }
 
   async expectUserVisible() {
-    await expect(
-      this.page.getByRole('paragraph').filter({ hasText: this.TEST_USER_NAME })
-    ).toBeVisible()
-    await expect(this.page.getByText(this.TEST_USER_EMAIL)).toBeVisible()
+    const paragraphs = this.page.getByRole('paragraph')
+    await expect(paragraphs.filter({ hasText: this.TEST_USER_NAME })).toBeVisible()
+    await expect(paragraphs.filter({ hasText: this.TEST_USER_EMAIL })).toBeVisible()
   }
 
   async expectGuest() {

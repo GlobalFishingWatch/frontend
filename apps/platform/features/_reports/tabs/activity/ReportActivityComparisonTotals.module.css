@@ -6,8 +6,10 @@
 }
 
 .total {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 2.2rem 2.4rem;
+  align-items: center;
+  white-space: nowrap;
 }
 
 .label {
@@ -28,4 +30,9 @@
 
 .percentage {
   margin-left: var(--space-XS);
+}
+
+.placeholder {
+  display: block;
+  width: 12rem;
 }

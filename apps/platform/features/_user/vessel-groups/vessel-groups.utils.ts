@@ -2,6 +2,7 @@ import { groupBy, uniq, uniqBy } from 'es-toolkit'
 
 import type {
   Dataset,
+  DatasetTypes,
   IdentityVessel,
   VesselGroup,
   VesselGroupVessel,
@@ -11,6 +12,7 @@ import {
   resolveVesselPropertyColumn,
   type VesselPropertyGuessColumn,
 } from '@globalfishingwatch/data-transforms/schema'
+import { getRelatedDatasetByType } from '@globalfishingwatch/datasets-client'
 import type { SelectOption } from '@globalfishingwatch/ui-components'
 
 import { PRIVATE_ICON, PUBLIC_SUFIX } from 'data/map/config'
@@ -290,4 +292,28 @@ export function calculateVMSVesselsPercentage(vessels: VesselGroupVesselIdentity
     'source(s):' +
     uniqueSources.join(', ')
   )
+}
+
+export function getVesselDatasetsWithoutRelated({
+  vessels,
+  vesselDatasets,
+  relatedType,
+}: {
+  vessels: VesselGroupVesselIdentity[] | null
+  vesselDatasets: Dataset[]
+  relatedType: DatasetTypes
+}) {
+  if (!vessels?.length) {
+    return []
+  }
+  const datasets = new Set<Dataset>()
+  vessels?.forEach((vessel) => {
+    const infoDataset = vesselDatasets?.find((dataset) => dataset.id === vessel.dataset)
+    if (!infoDataset || datasets.has(infoDataset)) return
+    const relatedDataset = getRelatedDatasetByType(infoDataset, relatedType)
+    if (!relatedDataset) {
+      datasets.add(infoDataset)
+    }
+  })
+  return Array.from(datasets)
 }

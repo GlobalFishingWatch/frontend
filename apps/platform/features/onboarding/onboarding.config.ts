@@ -63,6 +63,9 @@ export const UPDATE_VIDEO_SOURCES = Object.fromEntries(
   ])
 )
 
+/** 240×135 copy of the English poster for the onboarding modal button (12rem wide, 2x density) */
+export const UPDATE_VIDEO_THUMBNAIL = `${PATH_BASENAME}/videos/update-poster-thumb.jpg`
+
 export function getUpdateVideoSource(language: string) {
   return UPDATE_VIDEO_SOURCES[language.slice(0, 2)] ?? UPDATE_VIDEO_SOURCES.en
 }

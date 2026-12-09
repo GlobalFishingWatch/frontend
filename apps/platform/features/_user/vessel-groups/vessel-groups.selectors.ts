@@ -17,9 +17,11 @@ import {
   selectWorkspaceDataviewInstances,
 } from 'features/_map/workspace/workspace.selectors'
 import type { LastWorkspaceVisited } from 'features/_map/workspace/workspace.slice'
-import { getVesselDatasetsWithoutRelated } from 'features/_reports/shared/vessels/report-vessels.selectors'
 import { selectIsGFWUser, selectIsJACUser } from 'features/_user/selectors/user.selectors'
-import { getVesselGroupVesselsCount } from 'features/_user/vessel-groups/vessel-groups.utils'
+import {
+  getVesselDatasetsWithoutRelated,
+  getVesselGroupVesselsCount,
+} from 'features/_user/vessel-groups/vessel-groups.utils'
 import {
   MAX_VESSEL_GROUP_VESSELS,
   selectVesselGroupModalCsvData,

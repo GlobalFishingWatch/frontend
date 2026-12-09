@@ -23,6 +23,7 @@ import MapInfo from './controls/MapInfo'
 import MapAnnotationsDialog from './overlays/annotations/AnnotationsDialog'
 import { CoordinateEditOverlay } from './overlays/draw/CoordinateEditOverlay'
 import PendingDrawNotice from './overlays/draw/PendingDrawNotice'
+import DeckGLWrapper from './DeckGLWrapper'
 import LayersComposer from './LayersComposer'
 import { useMapDrawConnect } from './map-draw.hooks'
 import { useClickedEventUrlSync } from './map-interactions.hooks'
@@ -33,7 +34,6 @@ import styles from './Map.module.css'
 
 const DrawDialog = lazy(() => import('./overlays/draw/DrawDialog'))
 const Hint = lazy(() => import('features/hints/Hint'))
-const DeckGLWrapper = lazy(() => import('./DeckGLWrapper'))
 
 const MapWrapper = () => {
   useClickedEventUrlSync()

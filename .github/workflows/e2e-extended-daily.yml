@@ -16,7 +16,11 @@ jobs:
     timeout-minutes: 90
     env:
       CI: '1'
-      PLAYWRIGHT_BASE_URL: https://globalfishingwatch.org
+      # Staging (it runs `main`, the commit checked out below). It is behind basic auth;
+      # playwright.config.mts sets httpCredentials only when BASIC_AUTH_USER is set.
+      PLAYWRIGHT_BASE_URL: ${{ secrets.CI_BASE_URL }}
+      BASIC_AUTH_USER: ${{ secrets.BASIC_AUTH_USER }}
+      BASIC_AUTH_PASS: ${{ secrets.BASIC_AUTH_PASS }}
       PLAYWRIGHT_BROWSER: all
       # Headless Firefox has no WebGL on a GPU-less runner, so the map never renders
       PLAYWRIGHT_FIREFOX_HEADED: 'true'
@@ -73,4 +77,4 @@ jobs:
         with:
           channel: '#eng-api-front-test-failures'
           token: ${{ secrets.SLACK_BOT_TOKEN }}
-          message: ":red_circle: <!subteam^S091F43KM6F|@frontend-engineering-team> *Daily extended e2e tests failed* on `main` (production)\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
+          message: ":red_circle: <!subteam^S091F43KM6F|@frontend-engineering-team> *Daily extended e2e tests failed* on `main` (staging)\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
