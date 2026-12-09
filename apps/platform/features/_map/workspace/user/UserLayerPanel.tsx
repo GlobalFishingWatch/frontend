@@ -52,7 +52,10 @@ import {
   useDatasetModalOpenConnect,
 } from 'features/modals/modals.hooks'
 
-import { isMigramarDataview } from '../environmental/migramar/migramar.hooks'
+import {
+  isMigramarDataview,
+  useMigramarLayerSelection,
+} from '../environmental/migramar/migramar.hooks'
 import MigramarLayerLegend from '../environmental/migramar/MigramarLayerLegend'
 import MigramarLayerSelection from '../environmental/migramar/MigramarLayerSelection'
 import MigramarLayerSelectors from '../environmental/migramar/MigramarLayerSelectors'
@@ -127,6 +130,9 @@ function UserPanel({
   const { filtersAllowed } = getFiltersInDataview(dataview)
   const hasSchemaFilters = filtersAllowed.some(showSchemaFilter)
   const isMigramar = isMigramarDataview(dataview)
+  const { speciesOptions: migramarSpeciesOptions, loading: migramarLoading } =
+    useMigramarLayerSelection(dataview)
+  const showMigramarSelectors = isMigramar && !migramarLoading && migramarSpeciesOptions.length > 0
   const hasSchemaFilterSelection = filtersAllowed.some(
     (schema) => schema.optionsSelected?.length > 0
   )
@@ -313,14 +319,14 @@ function UserPanel({
                 }
                 dataviewId={dataview.id}
               />
-              {(hasSchemaFilters || isMigramar) &&
+              {(hasSchemaFilters || showMigramarSelectors) &&
                 !HIDDEN_DATAVIEW_FILTERS.includes(dataview.dataviewId as string) && (
                   <ExpandedContainer
                     visible={filterOpen}
                     onClickOutside={closeExpandedContainer}
                     component={
                       <Fragment>
-                        {isMigramar && <MigramarLayerSelectors dataview={dataview} />}
+                        {showMigramarSelectors && <MigramarLayerSelectors dataview={dataview} />}
                         {hasSchemaFilters && (
                           <Filters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
                         )}
