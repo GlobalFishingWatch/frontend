@@ -1,6 +1,7 @@
 /**
- * Same-origin guard for the API routes that write to spreadsheets: the browser-set `Origin`
- * (or `Referer`) host must match the request host.
+ * Same-origin guard for every API route, so only the platform frontend calls them: the browser-set `Origin`
+ * (or `Referer`) host must match the request host. Same-origin GETs carry no `Origin`, so read
+ * routes rely on `Referer`, which the app's referrer policy sends.
  *
  * Browsers always send `Origin` on cross-origin and on same-origin `fetch` POSTs, so a
  * missing source header on a write endpoint indicates a non-browser caller and is rejected.

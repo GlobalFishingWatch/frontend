@@ -62,6 +62,10 @@
   height: 100%;
 }
 
+.dialog:focus-visible {
+  box-shadow: none;
+}
+
 .auto {
   overflow-y: visible !important;
 }

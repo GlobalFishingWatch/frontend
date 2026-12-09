@@ -18,7 +18,11 @@ export type OceanAreasApiInfo = {
 export const Route = createFileRoute('/api/ocean-areas/')({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }: { request: Request }) => {
+        const { isSameOrigin, forbiddenResponse } = await import('server/api/utils/request')
+        if (!isSameOrigin(request)) {
+          return forbiddenResponse()
+        }
         const apiInfo: OceanAreasApiInfo = {
           endpoints: [
             {

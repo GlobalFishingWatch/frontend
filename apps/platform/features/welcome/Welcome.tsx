@@ -16,10 +16,12 @@ import WELCOME_POPUP_CONTENT from './welcome.content'
 import styles from './Welcome.module.css'
 
 export const DEEP_SEA_MINING_POPUP = 'DeepSeaMiningPopup'
+export const SPECIES_MONITORING_CMAR_POPUP = 'SpeciesMonitoringCmarPopup'
 
 const DISABLE_WELCOME_POPUP_DICT: Record<WelcomeContentKey, string> = {
   'vessel-profile': 'VesselProfilePopup',
   'deep-sea-mining': DEEP_SEA_MINING_POPUP,
+  'species-monitoring-cmar': SPECIES_MONITORING_CMAR_POPUP,
 }
 
 type WelcomeProps = {

@@ -8,6 +8,7 @@ import {
   DEEP_SEA_MINING_WORKSPACE_ID,
   DEFAULT_WORKSPACE_ID,
   LONGLINE_SETS_WORKSPACE_ID,
+  SPECIES_MONITORING_CMAR_WORKSPACE_ID,
   WorkspaceCategory,
 } from '@platform/config/map/workspaces'
 
@@ -20,7 +21,7 @@ import { getWorkspaceLabel } from 'features/_map/workspace/workspace.utils'
 import { updateWorkspaceThunk } from 'features/_map/workspaces-list/workspaces-list.slice'
 import { useAppDispatch } from 'features/app/app.hooks'
 import type { WelcomeLocalStorageKey } from 'features/welcome/Welcome'
-import { DEEP_SEA_MINING_POPUP } from 'features/welcome/Welcome'
+import { DEEP_SEA_MINING_POPUP, SPECIES_MONITORING_CMAR_POPUP } from 'features/welcome/Welcome'
 import { selectLocationCategory } from 'router/routes.selectors'
 import { htmlSafeParse } from 'utils/html-parser'
 
@@ -41,6 +42,10 @@ function WorkspaceTitle() {
   const [editWorkspaceLoading, setEditWorkspaceLoading] = useState(false)
   const [dsmWelcomePopup, setDsmWelcomePopup] = useLocalStorage<WelcomeLocalStorageKey>(
     DEEP_SEA_MINING_POPUP,
+    { visible: false, showAgain: false }
+  )
+  const [cmarWelcomePopup, setCmarWelcomePopup] = useLocalStorage<WelcomeLocalStorageKey>(
+    SPECIES_MONITORING_CMAR_POPUP,
     { visible: false, showAgain: false }
   )
 
@@ -109,6 +114,14 @@ function WorkspaceTitle() {
                     onClick={openDSMPopup}
                   />
                 </Tooltip>
+              )}
+              {workspace?.id === SPECIES_MONITORING_CMAR_WORKSPACE_ID && (
+                <IconButton
+                  className={styles.subTitleBtn}
+                  icon="info"
+                  size="tiny"
+                  onClick={() => setCmarWelcomePopup({ ...cmarWelcomePopup, visible: true })}
+                />
               )}
             </h2>
             {workspace?.id === DEEP_SEA_MINING_WORKSPACE_ID && (

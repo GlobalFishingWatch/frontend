@@ -20,6 +20,7 @@ for (const { id, url } of MAP_URLS) {
       await page.addInitScript(() => {
         localStorage.setItem('VesselProfilePopup', '{"visible":false,"showAgain":false}')
         localStorage.setItem('DeepSeaMiningPopup', '{"visible":false,"showAgain":false}')
+        localStorage.setItem('SpeciesMonitoringCmarPopup', '{"visible":false,"showAgain":false}')
         // Map onboarding side panel — auto-opens on a first visit and would shift every layout below.
         localStorage.setItem('OnboardingPanelDismissed', 'true')
         // We need to ensure this is set to ensure the highlight popup is using the same

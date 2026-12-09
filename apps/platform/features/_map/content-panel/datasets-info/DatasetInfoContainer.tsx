@@ -23,6 +23,12 @@ import DatasetLabel from 'features/_map/datasets/DatasetLabel'
 import { fetchDatasetByIdThunk, selectDatasetsStatus } from 'features/_map/datasets/datasets.slice'
 import { getDatasetLabel } from 'features/_map/datasets/datasets.utils'
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
+import {
+  MIGRAMAR_ANALYSIS_INFO,
+  MIGRAMAR_ANALYSIS_SUBCONTENT,
+  MIGRAMAR_PLAN_INFO,
+} from 'features/_map/workspace/environmental/migramar/migramar.content'
+import { isMigramarDataview } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { selectWorkspaceStatus } from 'features/_map/workspace/workspace.selectors'
 import { useAppDispatch } from 'features/app/app.hooks'
 import type { UserGuideSlug } from 'features/cms/user-guide.types'
@@ -30,14 +36,16 @@ import ContentMarkdown from 'features/help/markdown/ContentMarkdown'
 import UserGuideLink from 'features/help/UserGuideLink'
 import type { SidePanelState } from 'types'
 import { AsyncReducerStatus } from 'utils/async-slice'
+import { htmlSafeParse } from 'utils/html-parser'
 
 import styles from '../ContentPanel.module.css'
+import migramarStyles from 'features/_map/workspace/environmental/migramar/Migramar.module.css'
 
 const DatasetInfoContainer = ({
   id: sidePanelId,
   subcontentId: sidePanelSubcontentId,
 }: Omit<SidePanelState, 'type'>) => {
-  const { ready: i18nReady } = useTranslation()
+  const { t, ready: i18nReady, i18n } = useTranslation()
   const { openSidePanel } = useSidePanel()
   const dispatch = useAppDispatch()
   const scrollContainerRef = useScrollToTopOnChange<HTMLDivElement>(sidePanelId)
@@ -128,6 +136,11 @@ const DatasetInfoContainer = ({
   }
 
   const dataset = dataview.datasets?.find((d) => d.id === activeTab?.id)
+  const migramarInfo = isMigramarDataview(dataview)
+    ? (sidePanelSubcontentId === MIGRAMAR_ANALYSIS_SUBCONTENT
+        ? MIGRAMAR_ANALYSIS_INFO
+        : MIGRAMAR_PLAN_INFO)[i18n.language === 'es' ? 'es' : 'en']
+    : undefined
 
   return (
     <div className={cx(styles.container)}>
@@ -135,7 +148,9 @@ const DatasetInfoContainer = ({
         <ContentHeader
           title={
             <>
-              {(dataset?.name ?? activeTab?.labelString) || dataview.name}{' '}
+              {migramarInfo
+                ? t((t) => t.analysis.migramar.title)
+                : (dataset?.name ?? activeTab?.labelString) || dataview.name}{' '}
               {userGuideLink && <UserGuideLink slug={userGuideLink} />}
             </>
           }
@@ -153,7 +168,11 @@ const DatasetInfoContainer = ({
           </div>
         )}
         <div className={cx(styles.content)}>
-          <ContentMarkdown>{dataset?.description}</ContentMarkdown>
+          {migramarInfo ? (
+            <div className={migramarStyles.infoContent}>{htmlSafeParse(migramarInfo)}</div>
+          ) : (
+            <ContentMarkdown>{dataset?.description}</ContentMarkdown>
+          )}
         </div>
       </div>
     </div>

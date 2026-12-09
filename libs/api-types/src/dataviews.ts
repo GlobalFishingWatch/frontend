@@ -168,6 +168,14 @@ export type DataviewConfig<Type = DataviewType> = DataviewConfigVessel & {
 
   /** Tile size for basemap image layer */
   tileSize?: number
+
+  /** Migramar layer selection, persisted in the url */
+  migramarSpecies?: string
+  migramarIndicator?: string
+
+  /** Fill colour per feature, keyed by the value of `featureColorProperty` (user polygons only) */
+  featureColors?: Record<string, string>
+  featureColorProperty?: string
 }
 
 export type DataviewDatasetConfigParam = {

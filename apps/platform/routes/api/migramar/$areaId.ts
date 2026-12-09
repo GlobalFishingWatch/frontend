@@ -37,16 +37,18 @@ export type MigramarRow = {
   analysis: string
   baseline_years: string
   baseline_value: string
-  P20: string
-  P40: string
-  P60: string
-  P80: string
+  P10: string
+  P25: string
+  P50: string
+  P75: string
   significance_p: string
   Estimated_initial_value: string
   Estimated_final_value: string
   Net_percent_range: string
   data_owner: string
-  contact_info: string
+  data_owner_website?: string
+  y_axis_en?: string
+  y_axis_es?: string
 } & Record<MigramarRowYear, string>
 
 export type MigramarApiResponse = MigramarRow[] | { success: false; message: string }
@@ -54,25 +56,23 @@ export type MigramarApiResponse = MigramarRow[] | { success: false; message: str
 export const Route = createFileRoute('/api/migramar/$areaId')({
   server: {
     handlers: {
-      GET: async ({ params }: { request: Request; params: { areaId: string } }) => {
+      GET: async ({ request, params }: { request: Request; params: { areaId: string } }) => {
+        const { isSameOrigin, forbiddenResponse } = await import('server/api/utils/request')
+        // Only the platform frontend reads these routes
+        if (!isSameOrigin(request)) {
+          return forbiddenResponse()
+        }
         const { areaId } = params
 
         try {
-          const { loadSpreadsheetDoc } = await import('server/api/utils/spreadsheets')
-          const { serverEnv } = await import('server/env.server')
-          const doc = await loadSpreadsheetDoc(serverEnv.MIGRAMAR_SPREADSHEET_ID)
-          const sheet = doc.sheetsByTitle['data']
-          if (!sheet) {
+          const { getMigramarRows } = await import('server/api/migramar.server')
+          const filtered = await getMigramarRows(areaId)
+          if (!filtered) {
             return Response.json(
               { success: false, message: 'Data sheet not found' },
               { status: 500 }
             )
           }
-
-          const rows = await sheet.getRows()
-          const filtered = rows
-            .filter((row) => row.get('area') === areaId)
-            .map((row) => row.toObject() as MigramarRow)
 
           return Response.json(filtered satisfies MigramarApiResponse)
         } catch (error: any) {

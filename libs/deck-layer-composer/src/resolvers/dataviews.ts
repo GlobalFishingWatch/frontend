@@ -314,6 +314,8 @@ export function getContextDataviewsResolved(
               filters: dataview.config?.filters,
               filterOperators: dataview.config?.filterOperators,
               aggregateByProperty: dataview.config?.aggregateByProperty,
+              featureColors: dataview.config?.featureColors,
+              featureColorProperty: dataview.config?.featureColorProperty,
             }
           }),
         }

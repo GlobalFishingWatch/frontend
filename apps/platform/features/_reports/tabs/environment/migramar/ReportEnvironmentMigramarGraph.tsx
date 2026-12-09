@@ -11,31 +11,17 @@ import {
   YAxis,
 } from 'recharts'
 
-import { YEAR_REGEX } from 'features/_reports/tabs/environment/migramar/reportEnvironmentMigramar.hooks'
+import {
+  CATEGORIES,
+  getCategory,
+  getMigramarText,
+  getYearsFromRow,
+  isInverseIndicator,
+} from 'features/_reports/tabs/environment/migramar/migramar.utils'
 import type { MigramarRow, MigramarRowYear } from 'routes/api/migramar/$areaId'
+import type { MigramarIndicator } from 'routes/api/migramar/options'
 
 import styles from '../ReportEnvironment.module.css'
-
-const CATEGORIES: Record<number, string> = {
-  1: '#c82c2c',
-  2: '#ffa333',
-  3: '#eac806',
-  4: '#73fb73',
-  5: '#077f07',
-}
-
-function getCategory(value: number, { P20, P40, P60, P80 }: MigramarRow): number | null {
-  const p20 = parseFloat(P20)
-  const p40 = parseFloat(P40)
-  const p60 = parseFloat(P60)
-  const p80 = parseFloat(P80)
-  if (isNaN(p20) || isNaN(p40) || isNaN(p60) || isNaN(p80)) return null
-  if (value < p20) return 1
-  if (value < p40) return 2
-  if (value < p60) return 3
-  if (value < p80) return 4
-  return 5
-}
 
 function parseBaselineYears(raw: string): number[] | null {
   const years = raw
@@ -44,13 +30,6 @@ function parseBaselineYears(raw: string): number[] | null {
     .map((y) => parseInt(y.trim()))
   if (years.length !== 2) return null
   return years
-}
-
-function getYearsFromRow(row: MigramarRow): number[] {
-  return Object.keys(row)
-    .filter((key) => YEAR_REGEX.test(key))
-    .map(Number)
-    .sort((a, b) => a - b)
 }
 
 type ChartPoint = {
@@ -102,11 +81,18 @@ function CustomTooltip({ active, payload }: { active?: boolean; payload?: any[] 
   )
 }
 
-function ReportEnvironmentMigramarGraph({ row }: { row: MigramarRow }) {
-  const { t } = useTranslation()
+function ReportEnvironmentMigramarGraph({
+  row,
+  indicator,
+}: {
+  row: MigramarRow
+  indicator?: MigramarIndicator
+}) {
+  const { t, i18n } = useTranslation()
 
   const baselineYears = row.baseline_years ? parseBaselineYears(row.baseline_years) : null
 
+  const inverse = isInverseIndicator(indicator)
   const data = useMemo<ChartPoint[]>(() => {
     const initialVal = parseFloat(row.Estimated_initial_value) || null
     const finalVal = parseFloat(row.Estimated_final_value) || null
@@ -130,17 +116,25 @@ function ReportEnvironmentMigramarGraph({ row }: { row: MigramarRow }) {
           year,
           status,
           gamm,
-          category: status !== null ? getCategory(status, row) : null,
+          category: status !== null ? getCategory(status, row, inverse) : null,
           trend,
         }
       })
       .filter((point) => point.status !== null)
-  }, [row])
+  }, [row, inverse])
+
+  // a data row can override the indicator's default y-axis title
+  const yAxisLabel =
+    getMigramarText(row, 'y_axis', i18n.language) ||
+    getMigramarText(indicator, 'y_axis', i18n.language)
 
   return (
     <>
       <ResponsiveContainer width="100%" height={320}>
-        <LineChart data={data} margin={{ top: 12, right: 16, left: -32, bottom: 0 }}>
+        <LineChart
+          data={data}
+          margin={{ top: 12, right: 16, left: yAxisLabel ? -16 : -32, bottom: 0 }}
+        >
           <CartesianGrid
             vertical={false}
             stroke="var(--color-terthiary-blue)"
@@ -149,10 +143,34 @@ function ReportEnvironmentMigramarGraph({ row }: { row: MigramarRow }) {
           <XAxis dataKey="year" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
           <YAxis
             tick={{ fontSize: 11 }}
+            tickFormatter={(value: number) => String(parseFloat(value.toFixed(2)))}
             tickLine={false}
             axisLine={false}
-            width={60}
+            // extra room for the rotated title so it never touches long tick values (e.g. 1.105)
+            width={yAxisLabel ? 76 : 60}
             domain={['auto', 'auto']}
+            label={
+              yAxisLabel
+                ? ({ viewBox }: { viewBox?: { x: number; y: number; height: number } }) => {
+                    if (!viewBox) return null
+                    const x = viewBox.x + 20
+                    const y = viewBox.y + viewBox.height / 2
+                    return (
+                      <text
+                        x={x}
+                        y={y}
+                        transform={`rotate(-90, ${x}, ${y})`}
+                        textAnchor="middle"
+                        dominantBaseline="hanging"
+                        className="recharts-cartesian-axis-tick-value"
+                        style={{ textTransform: 'none' }}
+                      >
+                        {yAxisLabel}
+                      </text>
+                    )
+                  }
+                : undefined
+            }
           />
           <Tooltip content={<CustomTooltip />} />
           <Line
@@ -208,14 +226,21 @@ function ReportEnvironmentMigramarGraph({ row }: { row: MigramarRow }) {
           />
         </LineChart>
       </ResponsiveContainer>
-      {data.some((p) => p.category !== null) && (
+      {(baselineYears || data.some((p) => p.category !== null)) && (
         <div className={styles.migramarLegend}>
-          {Object.entries(CATEGORIES).map(([cat, color]) => (
-            <div key={cat} className={styles.migramarLegendItem}>
-              <span className={styles.migramarDot} style={{ background: color }} />
-              {t((t) => (t.analysis.migramar as any)[`category_${cat}`])}
+          {baselineYears && (
+            <div className={styles.migramarLegendItem}>
+              <span className={styles.migramarBaseline} />
+              {t((t) => t.analysis.migramar.baselineYears)}
             </div>
-          ))}
+          )}
+          {data.some((p) => p.category !== null) &&
+            Object.entries(CATEGORIES).map(([cat, color]) => (
+              <div key={cat} className={styles.migramarLegendItem}>
+                <span className={styles.migramarDot} style={{ background: color }} />
+                {t((t) => (t.analysis.migramar as any)[`category_${cat}`])}
+              </div>
+            ))}
         </div>
       )}
     </>

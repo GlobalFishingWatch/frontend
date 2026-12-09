@@ -18,8 +18,12 @@ export type APIResponse = ErrorAPIResponse | GetAllIssuesAPIResponse | CreateIss
 export const Route = createFileRoute('/api/track-corrections/$workspaceId/')({
   server: {
     handlers: {
-      GET: async ({ params }: { params: { workspaceId: string } }) => {
-        const { unauthorizedResponse } = await import('server/api/utils/request')
+      GET: async ({ request, params }: { request: Request; params: { workspaceId: string } }) => {
+        const { isSameOrigin, forbiddenResponse, unauthorizedResponse } =
+          await import('server/api/utils/request')
+        if (!isSameOrigin(request)) {
+          return forbiddenResponse()
+        }
         const { getRequestUser } = await import('server/user.server')
         if (!(await getRequestUser())) {
           return unauthorizedResponse()

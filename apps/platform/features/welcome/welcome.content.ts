@@ -13,7 +13,9 @@ type WelcomeContent = {
   partnerLink?: string
 } & WelcomeContentLang
 
-export type WelcomeContentKey = 'vessel-profile' | 'deep-sea-mining'
+export type WelcomeContentKey = 'vessel-profile' | 'deep-sea-mining' | 'species-monitoring-cmar'
+
+const CMAR_PLATFORM_URL = `https://globalfishingwatch.org${PATH_BASENAME}/map/marine-manager/species_monitoring_plan_cmar-public`
 
 const WELCOME_POPUP_CONTENT: {
   [category in WelcomeContentKey]?: WelcomeContent
@@ -125,6 +127,84 @@ const WELCOME_POPUP_CONTENT: {
         </ul>
         <img src="${PATH_BASENAME}/images/welcome-popup/deep-sea-mining.jpg" alt="Deep Sea Mining Watch" />
         <p>For inquiries, please contact <a href="mailto:bosl-contact@ucsb.edu">bosl-contact@ucsb.edu</a></p>
+      `,
+    },
+  },
+  'species-monitoring-cmar': {
+    en: {
+      title:
+        'Welcome to the Marine Manager Platform for the Regional Monitoring Plan for Priority Species of the Eastern Tropical Pacific',
+      description: `
+        <h2>What are you looking at?</h2>
+        <p>This platform brings together biological monitoring data on priority species of the Eastern Tropical Pacific (ETP). For each species, you can explore standardized indicators and see how they change over time and across monitoring sites. Monitoring sites may include study areas, Marine Protected Areas, the territorial sea of each country in the region, among others.</p>
+        <h2>How to use it?</h2>
+        <p>There are two ways to view the results for the monitoring indicators:</p>
+        <p><strong>View A</strong></p>
+        <ul>
+          <li>Select a species and then an indicator in the left panel.</li>
+          <li>Filter by monitoring site on the map in the right panel.</li>
+          <li>View the results of your selection in the left panel.</li>
+          <li>Use the ⓘ button to see additional information, for example, what each indicator measures and how to interpret it.</li>
+        </ul>
+        <p><strong>View B</strong></p>
+        <ul>
+          <li>Select a monitoring site on the map in the right panel.</li>
+          <li>Filter by species and then by indicator in the left panel.</li>
+          <li>View the results of your selection in the left panel.</li>
+          <li>Use the ⓘ button next to each indicator or analysis to see what it measures and how to interpret it.</li>
+        </ul>
+        <h2>How to cite this information?</h2>
+        <p>Cite the platform when you use general information or information from several indicators:</p>
+        <p><em>CMAR (Eastern Tropical Pacific Marine Corridor)-MigraMar (2026). Regional indicators of the Regional Monitoring Plan for Priority Species of the Eastern Tropical Pacific. Available on Global Fishing Watch Marine Manager: ${CMAR_PLATFORM_URL}. Accessed on [date].</em></p>
+        <p>If you use data from one or more specific indicators, also cite the institution that owns those data, using the data sources listed below the analysis of each indicator:</p>
+        <p><em>[Data-owning institution] ([year]). [Indicator name] of [species] in [area], [first year]–[last year]. In: CMAR (Eastern Tropical Pacific Marine Corridor)-MigraMar (eds.): Regional indicators of the Regional Monitoring Plan for Priority Species of the Eastern Tropical Pacific. Available on Global Fishing Watch Marine Manager: [indicator URL]. Accessed on [date].</em></p>
+        <p>Example: <em>UnderSea Hunter (2026). Number of individuals of scalloped hammerhead sharks (Sphyrna lewini) sighted per dive at Cocos Island, 2004–2022. In: CMAR (Eastern Tropical Pacific Marine Corridor)-MigraMar (eds.): Regional indicators of the Regional Monitoring Plan for Priority Species of the Eastern Tropical Pacific. Available on Global Fishing Watch Marine Manager: ${CMAR_PLATFORM_URL}. Accessed on 29 October 2026.</em></p>
+        <h2>Terms of use</h2>
+        <p>By using this platform, you accept the Terms of Use:</p>
+        <ul>
+          <li>The data for each indicator belongs to the data provider listed in its information sheet. MigraMar processes and publishes them with the provider's authorization.</li>
+          <li>You may browse the platform and use its texts, values and graphs in non-commercial work, if you cite them as indicated and include a link to the source.</li>
+          <li>You must request permission from the data provider to reuse the data series in publications, your own analyses or commercial products.</li>
+          <li>You may not redistribute the data as your own, remove or alter the credits, or present them as official data from another institution.</li>
+        </ul>
+      `,
+    },
+    es: {
+      title:
+        'Bienvenido/a a la Plataforma de Marine Manager dedicada al Plan Regional de Monitoreo de Especies Prioritarias del Pacífico Este Tropical',
+      description: `
+        <h2>¿Qué está viendo?</h2>
+        <p>Esta plataforma reúne datos de monitoreo biológico de especies prioritarias del Pacífico Este Tropical (PET). Para cada especie puede consultar indicadores estandarizados y ver cómo cambian en el tiempo y entre sitios de monitoreo. Como sitios de monitoreo puede encontrar áreas de estudio, Áreas Marinas Protegidas, el mar territorial de cada país de la región, entre otros.</p>
+        <h2>¿Cómo usarla?</h2>
+        <p>Existen dos maneras de visualizar los resultados para los indicadores de monitoreo:</p>
+        <p><strong>Visualización A</strong></p>
+        <ul>
+          <li>Seleccione una especie y luego un indicador en el panel izquierdo.</li>
+          <li>Filtre por sitio de monitoreo en el mapa del panel derecho.</li>
+          <li>Visualice los resultados de su selección en el panel izquierdo.</li>
+          <li>Use el botón ⓘ para ver información adicional, por ejemplo, qué mide cada indicador y cómo se interpreta.</li>
+        </ul>
+        <p><strong>Visualización B</strong></p>
+        <ul>
+          <li>Seleccione un sitio de monitoreo en el mapa del panel derecho.</li>
+          <li>Filtre por especie y luego indicador en el panel izquierdo.</li>
+          <li>Visualice los resultados de su selección en el panel izquierdo.</li>
+          <li>Use el botón ⓘ junto a cada indicador o análisis para ver qué mide y cómo se interpreta.</li>
+        </ul>
+        <h2>¿Cómo citar esta información?</h2>
+        <p>Cite la plataforma cuando use información general o de varios indicadores:</p>
+        <p><em>CMAR (Corredor Marino del Pacífico Este Tropical)-MigraMar (2026). Indicadores regionales del Plan Regional de Monitoreo de Especies Prioritarias del Pacífico Este Tropical. Disponible en Marine Manager de Global Fishing Watch: ${CMAR_PLATFORM_URL}. Consultado el [fecha].</em></p>
+        <p>Si usa los datos de uno o varios indicadores específicos, cite además a la institución propietaria de esos datos utilizando las fuentes de datos que se indican abajo del análisis de cada indicador:</p>
+        <p><em>[Institución propietaria] ([año]). [Nombre del indicador] de [especie] en [área], [primer año]–[último año]. En: CMAR (Corredor Marino del Pacífico Este Tropical)-MigraMar (eds.): Indicadores regionales del Plan Regional de Monitoreo de Especies Prioritarias del Pacífico Este Tropical. Disponible en Marine Manager de Global Fishing Watch: [URL del indicador]. Consultado el [fecha].</em></p>
+        <p>Ejemplo: <em>UnderSea Hunter (2026). Número de individuos avistados por inmersión de buceo de tiburón martillo (Sphyrna lewini) en Isla del Coco, 2004–2022. En: CMAR (Corredor Marino del Pacífico Este Tropical)-MigraMar (eds.): Indicadores regionales del Plan Regional de Monitoreo de Especies Prioritarias del Pacífico Este Tropical. Disponible en Marine Manager de Global Fishing Watch: ${CMAR_PLATFORM_URL}. Consultado el 29 de octubre de 2026.</em></p>
+        <h2>Términos de uso</h2>
+        <p>Al usar esta plataforma acepta los Términos de uso:</p>
+        <ul>
+          <li>Los datos de cada indicador pertenecen a la institución proveedora que aparece en su ficha. MigraMar los procesa y publica con su autorización.</li>
+          <li>Puede consultar la plataforma y usar textos, valores y gráficos en trabajos sin fines comerciales, siempre que los cite como se indica e incluya un enlace a la fuente.</li>
+          <li>Debe pedir permiso a la institución proveedora para reutilizar las series de datos en publicaciones, análisis propios o productos comerciales.</li>
+          <li>No puede redistribuir los datos como propios, quitar o cambiar los créditos, ni presentarlos como si fueran datos oficiales de otra institución.</li>
+        </ul>
       `,
     },
   },
