@@ -34,21 +34,37 @@ export function useMigramar(areaId?: string) {
   const layerIndicatorId = migramarDataview?.config?.migramarIndicator
 
   useEffect(() => {
-    fetch(`${PATH_BASENAME}/api/migramar/options`)
+    const controller = new AbortController()
+    fetch(`${PATH_BASENAME}/api/migramar/options`, { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => {
         setSpecies(data.species || [])
         setIndicators(data.indicators || [])
       })
-      .finally(() => setOptionsLoading(false))
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setOptionsLoading(false)
+        }
+      })
+    return () => controller.abort()
   }, [])
 
   useEffect(() => {
     if (!areaId) return
-    fetch(`${PATH_BASENAME}/api/migramar/${areaId}`)
+    const controller = new AbortController()
+    fetch(`${PATH_BASENAME}/api/migramar/${encodeURIComponent(areaId)}`, {
+      signal: controller.signal,
+    })
       .then((res) => res.json())
       .then((data) => setRows(Array.isArray(data) ? data : []))
-      .finally(() => setDataLoading(false))
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setDataLoading(false)
+        }
+      })
+    return () => controller.abort()
   }, [areaId])
 
   const speciesOptions: SelectOption[] = useMemo(
