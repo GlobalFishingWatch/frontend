@@ -8,9 +8,9 @@
     "build": {
       "executor": "nx:run-commands",
       "dependsOn": ["bundle"],
-      "outputs": ["{projectRoot}/dist/context-tools/**/*.d.ts"],
+      "outputs": ["{projectRoot}/dist/context-tools"],
       "options": {
-        "command": "tsc libs/skills/src/context-tools/index.ts --declaration --emitDeclarationOnly --strict --target es2022 --module nodenext --outDir libs/skills/dist/context-tools"
+        "command": "tsc libs/skills/src/context-tools/index.ts --declaration --strict --target es2022 --module nodenext --outDir libs/skills/dist/context-tools"
       }
     },
     "bundle": {
@@ -22,8 +22,7 @@
         "main": "libs/skills/src/index.ts",
         "additionalEntryPoints": [
           "libs/skills/src/encode-url/index.ts",
-          "libs/skills/src/decode-url/index.ts",
-          "libs/skills/src/context-tools/index.ts"
+          "libs/skills/src/decode-url/index.ts"
         ],
         "tsConfig": "libs/skills/tsconfig.lib.json",
         "bundle": true,
