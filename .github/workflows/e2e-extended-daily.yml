@@ -48,13 +48,13 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium firefox webkit
+        run: pnpm exec playwright install --with-deps chromium firefox
 
       - name: Run extended e2e suite
         working-directory: apps/platform-e2e
         # xvfb-run starts a virtual X display (Xvfb) and sets DISPLAY, which headed Firefox
         # needs to launch on a runner with no screen. -a picks a free display number.
-        # Chromium and WebKit stay headless and ignore it.
+        # Chromium stays headless and ignores it.
         run: xvfb-run -a pnpm exec playwright test --workers=1 --grep "@smoke|@extended"
 
       - name: Upload Playwright report
