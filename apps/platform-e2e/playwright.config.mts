@@ -23,10 +23,6 @@ const screenshots = process.env.PLAYWRIGHT_SCREENSHOTS === 'true'
 // needs no local server; with it, it photographs `platform:serve` and keeps its own baselines,
 // because dev-API data never matches the committed production PNGs.
 const screenshotsLocal = screenshots && !!process.env.SCREENSHOTS_BASE_URL
-// Basic auth of the deployed/preview envs. Unset locally: see `httpCredentials` below.
-const basicAuth = process.env.BASIC_AUTH_USER
-  ? { username: process.env.BASIC_AUTH_USER, password: process.env.BASIC_AUTH_PASS || '' }
-  : undefined
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -71,7 +67,13 @@ export default defineConfig({
     // Setting it unconditionally makes the context credentialed, which blocks the
     // app's cross-origin requests to the API gateway (whose CORS uses a wildcard
     // origin) and breaks the guest/login flow against a local dev server.
-    ...(basicAuth && { httpCredentials: { ...basicAuth, origin: baseURL } }),
+    ...(process.env.BASIC_AUTH_USER && {
+      httpCredentials: {
+        username: process.env.BASIC_AUTH_USER,
+        password: process.env.BASIC_AUTH_PASS || '',
+        origin: baseURL,
+      },
+    }),
   },
   /* Configure projects for major browsers */
   projects: (() => {
@@ -97,13 +99,7 @@ export default defineConfig({
       },
       {
         name: 'webkit',
-        use: {
-          ...devices['Desktop Safari'],
-          // WebKit never answers the basic-auth challenge when httpCredentials has an `origin`
-          // (Chromium matches it): every page is a 401 "Auth Required.". Without `origin` it
-          // still only sends them in reply to a 401, so the API gateway does not get them.
-          ...(basicAuth && { httpCredentials: basicAuth }),
-        },
+        use: { ...devices['Desktop Safari'] },
       },
     ]
     const filter = process.env.PLAYWRIGHT_BROWSER?.trim()
