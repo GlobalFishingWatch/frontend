@@ -1,9 +1,8 @@
+import { lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ContextPickingObject, UserLayerPickingObject } from '@globalfishingwatch/deck-layers'
 import { Choice, Spinner } from '@globalfishingwatch/ui-components'
-
-import ReportActivityEvolution from 'features/_reports/tabs/activity/ReportActivityEvolution'
 
 import type { TooltipSparklineOption } from './area-tooltip-timeseries.hooks'
 import { useAreaTooltipTimeseries } from './area-tooltip-timeseries.hooks'
@@ -11,6 +10,10 @@ import { useAreaTooltipTimeseries } from './area-tooltip-timeseries.hooks'
 import styles from './ContextLayers.module.css'
 
 const SPARKLINE_HEIGHT = 120
+
+const ReportActivityEvolution = lazy(
+  () => import('features/_reports/tabs/activity/ReportActivityEvolution')
+)
 
 const ContextLayerSparkline = ({
   feature,
@@ -47,13 +50,15 @@ const ContextLayerSparkline = ({
         ) : !timeseries?.timeseries?.length ? (
           <span className={styles.sparklineEmpty}>{t((t) => t.analysis.noDataByArea)}</span>
         ) : (
-          <ReportActivityEvolution
-            data={timeseries}
-            start={start}
-            end={end}
-            height="100%"
-            hideAxes
-          />
+          <Suspense fallback={<Spinner size="small" />}>
+            <ReportActivityEvolution
+              data={timeseries}
+              start={start}
+              end={end}
+              height="100%"
+              hideAxes
+            />
+          </Suspense>
         )}
       </div>
     </div>
