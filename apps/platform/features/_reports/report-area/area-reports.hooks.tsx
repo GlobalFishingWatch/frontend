@@ -489,9 +489,9 @@ export function useFetchReportVessel() {
   }, [])
 
   /**
-   * Cancels the other report holding the per-user lock. Our polling keeps going on purpose: the
-   * emptied slot answers 404 and our report is sent on the next check. A BigQuery report cannot be
-   * stopped, so ours keeps waiting for it.
+   * Cancels the other report holding the per-user lock, then sends ours right away instead of
+   * waiting for the next slot check. If the lock is not free yet (a BigQuery report cannot be
+   * stopped), ours answers 429 and waits again.
    */
   const cancelOtherReport = useCallback(async () => {
     try {
@@ -499,7 +499,10 @@ export function useFetchReportVessel() {
     } catch (e) {
       console.warn('Cancelling the other report failed', e)
     }
-  }, [])
+    inFlightRef.current?.abort()
+    inFlightRef.current = null
+    dispatchFetchReport()
+  }, [dispatchFetchReport])
 
   return useMemo(
     () => ({

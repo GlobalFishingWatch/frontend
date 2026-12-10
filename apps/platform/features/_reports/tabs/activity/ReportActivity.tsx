@@ -42,7 +42,6 @@ import { ReportCategory } from 'features/_reports/reports.types'
 import ReportVesselsPlaceholder from 'features/_reports/shared/placeholders/ReportVesselsPlaceholder'
 import {
   getIsReportCancelledError,
-  getIsReportTookTooLongError,
   getIsSameReportQuery,
 } from 'features/_reports/shared/running-report'
 import ReportSummary from 'features/_reports/shared/summary/ReportSummary'
@@ -189,27 +188,13 @@ function ActivityReport() {
           <ReportVesselsPlaceholder animate={false}>
             <div className={cx(styles.cover, styles.center, styles.top)}>
               <p>{t((t) => t.analysis.reportCancelled)}</p>
-              <Button testId="report-vessels-retry" type="secondary" onClick={restartFetchReport}>
+              <Button testId="report-vessels-retry" onClick={restartFetchReport}>
                 {t((t) => t.analysis.seeVessels)}
               </Button>
             </div>
           </ReportVesselsPlaceholder>
         )
       }
-      if (getIsReportTookTooLongError(statusError)) {
-        // The server stops a report at 15 min: past that, the user decides whether to run it again
-        return (
-          <ReportVesselsPlaceholder animate={false}>
-            <div className={cx(styles.cover, styles.center, styles.top)}>
-              <p>{t((t) => t.analysis.reportTakingTooLong)}</p>
-              <Button testId="report-vessels-retry" type="secondary" onClick={restartFetchReport}>
-                {t((t) => t.analysis.reportTryAgain)}
-              </Button>
-            </div>
-          </ReportVesselsPlaceholder>
-        )
-      }
-
       if (
         statusError.status === 413 ||
         (statusError.status === 422 && statusError.message === 'Geometry too large')
@@ -272,24 +257,22 @@ function ActivityReport() {
         </ReportVesselsPlaceholder>
       )
     }
-    if (isWaiting) {
-      return (
-        <ReportVesselsWaiting
-          isOtherReport={isOtherReport}
-          otherReportWorkspaceUrl={otherReportWorkspaceUrl}
-          startedAt={reportStartedAt}
-          onCancel={cancelFetchReport}
-          onCancelOther={cancelOtherReport}
-        />
-      )
-    }
     if (workspaceStatus === AsyncReducerStatus.Loading || reportLoading) {
       return (
         <ReportVesselsPlaceholder
-          showSlowLoading
+          showSlowLoading={!isWaiting}
           slowLoadingStartedAt={reportLoading ? reportStartedAt : undefined}
           className="print-hidden"
-        />
+        >
+          {isWaiting ? (
+            <ReportVesselsWaiting
+              isOtherReport={isOtherReport}
+              otherReportWorkspaceUrl={otherReportWorkspaceUrl}
+              onCancel={cancelFetchReport}
+              onCancelOther={cancelOtherReport}
+            />
+          ) : undefined}
+        </ReportVesselsPlaceholder>
       )
     }
     if (timerangeTooLong) {

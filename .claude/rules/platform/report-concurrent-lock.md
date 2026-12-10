@@ -56,9 +56,13 @@ get 429) until it ends, and stores no result.
 
 **Own report: abort our polling before the `DELETE`**, never after. The emptied slot answers 404, and
 a poll in between reads it as "nothing running" and sends the report again (`cancelFetchReport` in
-`area-reports.hooks.tsx`, `cancelDownloadActivityThunk`). **Another report holding the lock: keep
-polling** (`cancelOtherReport`): that same 404 sends ours on the next poll. Workflows:
-`features/_reports/shared/running-report.md`.
+`area-reports.hooks.tsx`, `cancelDownloadActivityThunk`). **Another report holding the lock: send ours
+right after the `DELETE`** (`cancelOtherReport` aborts its polling and dispatches again): waiting for
+the next poll left the user up to 10 s with no change. A lock not freed yet answers 429 and ours waits.
+Workflows: `features/_reports/shared/running-report.md`.
+
+`Trans` tag names must not be void HTML elements (`link`, `img`, `br`, `input`, `meta`…):
+react-i18next closes them at once and the text inside renders as plain text.
 
 The tiler answers a second report with 429 (lock mode). If it ever switches to "newest report
 wins", every start cancels the running report: add a confirm before sending then.

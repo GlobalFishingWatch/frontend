@@ -26,10 +26,8 @@ import {
   cancelRunningReport,
   getIsConcurrentReportError,
   getIsReportCancelledError,
-  getIsReportTookTooLongError,
   getIsSameReportQuery,
   REPORT_CANCELLED_CODE,
-  REPORT_MAX_WAIT_MS,
   REPORT_POLL_INTERVAL_MS,
   REPORT_REQUEST_TIMEOUT_MS,
   runReport,
@@ -222,14 +220,69 @@ describe('running a report', () => {
     expect(calls.report).toBe(1)
   })
 
-  it('gives up after the tiler maximum runtime', async () => {
-    stubApi({
-      report: [{ throws: concurrentError(query) }],
-      lastReport: [slot({ status: 'running' }, query)],
+  it('keeps waiting while the slot says running, with no deadline', async () => {
+    const { calls } = stubApi({
+      report: [{ throws: concurrentError(query) }, { entries }],
+      // 30 min of "running", then the slot is empty
+      lastReport: [
+        ...Array(180).fill(slot({ status: 'running' }, query)),
+        { throws: { status: 404 } },
+      ],
     })
     const { result } = run()
-    await advance(REPORT_MAX_WAIT_MS + REPORT_POLL_INTERVAL_MS)
-    await expect(result).rejects.toSatisfy(getIsReportTookTooLongError)
+    await advance(180 * REPORT_POLL_INTERVAL_MS)
+    expect(calls.report).toBe(1)
+    await advance(REPORT_POLL_INTERVAL_MS)
+    expect(await result).toEqual({ entries })
+    expect(calls.report).toBe(2)
+  })
+
+  it('sends ours again when its heartbeat went stale', async () => {
+    const { calls } = stubApi({
+      report: [{ throws: concurrentError(query) }, { entries }],
+      lastReport: [slot({ status: '500' }, query)],
+    })
+    const { result } = run()
+    await advance(REPORT_POLL_INTERVAL_MS)
+    expect(await result).toEqual({ entries })
+    expect(calls.report).toBe(2)
+  })
+
+  it('never returns another report’s result, and sends ours instead', async () => {
+    const { calls } = stubApi({
+      report: [{ throws: concurrentError(otherQuery) }, { entries }],
+      lastReport: [slot({ entries: ['other'] }, otherQuery)],
+    })
+    const { result } = run()
+    await advance(REPORT_POLL_INTERVAL_MS)
+    expect(await result).toEqual({ entries })
+    expect(calls.report).toBe(2)
+  })
+
+  it('returns a JSON download as the untouched body, not parsed', async () => {
+    const content = JSON.stringify({ entries })
+    stubApi({
+      report: [{ throws: concurrentError(query) }],
+      lastReport: [
+        slotAnswer(content, {
+          'content-type': 'application/json',
+          'x-last-report-uri': `/v3/4wings/report?${query}`,
+        }),
+      ],
+    })
+    const result = runReport(query, { responseType: 'blob', signal: new AbortController().signal })
+    await advance(REPORT_POLL_INTERVAL_MS)
+    // The stub's blob() answers the raw text
+    expect(await result).toBe(content)
+  })
+
+  it('fails at once on a gateway 429, which names no report', async () => {
+    const { calls } = stubApi({
+      report: [{ throws: { status: 429, message: 'Blocked user' } }],
+    })
+    const { result } = run()
+    await expect(result).rejects.toMatchObject({ status: 429, message: 'Blocked user' })
+    expect(calls.lastReport).toBe(0)
   })
 
   it('stops polling when aborted', async () => {

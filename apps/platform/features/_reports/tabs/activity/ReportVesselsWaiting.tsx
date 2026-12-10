@@ -1,64 +1,54 @@
-import { useTranslation } from 'react-i18next'
-
-import { Button } from '@globalfishingwatch/ui-components'
+import { Trans } from 'react-i18next'
 
 import { ReportSlowLoading } from 'features/_reports/shared/placeholders/ReportSlowLoading'
-import ReportVesselsPlaceholder from 'features/_reports/shared/placeholders/ReportVesselsPlaceholder'
 
-import reportStyles from 'features/_reports/report-area/AreaReport.module.css'
+import styles from './ReportVesselsWaiting.module.css'
 
 type ReportVesselsWaitingProps = {
   /** Another report holds the per-user lock, not this one */
   isOtherReport?: boolean
   otherReportWorkspaceUrl?: string
-  /** When the user started this report, so the tips carry on */
-  startedAt?: number | null
   /** Cancels our own report */
   onCancel: () => void
   /** Cancels the other report holding the lock, so ours starts right away */
   onCancelOther: () => void
 }
 
-/** The report is being calculated on the server; the thunk polls the last-report slot for it */
 function ReportVesselsWaiting({
   isOtherReport = false,
   otherReportWorkspaceUrl,
-  startedAt,
   onCancel,
   onCancelOther,
 }: ReportVesselsWaitingProps) {
-  const { t } = useTranslation()
-  const message = isOtherReport
-    ? t((t) => t.analysis.reportOtherStillRunning)
-    : t((t) => t.analysis.reportStillRunning)
-
-  return (
-    <ReportVesselsPlaceholder className="print-hidden">
-      <div data-testid="report-vessels-waiting">
-        <ReportSlowLoading startedAt={startedAt} message={message}>
-          {isOtherReport && otherReportWorkspaceUrl && (
-            <a className={reportStyles.link} href={otherReportWorkspaceUrl}>
-              {t((t) => t.analysis.errorConcurrentReportLink)}
-            </a>
-          )}
-          {isOtherReport ? (
-            <Button
-              testId="report-vessels-cancel-other"
-              type="secondary"
-              size="small"
-              onClick={onCancelOther}
-            >
-              {t((t) => t.analysis.reportCancelOther)}
-            </Button>
-          ) : (
-            <Button testId="report-vessels-cancel" type="secondary" size="small" onClick={onCancel}>
-              {t((t) => t.analysis.reportCancel)}
-            </Button>
-          )}
-        </ReportSlowLoading>
-      </div>
-    </ReportVesselsPlaceholder>
+  const cancelButton = (onClick: () => void, testId: string) => (
+    <button type="button" className={styles.inlineLink} data-testid={testId} onClick={onClick} />
   )
+
+  const cancelOther = cancelButton(onCancelOther, 'report-vessels-cancel-other')
+  const message = isOtherReport ? (
+    // Started where this browser kept no record (a download, another browser or device): no link
+    <Trans
+      i18nKey={
+        otherReportWorkspaceUrl
+          ? (t) => t.analysis.reportOtherStillRunning
+          : (t) => t.analysis.reportOtherStillRunningNoLink
+      }
+      components={{
+        ...(otherReportWorkspaceUrl && {
+          // eslint-disable-next-line jsx-a11y-x/anchor-has-content
+          see: <a className={styles.inlineLink} href={otherReportWorkspaceUrl} />,
+        }),
+        cancel: cancelOther,
+      }}
+    />
+  ) : (
+    <Trans
+      i18nKey={(t) => t.analysis.reportStillRunning}
+      components={{ cancel: cancelButton(onCancel, 'report-vessels-cancel') }}
+    />
+  )
+
+  return <ReportSlowLoading message={<span data-testid="report-vessels-waiting">{message}</span>} />
 }
 
 export default ReportVesselsWaiting

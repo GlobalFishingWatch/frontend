@@ -7,13 +7,9 @@ import { getIsRateLimitExceeded, GFWAPI } from '@globalfishingwatch/api-client'
 /**
  * Aborts `/4wings/report` just before Cloudflare answers 524 (100 s)
  */
-export const REPORT_REQUEST_TIMEOUT_MS = 90_000
+export const REPORT_REQUEST_TIMEOUT_MS = 13_000
 /** A slot check is a Redis read: cheap to poll */
 export const REPORT_POLL_INTERVAL_MS = 10_000
-/** The tiler stops a report at 900 s (ClickHouse `max_execution_time`, Cloud Run timeout) */
-export const REPORT_MAX_WAIT_MS = 16 * 60_000
-export const REPORT_TOOK_TOO_LONG_CODE = 'report-took-too-long'
-
 export const REPORT_CANCELLED_CODE = 'report-cancelled'
 
 export type ReportError = Partial<ParsedAPIError> & {
@@ -46,10 +42,6 @@ export function getIsConcurrentReportError(error?: ReportError | null) {
 
 export function getIsReportCancelledError(error?: ReportError | null) {
   return error?.code === REPORT_CANCELLED_CODE
-}
-
-export function getIsReportTookTooLongError(error?: ReportError | null) {
-  return error?.code === REPORT_TOOK_TOO_LONG_CODE
 }
 
 function sleep(ms: number, signal: AbortSignal) {
@@ -119,10 +111,11 @@ async function sendReport<T>(
 async function waitForOwnReport<T>(
   query: string,
   responseType: ReportResponseType,
-  deadline: number,
   signal: AbortSignal
 ): Promise<{ result: T } | null> {
-  while (Date.now() < deadline) {
+  // No deadline: "running" is a heartbeat the tiler refreshes every 5 s and stops at 900 s, so the
+  // slot always moves on to a result, a failure, "500" (stale) or 404. Leaving is up to the user.
+  while (true) {
     await sleep(REPORT_POLL_INTERVAL_MS, signal)
     let response: Response
     try {
@@ -156,11 +149,6 @@ async function waitForOwnReport<T>(
     if (body && 'status' in body) return null // `"500"`: the worker's heartbeat went stale
     return { result: responseType === 'json' ? body : ((await response.blob()) as T) }
   }
-  throw {
-    status: 504,
-    code: REPORT_TOOK_TOO_LONG_CODE,
-    message: 'Report took too long',
-  } satisfies ReportError
 }
 
 /**
@@ -181,14 +169,13 @@ export async function runReport<T>(
     onWaiting?: (runningQuery: string) => void
   }
 ): Promise<T> {
-  const deadline = Date.now() + REPORT_MAX_WAIT_MS
   while (true) {
     const sent = await sendReport<T>(query, responseType, signal)
     if ('result' in sent) {
       return sent.result
     }
     onWaiting?.(sent.waitFor)
-    const own = await waitForOwnReport<T>(query, responseType, deadline, signal)
+    const own = await waitForOwnReport<T>(query, responseType, signal)
     if (own) {
       return own.result
     }

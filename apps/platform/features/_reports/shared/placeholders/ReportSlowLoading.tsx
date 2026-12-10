@@ -1,6 +1,7 @@
-import { Children, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import cx from 'classnames'
 
 import { FeatureFlag, selectFeatureFlags } from 'features/debug/debug.slice'
 
@@ -14,11 +15,10 @@ const FACT_ROTATION_MS = 6000
 
 type ReportSlowLoadingProps = {
   startedAt?: number | null
-  message?: string
-  children?: React.ReactNode
+  message?: React.ReactNode
 }
 
-export function ReportSlowLoading({ startedAt, message, children }: ReportSlowLoadingProps) {
+export function ReportSlowLoading({ startedAt, message }: ReportSlowLoadingProps) {
   const { t } = useTranslation()
   const [mountedAt] = useState(() => Date.now())
   const [now, setNow] = useState(mountedAt)
@@ -63,7 +63,9 @@ export function ReportSlowLoading({ startedAt, message, children }: ReportSlowLo
   const slowMessage = t((t) => t.analysis.slowReportMessage)
 
   return (
-    <div className={styles.slowLoading}>
+    <div
+      className={cx(styles.slowLoading, { [styles.slowLoadingWithMessage]: message !== undefined })}
+    >
       <p className={styles.slowLoadingMessage} aria-live="polite">
         {message ?? slowMessage}
       </p>
@@ -78,9 +80,6 @@ export function ReportSlowLoading({ startedAt, message, children }: ReportSlowLo
         >
           <div className={styles.progressBar} style={{ width: `${progress}%` }} />
         </div>
-      )}
-      {Children.toArray(children).length > 0 && (
-        <div className={styles.slowLoadingActions}>{children}</div>
       )}
       {showTips && (
         <p className={styles.slowLoadingFact} aria-live="polite">

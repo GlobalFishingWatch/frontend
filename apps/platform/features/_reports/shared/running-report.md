@@ -22,7 +22,7 @@ code lives in [`running-report.ts`](./running-report.ts); the backend facts behi
 
 ```mermaid
 flowchart TD
-  RR["runReport(query, responseType = 'json', signal, onWaiting)<br/>deadline = now + 16 min"] --> SEND
+  RR["runReport(query, responseType = 'json', signal, onWaiting)"] --> SEND
 
   SEND["sendReport: GET /4wings/report<br/>aborted by us after 90 s"]
   SEND -- "result (parsed JSON or Blob)" --> DONE["return result"]
@@ -36,7 +36,6 @@ flowchart TD
   Q -- "404, another report's result,<br/>or ours with a stale heartbeat" --> RESEND["send ours again"]
   Q -- "ours, failed" --> FAIL2["throw status + message<br/>never re-sent"]
   Q -- "ours, result" --> DONE
-  POLL -- "past the deadline" --> TL["throw REPORT_TOOK_TOO_LONG_CODE"]
   RESEND --> SEND
 
   ABORT(["signal aborted"]) -.-> STOP["polling stops<br/>the server report keeps running"]
@@ -63,10 +62,10 @@ flowchart LR
 The emptied slot answers `404`, which the polling loop reads as "nothing running, send ours". The two
 callers use that on purpose in opposite ways:
 
-| Cancelling                      | Polling                         | Why                                              |
-| ------------------------------- | ------------------------------- | ------------------------------------------------ |
-| Our own report                  | aborted **before** the `DELETE` | A poll in between would send it again            |
-| Another report holding the lock | **kept**                        | The next poll reads `404` and sends ours at once |
+| Cancelling                      | Polling                         | Why                                      |
+| ------------------------------- | ------------------------------- | ---------------------------------------- |
+| Our own report                  | aborted **before** the `DELETE` | A poll in between would send it again    |
+| Another report holding the lock | aborted **after** the `DELETE`  | Ours is sent again at once, no 10 s wait |
 
 ## 3. Vessels report
 
@@ -80,17 +79,15 @@ flowchart TD
   TH --> RR["runReport, json (diagram 1)"]
   RR -- onWaiting --> WS["reportVesselsWaiting(query)"]
   WS --> ISW{"whose report runs?"}
-  ISW -- ours --> MOWN["'Large reports can take up to 15 minutes…'<br/>+ Cancel report"]
-  ISW -- another --> MOTH["'You have another report running…'<br/>+ link to its workspace<br/>+ Cancel other report"]
+  ISW -- ours --> MOWN["'Looks like the report is taking long…'<br/>'cancel it' link in the message"]
+  ISW -- another --> MOTH["'You have another report running…'<br/>'see it here' plain link to its workspace (full load)<br/>'cancel it' link in the message"]
   RR -- entries --> OK["Finished: data stored"]
-  RR -- "took too long" --> TL["'Taking longer than expected' + Try again"]
   RR -- "other error" --> ERR["error UI (413, 422, auth, generic)"]
 
   MOWN --> CF["cancelFetchReport<br/>1. abort(REPORT_CANCELLED_CODE)<br/>2. cancelRunningReport"]
   CF --> CANCELLED["'Report cancelled.' + See vessels"]
-  MOTH --> CO["cancelOtherReport<br/>cancelRunningReport only, polling kept"]
-  CO --> NEXT["next poll reads 404: ours is sent"]
-  NEXT --> RR
+  MOTH --> CO["cancelOtherReport<br/>1. cancelRunningReport<br/>2. abort our polling, send ours again"]
+  CO --> RR
   UNMOUNT(["view unmounts"]) -.-> IDLE["aborted: status Idle,<br/>fetched again on return"]
 ```
 
@@ -117,5 +114,5 @@ flowchart TD
 ## Tests
 
 [`running-report.test.ts`](./running-report.test.ts) covers the loop with fake timers: timeout then
-slot, `429` for another report then re-send, failed slot reads, a failed report, the 16 min deadline,
+slot, `429` for another report then re-send, failed slot reads, a failed report,
 abort, the vessels waiting, cancelled and unmount states, and the download save and cancel paths.
