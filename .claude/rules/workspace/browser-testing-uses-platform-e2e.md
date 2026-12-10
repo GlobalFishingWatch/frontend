@@ -50,6 +50,10 @@ Pass Playwright flags after `--` (a bare `--project` is read by Nx). Pick the br
 pnpm nx e2e platform-e2e` — `e2e`, not `e2e-ci`, which builds and serves local code. Its basic
   auth only works in Chromium with `--disable-http2` (set in the chromium project when
   `BASIC_AUTH_USER` exists); over HTTP/2 the first navigation hangs, then `ERR_ABORTED`.
+  WebKit never answers the challenge if `httpCredentials` has an `origin`, so every page is a 401
+  "Auth Required."; its project sets credentials without `origin` (as of 2026-12). WebKit also
+  replays the app's canonical-search 307 on `/platform/login` as an unauthenticated POST (401), so
+  the `webkitLoginBasicAuth` fixture in `src/fixtures.ts` rewrites the gateway's login redirect.
 - Heatmap legend steps vary between identical runs. A heatmap-only diff with the same cells and a
   different legend is not a regression; re-run both builds before attributing it.
 - Any new UI that auto-opens on first visit must be added to `helpers/modals.ts#disableWelcomePopups`
