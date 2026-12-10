@@ -4,6 +4,8 @@ import { parse } from 'qs'
 import type { ParsedAPIError } from '@globalfishingwatch/api-client'
 import { getIsRateLimitExceeded, GFWAPI } from '@globalfishingwatch/api-client'
 
+import { getCurrentAppUrl } from 'router/routes.utils'
+
 /**
  * Aborts `/4wings/report` just before Cloudflare answers 524 (100 s)
  */
@@ -11,10 +13,11 @@ export const REPORT_REQUEST_TIMEOUT_MS = 13_000
 /** A slot check is a Redis read: cheap to poll */
 export const REPORT_POLL_INTERVAL_MS = 10_000
 export const REPORT_CANCELLED_CODE = 'report-cancelled'
+export const REPORT_ORIGIN_HEADER = 'x-report-origin'
 
 export type ReportError = Partial<ParsedAPIError> & {
   code?: string
-  metadata?: { currentReportUrl?: string } | null
+  metadata?: { currentReportUrl?: string; currentReportOrigin?: string } | null
 }
 
 /**
@@ -64,7 +67,9 @@ function sleep(ms: number, signal: AbortSignal) {
 
 /** `json` (default) for the vessels report, `blob` for downloads (zip, or a JSON file saved as is) */
 export type ReportResponseType = 'json' | 'blob'
-type ReportAnswer<T> = { result: T } | { waitFor: string }
+/** The report to wait for: its query and, from the tiler's 429, the page it was started from */
+export type RunningReport = { query: string; origin?: string }
+type ReportAnswer<T> = { result: T } | { waitFor: RunningReport }
 
 /**
  * Sends the report. Resolves its result, or the query of the report the user has running (ours
@@ -87,14 +92,17 @@ async function sendReport<T>(
     const result = await GFWAPI.fetch<T>(`/4wings/report?${query}`, {
       responseType,
       signal: controller.signal,
+      // Stored with the lock, so a report blocked by this one can link to it (any tab or device)
+      headers: { [REPORT_ORIGIN_HEADER]: getCurrentAppUrl() },
     })
     return { result }
   } catch (error: any) {
     if (timedOut) {
-      return { waitFor: query }
+      return { waitFor: { query } }
     }
     if (getIsConcurrentReportError(error)) {
-      return { waitFor: error.metadata.currentReportUrl }
+      const { currentReportUrl, currentReportOrigin } = error.metadata
+      return { waitFor: { query: currentReportUrl, origin: currentReportOrigin } }
     }
     throw error
   } finally {
@@ -166,7 +174,7 @@ export async function runReport<T>(
   }: {
     responseType?: ReportResponseType
     signal: AbortSignal
-    onWaiting?: (runningQuery: string) => void
+    onWaiting?: (running: RunningReport) => void
   }
 ): Promise<T> {
   while (true) {

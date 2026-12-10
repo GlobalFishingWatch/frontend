@@ -26,7 +26,7 @@ function ReportVesselsWaiting({
 
   const cancelOther = cancelButton(onCancelOther, 'report-vessels-cancel-other')
   const message = isOtherReport ? (
-    // Started where this browser kept no record (a download, another browser or device): no link
+    // No link when the tiler sent no origin (a report started through the API, or by an older client)
     <Trans
       i18nKey={
         otherReportWorkspaceUrl

@@ -28,6 +28,7 @@ import {
   getIsReportCancelledError,
   getIsSameReportQuery,
   REPORT_CANCELLED_CODE,
+  REPORT_ORIGIN_HEADER,
   REPORT_POLL_INTERVAL_MS,
   REPORT_REQUEST_TIMEOUT_MS,
   runReport,
@@ -49,10 +50,14 @@ const query = getReportQuery(params)
 const otherQuery = getReportQuery({ ...params, filters: ["flag in ('ESP')"] })
 
 const entries = [{ 'public-global-fishing-effort:v3.0': [] }]
+const otherOrigin = 'http://localhost:3003/platform/map/fishing-activity/default-public/report/x'
 const concurrentError = (running: string) => ({
   status: 429,
   message: 'Too many requests',
-  metadata: { currentReportUrl: `/v3/4wings/report?${running}` },
+  metadata: {
+    currentReportUrl: `/v3/4wings/report?${running}`,
+    currentReportOrigin: otherOrigin,
+  },
 })
 /**
  * A `/4wings/last-report` answer. Not a real Response: reading a real body takes event-loop tasks
@@ -151,9 +156,11 @@ describe('running a report', () => {
   }
 
   it('returns the file when the report answers in time', async () => {
-    const { calls } = stubApi({ report: [{ entries }] })
+    const { calls, fetch } = stubApi({ report: [{ entries }] })
     const { result, onWaiting } = run()
     expect(await result).toEqual({ entries })
+    // The tiler stores the page with the lock, so a blocked report elsewhere can link here
+    expect(fetch.mock.calls[0][1]?.headers).toHaveProperty(REPORT_ORIGIN_HEADER)
     expect(calls.lastReport).toBe(0)
     expect(onWaiting).not.toHaveBeenCalled()
   })
@@ -166,7 +173,7 @@ describe('running a report', () => {
     const { result, onWaiting } = run()
     await advance(REPORT_REQUEST_TIMEOUT_MS + 2 * REPORT_POLL_INTERVAL_MS)
     expect(await result).toEqual({ entries })
-    expect(onWaiting).toHaveBeenCalledWith(query)
+    expect(onWaiting).toHaveBeenCalledWith({ query })
     expect(calls.report).toBe(1)
   })
 
@@ -178,7 +185,10 @@ describe('running a report', () => {
     const { result, onWaiting } = run()
     await advance(2 * REPORT_POLL_INTERVAL_MS)
     expect(await result).toEqual({ entries })
-    expect(onWaiting).toHaveBeenCalledWith(`/v3/4wings/report?${otherQuery}`)
+    expect(onWaiting).toHaveBeenCalledWith({
+      query: `/v3/4wings/report?${otherQuery}`,
+      origin: otherOrigin,
+    })
     expect(calls.report).toBe(2)
   })
 
@@ -309,12 +319,15 @@ describe('vessels report', () => {
     const request = (store.dispatch as AppDispatch)(fetchReportVesselsThunk(params))
     await advance(0)
     expect(store.getState().report?.waitingFor).toBe(`/v3/4wings/report?${query}`)
+    // From the tiler's 429: the page where the running report was started
+    expect(store.getState().report?.waitingForOrigin).toBe(otherOrigin)
     await advance(REPORT_POLL_INTERVAL_MS)
     await request
     const report = store.getState().report!
     expect(report.status).toBe(AsyncReducerStatus.Finished)
     expect(report.data).toEqual(entries)
     expect(report.waitingFor).toBeNull()
+    expect(report.waitingForOrigin).toBeNull()
   })
 
   it('goes back to Idle when the view aborts the request', async () => {

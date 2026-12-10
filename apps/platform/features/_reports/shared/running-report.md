@@ -7,7 +7,8 @@ code lives in [`running-report.ts`](./running-report.ts); the backend facts behi
 ## Backend constraints
 
 - **One report per user.** `/4wings/report` takes a per-user lock. A second report while it is held
-  gets a `429` whose `messages[0].metadata.currentReportUrl` names the running report. The gateway's
+  gets a `429` whose `messages[0].metadata.currentReportUrl` names the running report (and
+  `currentReportOrigin`, the page it was started from, which we send in `x-report-origin`). The gateway's
   own `429`s (blocked token, anonymous rate limit) carry no metadata.
 - **Aborting the request stops nothing.** The tiler runs the report on `context.WithoutCancel`, for
   up to 15 min, and stores the result in the user's single slot, `/4wings/last-report`.
@@ -74,13 +75,13 @@ flowchart TD
   CLICK["See vessels, or reportLoadVessels"] --> DFR["dispatchFetchReport<br/>(useFetchReportVessel)"]
   DFR --> SAME{"same query in flight?"}
   SAME -- yes --> NOOP["nothing: progress untouched"]
-  SAME -- no --> AB["abort the previous request<br/>record the workspace URL"]
+  SAME -- no --> AB["abort the previous request"]
   AB --> TH["fetchReportVesselsThunk<br/>startedAt from the pending meta"]
   TH --> RR["runReport, json (diagram 1)"]
   RR -- onWaiting --> WS["reportVesselsWaiting(query)"]
   WS --> ISW{"whose report runs?"}
   ISW -- ours --> MOWN["'Looks like the report is taking long…'<br/>'cancel it' link in the message"]
-  ISW -- another --> MOTH["'You have another report running…'<br/>'see it here' plain link to its workspace (full load)<br/>'cancel it' link in the message"]
+  ISW -- another --> MOTH["'You have another report running…'<br/>'see it here' plain link to currentReportOrigin (full load)<br/>'cancel it' link in the message"]
   RR -- entries --> OK["Finished: data stored"]
   RR -- "other error" --> ERR["error UI (413, 422, auth, generic)"]
 

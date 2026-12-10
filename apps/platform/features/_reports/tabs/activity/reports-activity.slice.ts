@@ -14,6 +14,7 @@ import {
 } from 'features/_map/download/downloadActivity.config'
 import type { DateRange } from 'features/_map/download/downloadActivity.slice'
 import { ENTIRE_WORLD_REPORT_AREA_ID } from 'features/_reports/report-area/area-reports.config'
+import type { RunningReport } from 'features/_reports/shared/running-report'
 import { REPORT_CANCELLED_CODE, runReport } from 'features/_reports/shared/running-report'
 import { workspaceTabClicked } from 'features/nav/nav.actions'
 import { rootReducer } from 'reducers'
@@ -49,6 +50,8 @@ interface ReportState {
   startedAt: number | null
   /** Query of the report the request waits for in the last-report slot (ours, or the one locking) */
   waitingFor: string | null
+  /** Page where the report holding the lock was started (from the tiler's 429), to link to it */
+  waitingForOrigin: string | null
 }
 
 export type ReportSliceState = { report: ReportState }
@@ -63,6 +66,7 @@ const initialState: ReportState = {
   currentRequestId: null,
   startedAt: null,
   waitingFor: null,
+  waitingForOrigin: null,
 }
 type ReportRegion = {
   dataset: string
@@ -163,7 +167,7 @@ export const fetchReportVesselsThunk = createAsyncThunk<
         getReportQuery(params),
         {
           signal,
-          onWaiting: (runningQuery) => dispatch(reportVesselsWaiting(runningQuery)),
+          onWaiting: (running) => dispatch(reportVesselsWaiting(running)),
         }
       )
       // There used to be a sort by the total value of the vessels, that we didn't remember why
@@ -216,8 +220,9 @@ const reportSlice = createSlice({
     setPinningVessels: (state, action: PayloadAction<boolean>) => {
       state.isPinningVessels = action.payload
     },
-    reportVesselsWaiting: (state, action: PayloadAction<string>) => {
-      state.waitingFor = action.payload
+    reportVesselsWaiting: (state, action: PayloadAction<RunningReport>) => {
+      state.waitingFor = action.payload.query
+      state.waitingForOrigin = action.payload.origin ?? null
     },
   },
   extraReducers: (builder) => {
@@ -227,6 +232,7 @@ const reportSlice = createSlice({
       state.currentRequestId = action.meta.requestId
       state.startedAt = action.meta.startedAt
       state.waitingFor = null
+      state.waitingForOrigin = null
     })
     builder.addCase(fetchReportVesselsThunk.fulfilled, (state, action) => {
       if (action.meta.requestId !== state.currentRequestId) return
@@ -236,6 +242,7 @@ const reportSlice = createSlice({
       state.currentRequestId = null
       state.startedAt = null
       state.waitingFor = null
+      state.waitingForOrigin = null
     })
     builder.addCase(fetchReportVesselsThunk.rejected, (state, action) => {
       // A request replaced by a newer one (aborted), or one a reset already cleared
@@ -260,6 +267,7 @@ const reportSlice = createSlice({
       state.currentRequestId = null
       state.startedAt = null
       state.waitingFor = null
+      state.waitingForOrigin = null
     })
     builder.addMatcher(isAnyOf(workspaceTabClicked, resetReportData), (state) => {
       state.status = AsyncReducerStatus.Idle
@@ -270,6 +278,7 @@ const reportSlice = createSlice({
       state.currentRequestId = null
       state.startedAt = null
       state.waitingFor = null
+      state.waitingForOrigin = null
     })
   },
 })
@@ -301,6 +310,9 @@ export const selectReportRequestHash = injectedReportSlice.selector(
 )
 export const selectReportVesselsWaitingFor = injectedReportSlice.selector(
   (state) => state.report.waitingFor
+)
+export const selectReportVesselsWaitingForOrigin = injectedReportSlice.selector(
+  (state) => state.report.waitingForOrigin
 )
 export const selectReportVesselsStartedAt = injectedReportSlice.selector(
   (state) => state.report.startedAt

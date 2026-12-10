@@ -4,10 +4,9 @@ import { useSelector } from 'react-redux'
 import cx from 'classnames'
 
 import { isAuthError } from '@globalfishingwatch/api-client'
-import { useLocalStorage } from '@globalfishingwatch/react-hooks'
 import { Button } from '@globalfishingwatch/ui-components'
 
-import { SUPPORT_EMAIL } from 'data/map/config'
+import { PATH_BASENAME, SUPPORT_EMAIL } from 'data/map/config'
 import DatasetLabel from 'features/_map/datasets/DatasetLabel'
 import { getDatasetsReportNotSupported } from 'features/_map/datasets/datasets.permissions'
 import { getIsBQEditorDataset } from 'features/_map/datasets/datasets.utils'
@@ -25,8 +24,6 @@ import {
   selectReportBufferUnit,
   selectReportBufferValue,
 } from 'features/_reports/report-area/area-reports.buffer.selectors'
-import type { LastReportStorage } from 'features/_reports/report-area/area-reports.config'
-import { LAST_REPORTS_STORAGE_KEY } from 'features/_reports/report-area/area-reports.config'
 import { useFetchReportVessel } from 'features/_reports/report-area/area-reports.hooks'
 import { selectReportDataviewsWithPermissions } from 'features/_reports/report-area/area-reports.selectors'
 import { selectReportActivityGraph } from 'features/_reports/reports.config.selectors'
@@ -53,6 +50,7 @@ import {
   selectReportRequestHash,
   selectReportVesselsStartedAt,
   selectReportVesselsWaitingFor,
+  selectReportVesselsWaitingForOrigin,
   setReportRequestHash,
 } from 'features/_reports/tabs/activity/reports-activity.slice'
 import { selectHasReportVessels } from 'features/_reports/tabs/activity/vessels/report-activity-vessels.selectors'
@@ -72,12 +70,21 @@ import ReportVesselsWaiting from './ReportVesselsWaiting'
 
 import styles from 'features/_reports/report-area/AreaReport.module.css'
 
+/** Only a page of this app (same origin, under the app path) becomes a link */
+function getIsAppUrl(url?: string | null) {
+  try {
+    const parsed = new URL(url ?? '')
+    return parsed.origin === window.location.origin && parsed.pathname.startsWith(PATH_BASENAME)
+  } catch {
+    return false
+  }
+}
+
 function ActivityReport() {
   useFetchDataviewResources()
   const { t } = useTranslation()
   const dispatch = useAppDispatch()
   const { replaceQueryParams } = useReplaceQueryParams()
-  const [lastReports] = useLocalStorage<LastReportStorage[]>(LAST_REPORTS_STORAGE_KEY, [])
   const timerange = useSelector(selectTimeRange)
   const reportDataviews = useSelector(selectReportDataviewsWithPermissions)
   const guestUser = useSelector(selectIsGuestUser)
@@ -89,6 +96,7 @@ function ActivityReport() {
   const reportRequestHash = useSelector(selectReportRequestHash)
   const reportStartedAt = useSelector(selectReportVesselsStartedAt)
   const reportWaitingFor = useSelector(selectReportVesselsWaitingFor)
+  const reportWaitingForOrigin = useSelector(selectReportVesselsWaitingForOrigin)
   const reportCategory = useSelector(selectReportCategory)
   const userData = useSelector(selectUserData)
   const isRealTimeMode = useSelector(selectIsRealTimeMode)
@@ -143,10 +151,9 @@ function ActivityReport() {
   // per-user lock. Compared by query: a full-page-URL comparison broke on any pan or zoom
   const isWaiting = reportLoading && !!reportWaitingFor
   const isOtherReport = isWaiting && !getIsSameReportQuery(reportWaitingFor, reportQuery)
-  const otherReportWorkspaceUrl = isOtherReport
-    ? lastReports.find((report) => getIsSameReportQuery(report.reportUrl, reportWaitingFor))
-        ?.workspaceUrl
-    : undefined
+  // The page the other report was started from, sent by the tiler: linked only within this app
+  const otherReportWorkspaceUrl =
+    isOtherReport && getIsAppUrl(reportWaitingForOrigin) ? reportWaitingForOrigin! : undefined
 
   const restartFetchReport = useCallback(() => {
     dispatchFetchReport()
