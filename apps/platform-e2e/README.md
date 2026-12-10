@@ -60,7 +60,7 @@ pnpm nx run platform-e2e:test:local:smoke
 
 #### Extended (`-c extended`)
 
-Runs `@smoke` and `@extended`-tagged tests across Chromium, Firefox, and WebKit (`PLAYWRIGHT_BROWSER=all`, ignoring `.env`).
+Runs `@smoke` and `@extended`-tagged tests across Chromium and Firefox (`PLAYWRIGHT_BROWSER=all`, ignoring `.env`).
 
 ```bash
 pnpm nx e2e platform-e2e -c extended
@@ -71,7 +71,7 @@ pnpm nx run platform-e2e:test:local:extended
 
 #### Regression (`-c regression`)
 
-Runs all tests (regardless of tag) across Chromium, Firefox, and WebKit.
+Runs all tests (regardless of tag) across Chromium and Firefox.
 
 ```bash
 pnpm nx e2e platform-e2e -c regression
@@ -82,7 +82,7 @@ pnpm nx run platform-e2e:test:local:regression
 
 ### Browser Selection
 
-By default (and in CI), tests run in Chromium, Firefox, and WebKit.
+By default, tests run in Chromium and Firefox.
 
 For local runs, set `PLAYWRIGHT_BROWSER=chromium` in `apps/platform-e2e/.env` (see `.env.sample`) to only use Chromium:
 
@@ -90,7 +90,7 @@ For local runs, set `PLAYWRIGHT_BROWSER=chromium` in `apps/platform-e2e/.env` (s
 PLAYWRIGHT_BROWSER=chromium nx e2e platform-e2e
 ```
 
-Other values: `firefox`, `webkit`, `all`, or a comma-separated list (`chromium,firefox`).
+Other values: `firefox`, `all`, or a comma-separated list (`chromium,firefox`).
 
 You can also pass Playwright’s project flag:
 

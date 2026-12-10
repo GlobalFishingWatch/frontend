@@ -30,6 +30,12 @@ export function useUpdateVideoSeen() {
   return useLocalStorage<boolean>(UPDATE_VIDEO_SEEN_KEY, false)
 }
 
+export const YEAR_END_SEEN_KEY = 'YearEnd2026Seen'
+
+export function useYearEndSeen() {
+  return useLocalStorage<boolean>(YEAR_END_SEEN_KEY, false)
+}
+
 const RETURNING_USER_KEYS = [
   ONBOARDING_DISMISSED_KEY,
   'HighlightPopup',

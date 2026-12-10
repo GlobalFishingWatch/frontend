@@ -71,8 +71,10 @@ jobs:
 
       # Release QA features list: 🧪 marks must match the platform-e2e feature() annotations, and
       # every apps/platform/features folder must map to a list section. Plain node, under a second.
+      # Warning only: the list is the release-qa skill's input and that skill fixes it at release
+      # time (SKILL.md runs this check first), so a stale list never blocks a merge.
       - name: Check release QA features list
-        run: pnpm exec nx features-list platform-e2e
+        run: pnpm exec nx features-list platform-e2e || echo "::warning title=Release QA features list::Out of date, see this step's log. The release-qa skill updates it at release time."
 
       # Only the platform suite needs a browser (lib tests run in jsdom/node). Task-based affected
       # (`-t`) selects a target only when its inputs changed, so a PR that does not touch what

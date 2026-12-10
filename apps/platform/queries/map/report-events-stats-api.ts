@@ -33,6 +33,8 @@ export type BaseReportEventsVesselsParamsFilters = {
   confidence?: number
   flag?: string[]
   type?: string[]
+  /** Gaps datasets name the vessel type filter `vessel_type`, in lowercase */
+  vessel_type?: string | string[]
   minDuration?: number
   maxDuration?: number
   next_port_id?: string
@@ -170,11 +172,18 @@ export function parseEventsFilters(
     return {}
   }
   const vesselGroupId = filters.vesselGroupId || (filters as any)['vessel-groups']?.[0]
+  const vesselTypes = [filters.type || filters.vessel_type]
+    .flat()
+    .flatMap((type) => (type ? type.toUpperCase() : []))
 
   return {
     ...getEncounterTypesFilter(filters.encounter_type, filtersOperators?.encounter_type),
     ...getFilterWithOperator('flags', filters.flag, filtersOperators?.flag),
-    ...getFilterWithOperator('vessel-types', filters.type, filtersOperators?.type),
+    ...getFilterWithOperator(
+      'vessel-types',
+      vesselTypes.length ? vesselTypes : undefined,
+      filtersOperators?.type || filtersOperators?.vessel_type
+    ),
     ...getFilterWithOperator('confidences', filters.confidence, filtersOperators?.confidence),
     ...getFilterWithOperator('next-port-ids', filters.next_port_id, filtersOperators?.next_port_id),
     ...(filters.maxDuration && { 'max-duration': filters.maxDuration }),
