@@ -248,7 +248,22 @@ const BASE_URL_TO_OBJECT_TRANSFORMATION: Record<string, (value: any) => any> = {
       : isObject(dataviewInstances)
         ? (Object.values(dataviewInstances) as AnyDataviewInstance[])
         : []
-    return instances.flatMap((dv) => (isObject(dv) ? parseDataviewInstance(dv) : []))
+    return instances.flatMap((dv) => {
+      if (!isObject(dv)) {
+        return []
+      }
+      // The app always writes a string id, but a hand-edited or truncated URL can drop it, the
+      // decoder turns `id=true|false|null` into non-strings and qs nests `id[x]=…` into an
+      // object. Every instance needs a string id (`dv.id.includes(…)`, FRONTEND-10F).
+      const { id } = dv as UrlDataviewInstance
+      if (isString(id)) {
+        return id ? parseDataviewInstance(dv) : []
+      }
+      if (typeof id === 'number' || typeof id === 'boolean') {
+        return parseDataviewInstance({ ...dv, id: String(id) })
+      }
+      return []
+    })
   },
 }
 
