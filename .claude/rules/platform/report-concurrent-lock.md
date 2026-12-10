@@ -54,10 +54,11 @@ in progress (treated as done). The tiler then empties the slot and the cancelled
 A report reading a BigQuery dataset cannot be stopped: it is only marked, keeps the lock (new reports
 get 429) until it ends, and stores no result.
 
-**Abort our polling before the `DELETE`**, never after: the emptied slot answers 404, and a poll in
-between reads it as "nothing running" and sends the report again. Callers: the vessels waiting screen
-(`cancelFetchReport` in `area-reports.hooks.tsx`, own report only, since the `DELETE` cancels
-whichever report holds the lock) and `DownloadActivityError` (`cancelDownloadActivityThunk`).
+**Own report: abort our polling before the `DELETE`**, never after. The emptied slot answers 404, and
+a poll in between reads it as "nothing running" and sends the report again (`cancelFetchReport` in
+`area-reports.hooks.tsx`, `cancelDownloadActivityThunk`). **Another report holding the lock: keep
+polling** (`cancelOtherReport`): that same 404 sends ours on the next poll. Workflows:
+`features/_reports/shared/running-report.md`.
 
 The tiler answers a second report with 429 (lock mode). If it ever switches to "newest report
 wins", every start cancels the running report: add a confirm before sending then.

@@ -14,7 +14,7 @@ import {
 } from 'features/_map/download/downloadActivity.config'
 import type { DateRange } from 'features/_map/download/downloadActivity.slice'
 import { ENTIRE_WORLD_REPORT_AREA_ID } from 'features/_reports/report-area/area-reports.config'
-import { runReport } from 'features/_reports/shared/running-report'
+import { REPORT_CANCELLED_CODE, runReport } from 'features/_reports/shared/running-report'
 import { workspaceTabClicked } from 'features/nav/nav.actions'
 import { rootReducer } from 'reducers'
 import type { BufferOperation, BufferUnit } from 'types'
@@ -240,9 +240,23 @@ const reportSlice = createSlice({
     builder.addCase(fetchReportVesselsThunk.rejected, (state, action) => {
       // A request replaced by a newer one (aborted), or one a reset already cleared
       if (action.meta.requestId !== state.currentRequestId) return
-      // Aborted with nothing replacing it (the report view unmounted): fetch again on return
-      state.status = action.meta.aborted ? AsyncReducerStatus.Idle : AsyncReducerStatus.Error
-      state.error = action.meta.aborted ? null : (action.payload as ReportStateError)
+      const isCancelled = action.meta.aborted && action.error.message === REPORT_CANCELLED_CODE
+      if (isCancelled) {
+        // The user cancelled it: shown as cancelled, with a way to run it again
+        state.status = AsyncReducerStatus.Error
+        state.error = {
+          status: 499,
+          code: REPORT_CANCELLED_CODE,
+          message: 'Cancelled',
+        } as ReportStateError
+      } else if (action.meta.aborted) {
+        // Aborted with nothing replacing it (the report view unmounted): fetch again on return
+        state.status = AsyncReducerStatus.Idle
+        state.error = null
+      } else {
+        state.status = AsyncReducerStatus.Error
+        state.error = action.payload as ReportStateError
+      }
       state.currentRequestId = null
       state.startedAt = null
       state.waitingFor = null

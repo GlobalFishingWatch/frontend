@@ -41,6 +41,7 @@ import {
 import { ReportCategory } from 'features/_reports/reports.types'
 import ReportVesselsPlaceholder from 'features/_reports/shared/placeholders/ReportVesselsPlaceholder'
 import {
+  getIsReportCancelledError,
   getIsReportTookTooLongError,
   getIsSameReportQuery,
 } from 'features/_reports/shared/running-report'
@@ -106,6 +107,7 @@ function ActivityReport() {
     reportQuery,
     dispatchFetchReport,
     cancelFetchReport,
+    cancelOtherReport,
   } = useFetchReportVessel()
   const hasVessels = useSelector(selectHasReportVessels)
   const isVesselGroupReportLocation = useSelector(selectIsVesselGroupReportLocation)
@@ -182,6 +184,18 @@ function ActivityReport() {
       )
     }
     if (statusError) {
+      if (getIsReportCancelledError(statusError)) {
+        return (
+          <ReportVesselsPlaceholder animate={false}>
+            <div className={cx(styles.cover, styles.center, styles.top)}>
+              <p>{t((t) => t.analysis.reportCancelled)}</p>
+              <Button testId="report-vessels-retry" type="secondary" onClick={restartFetchReport}>
+                {t((t) => t.analysis.seeVessels)}
+              </Button>
+            </div>
+          </ReportVesselsPlaceholder>
+        )
+      }
       if (getIsReportTookTooLongError(statusError)) {
         // The server stops a report at 15 min: past that, the user decides whether to run it again
         return (
@@ -265,6 +279,7 @@ function ActivityReport() {
           otherReportWorkspaceUrl={otherReportWorkspaceUrl}
           startedAt={reportStartedAt}
           onCancel={cancelFetchReport}
+          onCancelOther={cancelOtherReport}
         />
       )
     }
@@ -390,6 +405,7 @@ function ActivityReport() {
     otherReportWorkspaceUrl,
     reportStartedAt,
     cancelFetchReport,
+    cancelOtherReport,
     workspaceStatus,
     timerangeTooLong,
     reportError,

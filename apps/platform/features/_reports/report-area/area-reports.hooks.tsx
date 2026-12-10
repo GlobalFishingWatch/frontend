@@ -61,7 +61,11 @@ import {
   selectCurrentReport,
   selectReportAreaIds,
 } from 'features/_reports/reports.current.selectors'
-import { cancelRunningReport, getIsSameReportQuery } from 'features/_reports/shared/running-report'
+import {
+  cancelRunningReport,
+  getIsSameReportQuery,
+  REPORT_CANCELLED_CODE,
+} from 'features/_reports/shared/running-report'
 import type { FetchReportVesselsThunkParams } from 'features/_reports/tabs/activity/reports-activity.slice'
 import {
   fetchReportVesselsThunk,
@@ -455,7 +459,7 @@ export function useFetchReportVessel() {
 
   // The request in flight. A new one aborts it: that stops only our polling, the server report
   // keeps running, and asking for the same query again just waits for it (429, then the slot)
-  const inFlightRef = useRef<{ query: string; abort: () => void } | null>(null)
+  const inFlightRef = useRef<{ query: string; abort: (reason?: string) => void } | null>(null)
   useEffect(() => () => inFlightRef.current?.abort(), [])
 
   const dispatchFetchReport = useCallback(() => {
@@ -465,7 +469,7 @@ export function useFetchReportVessel() {
     inFlightRef.current?.abort()
     updateWorkspaceReportUrls(reportQuery)
     const request = dispatch(fetchReportVesselsThunk(params))
-    const inFlight = { query: reportQuery, abort: () => request.abort() }
+    const inFlight = { query: reportQuery, abort: (reason?: string) => request.abort(reason) }
     inFlightRef.current = inFlight
     request.finally(() => {
       if (inFlightRef.current === inFlight) {
@@ -474,13 +478,26 @@ export function useFetchReportVessel() {
     })
   }, [dispatch, params, reportQuery, updateWorkspaceReportUrls])
 
-  /** Stops our polling, then the report on the server; the report goes back to Idle */
+  /** Stops our polling, then the report on the server; the report shows as cancelled */
   const cancelFetchReport = useCallback(async () => {
-    inFlightRef.current?.abort()
+    inFlightRef.current?.abort(REPORT_CANCELLED_CODE)
     try {
       await cancelRunningReport()
     } catch (e) {
       console.warn('Cancelling the report on the server failed', e)
+    }
+  }, [])
+
+  /**
+   * Cancels the other report holding the per-user lock. Our polling keeps going on purpose: the
+   * emptied slot answers 404 and our report is sent on the next check. A BigQuery report cannot be
+   * stopped, so ours keeps waiting for it.
+   */
+  const cancelOtherReport = useCallback(async () => {
+    try {
+      await cancelRunningReport()
+    } catch (e) {
+      console.warn('Cancelling the other report failed', e)
     }
   }, [])
 
@@ -492,8 +509,9 @@ export function useFetchReportVessel() {
       reportQuery,
       dispatchFetchReport,
       cancelFetchReport,
+      cancelOtherReport,
     }),
-    [status, data, error, reportQuery, dispatchFetchReport, cancelFetchReport]
+    [status, data, error, reportQuery, dispatchFetchReport, cancelFetchReport, cancelOtherReport]
   )
 }
 

@@ -53,7 +53,7 @@ function ActivityDownloadError() {
           size="small"
           onClick={() => dispatch(cancelDownloadActivityThunk())}
         >
-          {t((t) => t.analysis.reportCancel)}
+          {t((t) => t.download.cancel)}
         </Button>
       )}
     </p>

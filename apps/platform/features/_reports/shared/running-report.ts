@@ -44,6 +44,10 @@ export function getIsConcurrentReportError(error?: ReportError | null) {
   return Boolean(error && getIsRateLimitExceeded(error) && error.metadata?.currentReportUrl)
 }
 
+export function getIsReportCancelledError(error?: ReportError | null) {
+  return error?.code === REPORT_CANCELLED_CODE
+}
+
 export function getIsReportTookTooLongError(error?: ReportError | null) {
   return error?.code === REPORT_TOOK_TOO_LONG_CODE
 }

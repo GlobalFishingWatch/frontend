@@ -13,7 +13,10 @@ type ReportVesselsWaitingProps = {
   otherReportWorkspaceUrl?: string
   /** When the user started this report, so the tips carry on */
   startedAt?: number | null
+  /** Cancels our own report */
   onCancel: () => void
+  /** Cancels the other report holding the lock, so ours starts right away */
+  onCancelOther: () => void
 }
 
 /** The report is being calculated on the server; the thunk polls the last-report slot for it */
@@ -22,6 +25,7 @@ function ReportVesselsWaiting({
   otherReportWorkspaceUrl,
   startedAt,
   onCancel,
+  onCancelOther,
 }: ReportVesselsWaitingProps) {
   const { t } = useTranslation()
   const message = isOtherReport
@@ -37,8 +41,16 @@ function ReportVesselsWaiting({
               {t((t) => t.analysis.errorConcurrentReportLink)}
             </a>
           )}
-          {/* Cancels whichever report holds the lock: only offered for this one */}
-          {!isOtherReport && (
+          {isOtherReport ? (
+            <Button
+              testId="report-vessels-cancel-other"
+              type="secondary"
+              size="small"
+              onClick={onCancelOther}
+            >
+              {t((t) => t.analysis.reportCancelOther)}
+            </Button>
+          ) : (
             <Button testId="report-vessels-cancel" type="secondary" size="small" onClick={onCancel}>
               {t((t) => t.analysis.reportCancel)}
             </Button>

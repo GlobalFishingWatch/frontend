@@ -23,9 +23,12 @@ import { makeStore } from 'store'
 import { AsyncReducerStatus } from 'utils/async-slice'
 
 import {
+  cancelRunningReport,
   getIsConcurrentReportError,
+  getIsReportCancelledError,
   getIsReportTookTooLongError,
   getIsSameReportQuery,
+  REPORT_CANCELLED_CODE,
   REPORT_MAX_WAIT_MS,
   REPORT_POLL_INTERVAL_MS,
   REPORT_REQUEST_TIMEOUT_MS,
@@ -181,6 +184,23 @@ describe('running a report', () => {
     expect(calls.report).toBe(2)
   })
 
+  it('sends ours on the next check after the user cancels the other report', async () => {
+    const { calls } = stubApi({
+      report: [{ throws: concurrentError(otherQuery) }, { entries }],
+      // The other report runs until the DELETE empties the slot
+      lastReport: [slot({ status: 'running' }, otherQuery), { throws: { status: 404 } }],
+    })
+    const { result } = run()
+    await advance(REPORT_POLL_INTERVAL_MS)
+    expect(calls.report).toBe(1)
+    // What `cancelOtherReport` does: the DELETE only, our polling is kept
+    await cancelRunningReport()
+    expect(calls.cancel).toBe(1)
+    await advance(REPORT_POLL_INTERVAL_MS)
+    expect(await result).toEqual({ entries })
+    expect(calls.report).toBe(2)
+  })
+
   it('keeps polling through a slot read that fails', async () => {
     stubApi({
       report: [{ throws: concurrentError(query) }],
@@ -251,6 +271,17 @@ describe('vessels report', () => {
     request.abort()
     await request
     expect(store.getState().report?.status).toBe(AsyncReducerStatus.Idle)
+  })
+
+  it('shows as cancelled when the user cancels it', async () => {
+    stubApi({ report: ['hang'] })
+    const store = makeStore()
+    const request = (store.dispatch as AppDispatch)(fetchReportVesselsThunk(params))
+    request.abort(REPORT_CANCELLED_CODE)
+    await request
+    const report = store.getState().report!
+    expect(report.status).toBe(AsyncReducerStatus.Error)
+    expect(getIsReportCancelledError(report.error)).toBe(true)
   })
 })
 
