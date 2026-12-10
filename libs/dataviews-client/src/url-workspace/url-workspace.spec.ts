@@ -112,7 +112,7 @@ describe('url-workspace', () => {
 
     test('should parse dataviewInstances with proper transformations', () => {
       const queryString =
-        'dvIn[0][dataviewId]=test&dvIn[0][config][color]=%23FF0000&dvIn[0][config][datasets][0]=dataset1&dvIn[0][config][breaks][0]=1&dvIn[0][config][breaks][1]=2&dvIn[0][config][breaks][2]=3'
+        'dvIn[0][id]=a&dvIn[0][dataviewId]=test&dvIn[0][config][color]=%23FF0000&dvIn[0][config][datasets][0]=dataset1&dvIn[0][config][breaks][0]=1&dvIn[0][config][breaks][1]=2&dvIn[0][config][breaks][2]=3'
       const result = parseWorkspace(queryString)
 
       expect(result.dataviewInstances).toHaveLength(1)
@@ -129,9 +129,19 @@ describe('url-workspace', () => {
     test('should not throw when dataviewInstances is not an array', () => {
       // qs yields a string for `dvIn=…` and an index-keyed object for sparse/huge indexes
       expect(parseWorkspace('dvIn=broken').dataviewInstances).toEqual([])
-      expect(parseWorkspace('dvIn[2000][dataviewId]=test').dataviewInstances).toMatchObject([
-        { dataviewId: 'test' },
-      ])
+      expect(
+        parseWorkspace('dvIn[2000][id]=a&dvIn[2000][dataviewId]=test').dataviewInstances
+      ).toMatchObject([{ id: 'a', dataviewId: 'test' }])
+    })
+
+    test('should keep dataviewInstances ids as strings', () => {
+      // FRONTEND-10F: the decoder makes `true`/`false` booleans and qs nests `id[x]` into objects
+      expect(parseWorkspace('dvIn[0][id]=true').dataviewInstances).toMatchObject([{ id: 'true' }])
+      expect(parseWorkspace('dvIn[0][id]=12').dataviewInstances).toMatchObject([{ id: '12' }])
+      expect(parseWorkspace('dvIn[0][id]').dataviewInstances).toEqual([])
+      expect(parseWorkspace('dvIn[0][id]=').dataviewInstances).toEqual([])
+      expect(parseWorkspace('dvIn[0][dataviewId]=test').dataviewInstances).toEqual([])
+      expect(parseWorkspace('dvIn[0][id][a]=x').dataviewInstances).toEqual([])
     })
 
     test('should not throw on a malformed percent escape', () => {
