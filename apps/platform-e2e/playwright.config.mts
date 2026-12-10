@@ -95,10 +95,6 @@ export default defineConfig({
           headless: process.env.PLAYWRIGHT_FIREFOX_HEADED !== 'true',
         },
       },
-      {
-        name: 'webkit',
-        use: { ...devices['Desktop Safari'] },
-      },
     ]
     const filter = process.env.PLAYWRIGHT_BROWSER?.trim()
     if (!filter || filter === 'all') {

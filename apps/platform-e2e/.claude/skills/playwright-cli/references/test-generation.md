@@ -211,7 +211,7 @@ If no seed exists, create one that at least navigates to the app.
 Do this **before** exploring — priority governs how deep to explore and how many edge cases are worth mapping at all. Tags are defined in `apps/platform-e2e/src/tags.ts`:
 
 - `@smoke` (Tier 1) — happy paths of critical features only. Runs on every PR to staging/production, Chromium only, budget < 5 min.
-- `@extended` (Tier 2) — more features and conditions. Runs before each release + daily, Chromium/Firefox/Webkit, budget < 30 min.
+- `@extended` (Tier 2) — more features and conditions. Runs before each release + daily, Chromium/Firefox, budget < 30 min.
 - `@regression` (Tier 3) — full suite with multiple edge cases per feature. Runs weekly + on-demand, + Mobile, budget > 45 min.
 
 **Determine the feature's priority before assigning tiers.** If the user hasn't stated it, ask: P1 (critical — e.g. login/session/cookies, vessel search, dynamic report), P2 (medium — e.g. file upload, vessel identity visualization, encounter compliance/workspace isolation, permission-based layer addition), or P3 (low). Don't guess; a wrong priority miscalibrates every budget below it.
