@@ -12,11 +12,14 @@ import type {
 import { parseLegacyDataviewInstanceConfig } from '@globalfishingwatch/dataviews-client'
 
 import { DEFAULT_PAGINATION_PARAMS } from 'data/map/config'
-import { getAPILocale, getDatasetsInDataviews } from 'features/_map/datasets/datasets.utils'
+import {
+  getAPILocale,
+  getDatasetsInDataviews,
+  isUserDatasetId,
+} from 'features/_map/datasets/datasets.utils'
 import {
   getDefaultWorkspace,
   getWorkspaceDataviewIds,
-  isUserDatasetId,
 } from 'features/_map/workspace/workspace.slice'
 
 const DEFAULT_WORKSPACE_CACHE_MAX_AGE_SECONDS = 60 * 60
