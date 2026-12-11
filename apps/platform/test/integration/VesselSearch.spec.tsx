@@ -91,6 +91,7 @@ describe('Vessel search', async () => {
     // Selected so it can be added to a vessel group, but not added to the map twice
     await expect.poll(() => store.getState().search.selectedVessels.length).toBe(1)
     await userEvent.click(getByTestId('search-vessels-add-vessel'))
+    await expect.poll(() => router.state.location.pathname).not.toContain('vessel-search')
     expect(store.getState().location.query.dataviewInstances).toHaveLength(
       dataviewInstances!.length
     )

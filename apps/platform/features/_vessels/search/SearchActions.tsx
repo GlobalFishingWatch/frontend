@@ -53,12 +53,12 @@ function SearchActions() {
   const activeSearchOption = useSelector(selectSearchOption)
   const readOnly = useSelector(selectReadOnly)
   const vesselDataviews = useSelector(selectVesselsDataviews)
-  // Pinned vessels can be selected to add them to a vessel group, but are already on the map
-  const vesselsToAddToMap = vesselsSelected.filter(
-    (vessel) => !isVesselInWorkspace(vessel, vesselDataviews)
-  )
 
   const onSeeVesselsInMapClick = () => {
+    // Pinned vessels can be selected to add them to a vessel group, but are already on the map
+    const vesselsToAddToMap = vesselsSelected.filter(
+      (vessel) => !isVesselInWorkspace(vessel, vesselDataviews)
+    )
     const instances = vesselsToAddToMap.flatMap((vessel) => {
       const eventsRelatedDatasets = getRelatedDatasetsByType(vessel.dataset, DatasetTypes.Events)
       const eventsDatasetsId =
@@ -120,7 +120,7 @@ function SearchActions() {
     })
   }
 
-  const hasVesselsToAddToMap = vesselsToAddToMap.length !== 0
+  const hasVesselsSelected = vesselsSelected.length !== 0
 
   return (
     <Fragment>
@@ -138,11 +138,11 @@ function SearchActions() {
       <Button
         className={styles.footerAction}
         onClick={onSeeVesselsInMapClick}
-        disabled={!hasVesselsToAddToMap}
+        disabled={!hasVesselsSelected}
         testId="search-vessels-add-vessel"
-        tooltip={!hasVesselsToAddToMap ? t((t) => t.search.selectVesselResults) : ''}
+        tooltip={!hasVesselsSelected ? t((t) => t.search.selectVesselResults) : ''}
       >
-        {t((t) => t.search.seeVesselsOnMap, { count: vesselsToAddToMap.length })}
+        {t((t) => t.search.seeVesselsOnMap, { count: vesselsSelected.length })}
       </Button>
     </Fragment>
   )
