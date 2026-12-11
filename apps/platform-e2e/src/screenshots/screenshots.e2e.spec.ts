@@ -1,6 +1,6 @@
 import test, { expect } from '@playwright/test'
 
-import { MAP_URLS } from './screenshots.config'
+import { ALL_URLS } from './screenshots.config'
 
 const TILES_RENDER_TIMEOUT = 20_000
 // const MASK_SELECTORS = [
@@ -14,7 +14,7 @@ test.use({
   viewport: { width: 1920, height: 1080 },
 })
 
-for (const { id, url } of MAP_URLS) {
+for (const { id, url } of ALL_URLS) {
   test.describe(`Screenshot comparison - ${id}`, () => {
     test.beforeEach(async ({ page }) => {
       await page.addInitScript(() => {

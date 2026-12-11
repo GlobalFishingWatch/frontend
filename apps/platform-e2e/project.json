@@ -104,6 +104,27 @@
         }
       }
     },
+    "screenshots:compare-envs": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "command": "playwright test",
+        "cwd": "{projectRoot}",
+        "project": "chromium",
+        "workers": 2,
+        "env": {
+          "PLAYWRIGHT_COMPARE_ENVS": "true",
+          "NX_SKIP_ATOMIZER_VALIDATION": "true"
+        }
+      },
+      "configurations": {
+        "ui": {
+          "workers": 1,
+          "ui": true
+        }
+      }
+    },
     "show-report": {
       "executor": "nx:run-commands",
       "options": {
