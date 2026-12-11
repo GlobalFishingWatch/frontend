@@ -50,6 +50,7 @@ import {
   getDatasetsInDataviews,
   getLatestEndDateFromDatasets,
   getVesselGroupsInDataviews,
+  isUserDatasetId,
 } from 'features/_map/datasets/datasets.utils'
 import { fetchDataviewsByIdsThunk } from 'features/_map/dataviews/dataviews.slice'
 import type { AppWorkspace } from 'features/_map/workspaces-list/workspaces-list.slice'
@@ -219,8 +220,6 @@ export function getWorkspaceDataviewIds({
 }
 
 /** User datasets end with a 13-digit timestamp; they are never cached by the API */
-export const isUserDatasetId = (id: string): boolean => /-\d{13}$/.test(id)
-
 const DEFAULT_WORKSPACES_GLOB = '../../../data/map/default-workspaces'
 
 const workspaceModules = import.meta.glob<{ default: AppWorkspace }>(
