@@ -18,7 +18,6 @@ import {
   getDatasetConfigurationProperty,
 } from '@globalfishingwatch/datasets-client'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useLocalStorage } from '@globalfishingwatch/react-hooks'
 import { Tooltip } from '@globalfishingwatch/ui-components'
 import { RFMO_DATAVIEW_SLUG } from '@platform/config/map/dataviews'
 
@@ -35,11 +34,9 @@ import { useMapViewState } from 'features/_map/map/map-viewport.hooks'
 import { useMigramarAreaLabel } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { selectScreenshotMode } from 'features/_map/workspace/selectors/app.selectors'
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
-import type { LastReportStorage } from 'features/_reports/report-area/area-reports.config'
 import {
   ENTIRE_WORLD_REPORT_AREA_BOUNDS,
   ENTIRE_WORLD_REPORT_AREA_ID,
-  LAST_REPORTS_STORAGE_KEY,
 } from 'features/_reports/report-area/area-reports.config'
 import {
   selectIsGlobalReport,
@@ -61,6 +58,8 @@ import {
   selectCurrentReport,
   selectReportAreaIds,
 } from 'features/_reports/reports.current.selectors'
+import { cancelRunningReport, REPORT_CANCELLED_CODE } from 'features/_reports/shared/running-report'
+import type { FetchReportVesselsThunkParams } from 'features/_reports/tabs/activity/reports-activity.slice'
 import {
   fetchReportVesselsThunk,
   getReportQuery,
@@ -80,7 +79,6 @@ import {
   selectReportId,
   selectReportPortId,
 } from 'router/routes.selectors'
-import { getCurrentAppUrl } from 'router/routes.utils'
 import type { Bbox } from 'types'
 import { AsyncReducerStatus } from 'utils/async-slice'
 import { getIsBrowser } from 'utils/dom'
@@ -387,7 +385,6 @@ export function useFetchReportArea() {
 
 export function useFetchReportVessel() {
   const dispatch = useAppDispatch()
-  const [, setLastReportUrl] = useLocalStorage<LastReportStorage[]>(LAST_REPORTS_STORAGE_KEY, [])
   const timerange = useSelector(selectTimeRange)
   const { datasetId, areaId } = useSelector(selectReportAreaIds)
   const reportDataviews = useSelector(selectReportDataviewsWithPermissions)
@@ -399,27 +396,8 @@ export function useFetchReportVessel() {
   const reportBufferOperation = useSelector(selectReportBufferOperation)
   const timeComparisonValues = useSelector(selectTimeComparisonValues)
 
-  const updateWorkspaceReportUrls = useCallback(
-    (reportUrl: any) => {
-      setLastReportUrl((lastReportUrls: LastReportStorage[]) => {
-        const newReportUrl = {
-          reportUrl,
-          workspaceUrl: getCurrentAppUrl(),
-        }
-        if (!lastReportUrls?.length) {
-          return [newReportUrl]
-        }
-        const reportUrlsExists = lastReportUrls.some(
-          (report) => report.workspaceUrl === newReportUrl.workspaceUrl
-        )
-        return reportUrlsExists ? lastReportUrls : [newReportUrl, lastReportUrls[0]]
-      })
-    },
-    [setLastReportUrl]
-  )
-
-  const dispatchFetchReport = useCallback(() => {
-    const params = {
+  const params = useMemo<FetchReportVesselsThunkParams>(
+    () => ({
       datasets: reportDataviews.map(({ datasets = [] }) =>
         datasets?.map((d: Dataset) => d.id).join(',')
       ),
@@ -439,26 +417,77 @@ export function useFetchReportVessel() {
       reportBufferOperation,
       timeComparison: timeComparisonValues,
       areaId,
+    }),
+    [
+      areaId,
+      datasetId,
+      reportBufferOperation,
+      reportBufferUnit,
+      reportBufferValue,
+      reportDataviews,
+      timeComparisonValues,
+      timerange,
+    ]
+  )
+  const reportQuery = useMemo(() => getReportQuery(params), [params])
+
+  // The request in flight. A new one aborts it: that stops only our polling, the server report
+  // keeps running, and asking for the same query again just waits for it (429, then the slot)
+  const inFlightRef = useRef<{ query: string; abort: (reason?: string) => void } | null>(null)
+  useEffect(() => () => inFlightRef.current?.abort(), [])
+
+  const dispatchFetchReport = useCallback(() => {
+    if (inFlightRef.current?.query === reportQuery) {
+      return
     }
-    const query = getReportQuery(params)
-    updateWorkspaceReportUrls(query)
-    dispatch(fetchReportVesselsThunk(params))
-  }, [
-    areaId,
-    datasetId,
-    dispatch,
-    reportBufferOperation,
-    reportBufferUnit,
-    reportBufferValue,
-    reportDataviews,
-    timeComparisonValues,
-    timerange,
-    updateWorkspaceReportUrls,
-  ])
+    inFlightRef.current?.abort()
+    const request = dispatch(fetchReportVesselsThunk(params))
+    const inFlight = { query: reportQuery, abort: (reason?: string) => request.abort(reason) }
+    inFlightRef.current = inFlight
+    request.finally(() => {
+      if (inFlightRef.current === inFlight) {
+        inFlightRef.current = null
+      }
+    })
+  }, [dispatch, params, reportQuery])
+
+  /** Stops our polling, then the report on the server; the report shows as cancelled */
+  const cancelFetchReport = useCallback(async () => {
+    inFlightRef.current?.abort(REPORT_CANCELLED_CODE)
+    try {
+      await cancelRunningReport()
+    } catch (e) {
+      console.warn('Cancelling the report on the server failed', e)
+    }
+  }, [])
+
+  /**
+   * Cancels the other report holding the per-user lock, then sends ours right away instead of
+   * waiting for the next slot check. If the lock is not free yet (a BigQuery report cannot be
+   * stopped), ours answers 429 and waits again.
+   */
+  const cancelOtherReport = useCallback(async () => {
+    try {
+      await cancelRunningReport()
+    } catch (e) {
+      console.warn('Cancelling the other report failed', e)
+    }
+    inFlightRef.current?.abort()
+    inFlightRef.current = null
+    dispatchFetchReport()
+  }, [dispatchFetchReport])
 
   return useMemo(
-    () => ({ status, data, error, dispatchFetchReport }),
-    [status, data, error, dispatchFetchReport]
+    () => ({
+      status,
+      data,
+      error,
+      reportQuery,
+      dispatchFetchReport,
+      cancelFetchReport,
+      cancelOtherReport,
+    }),
+    [status, data, error, reportQuery, dispatchFetchReport, cancelFetchReport, cancelOtherReport]
   )
 }
 

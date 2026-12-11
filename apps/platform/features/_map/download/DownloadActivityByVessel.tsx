@@ -55,7 +55,6 @@ import {
 } from './download.utils'
 import type { GroupBy, HeatmapDownloadFormat, TemporalResolution } from './downloadActivity.config'
 import { getVesselGroupOptions, VESSEL_FORMAT_OPTIONS } from './downloadActivity.config'
-import { useActivityDownloadTimeoutRefresh } from './downloadActivity.hooks'
 import ActivityDownloadError from './DownloadActivityError'
 import { DownloadAreaLabel } from './DownloadAreaLabel'
 
@@ -168,8 +167,6 @@ function DownloadActivityByVessel({ onDownloadCallback }: { onDownloadCallback?:
 
     return action
   }
-
-  useActivityDownloadTimeoutRefresh()
 
   return (
     <Fragment>

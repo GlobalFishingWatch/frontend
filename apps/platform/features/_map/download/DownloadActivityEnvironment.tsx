@@ -60,7 +60,6 @@ import {
   SPATIAL_RESOLUTION_OPTIONS,
   SpatialResolution,
 } from './downloadActivity.config'
-import { useActivityDownloadTimeoutRefresh } from './downloadActivity.hooks'
 import ActivityDownloadError from './DownloadActivityError'
 
 import styles from './DownloadModal.module.css'
@@ -199,7 +198,6 @@ function DownloadActivityGridded({ onDownloadCallback }: { onDownloadCallback?: 
     })
     return action.payload
   }
-  useActivityDownloadTimeoutRefresh()
 
   const isDownloadReportSupported = getDownloadReportSupported(start, end)
 

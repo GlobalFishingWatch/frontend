@@ -2,7 +2,12 @@ import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import cx from 'classnames'
 
+import { Button } from '@globalfishingwatch/ui-components'
+
+import { useAppDispatch } from 'features/app/app.hooks'
+
 import {
+  cancelDownloadActivityThunk,
   selectDownloadActivityErrorMsg,
   selectHadDownloadActivityTimeoutError,
   selectIsDownloadActivityConcurrentError,
@@ -15,6 +20,7 @@ import styles from './DownloadModal.module.css'
 
 function ActivityDownloadError() {
   const { t } = useTranslation()
+  const dispatch = useAppDispatch()
   const isDownloadActivityError = useSelector(selectIsDownloadActivityError)
   const apiDownloadErrorMsg = useSelector(selectDownloadActivityErrorMsg)
   const isDownloadAreaTooBig = useSelector(selectIsDownloadAreaTooBig)
@@ -37,7 +43,21 @@ function ActivityDownloadError() {
     downloadErrorMsg = `${t((t) => t.analysis.errorMessage)} 🙈`
   }
 
-  return <p className={cx(styles.footerLabel, styles.error)}>{downloadErrorMsg}</p>
+  return (
+    <p className={cx(styles.footerLabel, styles.error)}>
+      {downloadErrorMsg}
+      {hadDownloadTimeoutError && (
+        <Button
+          testId="download-activity-cancel"
+          type="secondary"
+          size="small"
+          onClick={() => dispatch(cancelDownloadActivityThunk())}
+        >
+          {t((t) => t.download.cancel)}
+        </Button>
+      )}
+    </p>
+  )
 }
 
 export default ActivityDownloadError
