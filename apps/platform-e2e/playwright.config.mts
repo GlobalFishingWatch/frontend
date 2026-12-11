@@ -23,13 +23,19 @@ const screenshots = process.env.PLAYWRIGHT_SCREENSHOTS === 'true'
 // needs no local server; with it, it photographs `platform:serve` and keeps its own baselines,
 // because dev-API data never matches the committed production PNGs.
 const screenshotsLocal = screenshots && !!process.env.SCREENSHOTS_BASE_URL
+// Only `screenshots:compare-envs` sets this. It renders two deployed environments and compares them
+// with each other, so it needs no local server and keeps no baselines.
+const compareEnvs = process.env.PLAYWRIGHT_COMPARE_ENVS === 'true'
 
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  testDir: screenshots ? './src/screenshots' : './src/tests',
-  testMatch: /.*\.e2e\.spec\.(ts|tsx)$/,
+  testDir: compareEnvs || screenshots ? './src/screenshots' : './src/tests',
+  // Both screenshot suites live in src/screenshots: compare-envs runs only CompareEnv, and the
+  // baseline screenshots skip it.
+  testMatch: compareEnvs ? /CompareEnv\.e2e\.spec\.ts$/ : /.*\.e2e\.spec\.(ts|tsx)$/,
+  testIgnore: screenshots && !compareEnvs ? /CompareEnv\.e2e\.spec\.ts$/ : undefined,
 
   /* Run tests in files in parallel */
   fullyParallel: false,
@@ -43,9 +49,13 @@ export default defineConfig({
       maxDiffPixelRatio: 0.01,
     },
   },
-  snapshotPathTemplate: screenshotsLocal
-    ? '{testDir}/__screenshots__/local/{arg}{ext}'
-    : '{testDir}/__screenshots__/{arg}{ext}',
+  // compare-envs writes the leader's render here during the run; `test-results` is gitignored and
+  // emptied at the start of every run, so a stale leader image can never be compared.
+  snapshotPathTemplate: compareEnvs
+    ? 'test-results/compare-envs-leader/{arg}{ext}'
+    : screenshotsLocal
+      ? '{testDir}/__screenshots__/local/{arg}{ext}'
+      : '{testDir}/__screenshots__/{arg}{ext}',
   /* Retry on CI only */
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? undefined : 1,
@@ -119,11 +129,11 @@ export default defineConfig({
    * a bare `nx run`, with no `env` or `wait` here, or the plugin stops inferring that. The smoke
    * run (`e2e`, against the built image and its TLS proxy) opts out in project.json; there
    * reuseExistingServer finds the image already listening on `url`, so the command never runs.
-   * Production screenshots load absolute production URLs, so they get no server at all; the
+   * Production screenshots and compare-envs load absolute deployed URLs, so they get no server; the
    * graph is built without PLAYWRIGHT_SCREENSHOTS, so the inference above is unaffected.
    */
   webServer:
-    screenshots && !screenshotsLocal
+    compareEnvs || (screenshots && !screenshotsLocal)
       ? undefined
       : {
           command: 'pnpm nx run platform:serve',

@@ -1,8 +1,15 @@
-import { MAP_PATH } from '../paths'
+import { appPath, MAP_PATH } from '../paths'
+
+const PRODUCTION_ORIGIN = 'https://globalfishingwatch.org'
 
 type MapUrl = {
   id: string
   url: string
+}
+
+type MapPath = {
+  id: string
+  path: string
 }
 
 const MARINE_MANAGER_URLS: MapUrl[] = [
@@ -116,13 +123,50 @@ const ANALYSTS_URLS: MapUrl[] = [
 const PUBLIC_URLS: MapUrl[] = [
   {
     id: 'default',
-    url: `https://globalfishingwatch.org/${MAP_PATH}`,
+    url: `https://globalfishingwatch.org${MAP_PATH}`,
+  },
+]
+
+/**
+ * Pages for CompareEnv, as app routes below the basename (`/map?…`, `/search`, `/user`): no origin
+ * and no `/platform`. Each run loads them on the leader and follower origins
+ * (COMPARE_ENVS_LEADER / COMPARE_ENVS_FOLLOWER), never on production.
+ */
+export const COMPARISON_PATHS: MapPath[] = [
+  {
+    id: 'default',
+    path: '/map',
+  },
+  {
+    id: 'mpa_default',
+    path: '/map?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=context-layer-mpa&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'rfmos_default',
+    path: '/map?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=context-layer-rfmo&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'ports_anchorages_default',
+    path: '/map?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=port-locations&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'locations_labels_default',
+    path: '/map?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=basemap-labels&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'eez_dynamic_report',
+    path: '/map/fishing-activity/default-public/report/public-eez-areas/8364?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=context-layer-eez&fTD=&lTD=&latitude=28.50719324&longitude=-16.86649087&rC=activity&zoom=5.92119229',
+  },
+  {
+    id: 'bathymetry_and_contours_and_latitude_default',
+    path: '/map?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=bathymetry-contour&dvIn%5B1%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B1%5D%5Bid%5D=bathymetry&dvIn%5B2%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B2%5D%5Bid%5D=context-layer-graticules&latitude=19&longitude=26&zoom=1.49',
   },
 ]
 
 // prettier-ignore
-export const MAP_URLS = [
-  ...PUBLIC_URLS, // use only this one when running tests, ignore the rest to make the iterations faster
-  ...MARINE_MANAGER_URLS,
-  ...ANALYSTS_URLS
+export const ALL_URLS = [
+  ...PUBLIC_URLS, 
+  ...MARINE_MANAGER_URLS, 
+  ...ANALYSTS_URLS,
+  ...COMPARISON_PATHS.map(({ id, path }) => ({ id, url: `${PRODUCTION_ORIGIN}${appPath(path)}` })),
 ]
