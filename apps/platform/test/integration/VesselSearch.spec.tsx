@@ -67,6 +67,36 @@ describe('Vessel search', async () => {
       .toBe('Gabu Reefer')
   })
 
+  it('can select a vessel already pinned in the workspace', async () => {
+    const store = makeStore(defaultState)
+
+    const { getByTestId, router } = await render({
+      store,
+      authenticated: true,
+    })
+    await router.navigate(navigateToVesselSearch())
+    await userEvent.type(getByTestId('search-vessels-basic-input'), 'Gabu Reefer')
+    await userEvent.click(getByTestId('search-vessels-option-selection-0'))
+    await userEvent.click(getByTestId('search-vessels-add-vessel'))
+
+    await expect
+      .poll(() => store.getState().location.query.dataviewInstances?.length ?? 0)
+      .toBeGreaterThan(0)
+    const { dataviewInstances } = store.getState().location.query
+
+    await router.navigate(navigateToVesselSearch({ dataviewInstances }))
+    await userEvent.type(getByTestId('search-vessels-basic-input'), 'Gabu Reefer')
+    await userEvent.click(getByTestId('search-vessels-option-selection-0'))
+
+    // Selected so it can be added to a vessel group, but not added to the map twice
+    await expect.poll(() => store.getState().search.selectedVessels.length).toBe(1)
+    await userEvent.click(getByTestId('search-vessels-add-vessel'))
+    await expect.poll(() => router.state.location.pathname).not.toContain('vessel-search')
+    expect(store.getState().location.query.dataviewInstances).toHaveLength(
+      dataviewInstances!.length
+    )
+  }, 60000)
+
   it('reacts to clearing the search input', async () => {
     const store = makeStore(defaultState)
 

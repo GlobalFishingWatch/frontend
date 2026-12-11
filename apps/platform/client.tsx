@@ -69,12 +69,19 @@ sentryInit({
   dataCollection: { userInfo: true, httpBodies: [] },
   tracesSampleRate: 0.1,
   denyUrls: [/googletagmanager\.com/, /google-analytics\.com/, /\/gtm-extras\//],
-  // Drop errors with no frame in a .js file: code injected by extensions or host WebViews shows up
+  // Drop errors thrown outside a .js file: code injected by extensions or host WebViews shows up
   // as `<anonymous>` (FRONTEND-YA, FRONTEND-YQ) or as the page URL itself (Google iOS app,
-  // FRONTEND-Z1). Our bundle always runs from .js assets, so any of our frames keeps the event.
+  // FRONTEND-Z1). Only the throw site (last frame) counts: Sentry's own rAF/timer wrappers add a
+  // .js frame below injected code (FRONTEND-10H). Our bundle always runs from .js assets.
   beforeSend(event) {
-    const frames = event.exception?.values?.flatMap((value) => value.stacktrace?.frames ?? [])
-    if (frames?.length && frames.every((frame) => !/\.m?js(\?|#|$)/.test(frame.filename ?? ''))) {
+    // Third-party proxies/scrapers re-host and rewrite our pages and bundle (FRONTEND-10J), so their
+    // errors are not ours. A local prod build is dropped too, which is fine.
+    if (!/(^|\.)globalfishingwatch\.org$/.test(window.location.hostname)) {
+      return null
+    }
+    const frames = event.exception?.values?.at(-1)?.stacktrace?.frames
+    const throwSite = frames?.at(-1)
+    if (throwSite && !/\.m?js(\?|#|$)/.test(throwSite.filename ?? '')) {
       return null
     }
     return event

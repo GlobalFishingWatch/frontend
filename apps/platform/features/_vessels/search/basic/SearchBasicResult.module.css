@@ -53,6 +53,12 @@
   margin-bottom: var(--space-S);
 }
 
+.pinIcon {
+  flex-shrink: 0;
+  vertical-align: middle;
+  margin-inline: var(--space-XS);
+}
+
 .name a {
   cursor: pointer;
   text-decoration: underline;

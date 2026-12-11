@@ -9,11 +9,11 @@ import type { Locale } from '@globalfishingwatch/api-types'
 import { API_LOGIN_REQUIRED, VesselIdentitySourceEnum } from '@globalfishingwatch/api-types'
 import type { Bbox } from '@globalfishingwatch/data-transforms'
 import { geoJSONToSegments, segmentsToBbox } from '@globalfishingwatch/data-transforms'
-import { getVesselDataviewInstanceId } from '@globalfishingwatch/dataviews-client'
 import { useSmallScreen } from '@globalfishingwatch/react-hooks'
 import {
   FIRST_YEAR_OF_DATA,
   HighlightedText,
+  Icon,
   IconButton,
   YearlyTransmissionsTimeline,
 } from '@globalfishingwatch/ui-components'
@@ -25,7 +25,7 @@ import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import { selectIsGuestUser } from 'features/_user/selectors/user.selectors'
 import TrackFootprint from 'features/_vessels/search/basic/TrackFootprint'
 import { cleanVesselSearchResults, setSelectedVessels } from 'features/_vessels/search/search.slice'
-import { getSearchVesselId } from 'features/_vessels/search/search.utils'
+import { getSearchVesselId, isVesselInWorkspace } from 'features/_vessels/search/search.utils'
 import VesselIdentityFieldLogin from 'features/_vessels/vessel/identity/fields/VesselIdentityFieldLogin'
 import type { IdentityVesselData } from 'features/_vessels/vessel/vessel.slice'
 import {
@@ -134,18 +134,11 @@ function SearchBasicResult({
   const { fleet, origin, casco, nationalId, matricula, externalId, sourceFleet, hull } =
     vessel as any
 
-  const isInWorkspace = vesselDataviews?.some(
-    (vesselDataview) => vesselDataview.id === getVesselDataviewInstanceId(id)
-  )
+  const isInWorkspace = isVesselInWorkspace(vessel, vesselDataviews)
   const isSelected = vesselsSelected?.some(
     (v) => getSearchVesselId(v) === getSearchVesselId(vessel)
   )
-  let tooltip: string = t((t) => t.search.selectVessel)
-  if (isInWorkspace) {
-    tooltip = t((t) => t.search.vesselAlreadyInWorkspace)
-  } else if (isSelected) {
-    tooltip = t((t) => t.search.vesselSelected)
-  }
+  const tooltip = isSelected ? t((t) => t.search.vesselSelected) : t((t) => t.search.selectVessel)
 
   const onSelectClick = useCallback(() => {
     dispatch(setSelectedVessels([getSearchVesselId(vessel)]))
@@ -203,13 +196,13 @@ function SearchBasicResult({
     >
       <div className={styles.container}>
         <IconButton
-          icon={isSelected || isInWorkspace ? 'tick' : undefined}
+          icon={isSelected ? 'tick' : undefined}
           type="border"
           testId={`search-vessels-option-selection-${index}`}
-          className={cx(styles.icon, { [styles.selectedIcon]: isSelected || isInWorkspace })}
+          className={cx(styles.icon, { [styles.selectedIcon]: isSelected })}
           size="tiny"
           tooltip={tooltip}
-          onClick={isInWorkspace ? undefined : onSelectClick}
+          onClick={onSelectClick}
         />
         <div className={styles.fullWidth}>
           <div className={styles.name} translate="no">
@@ -226,6 +219,13 @@ function SearchBasicResult({
                 highlight={highlightQuery}
               />
             </VesselLink>
+            {isInWorkspace && (
+              <Icon
+                icon="pin-filled"
+                className={styles.pinIcon}
+                tooltip={t((t) => t.search.vesselAlreadyInWorkspace)}
+              />
+            )}
             <span className={styles.secondary}>{otherNamesLabel}</span>
           </div>
           <div className={styles.properties}>
