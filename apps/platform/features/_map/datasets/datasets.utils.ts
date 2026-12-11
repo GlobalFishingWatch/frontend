@@ -73,6 +73,12 @@ const VESSEL_INSTANCE_DATASETS = [
   'events' as keyof VesselInstanceDatasets,
 ]
 
+// Uploaded datasets end with their upload timestamp, e.g. public-my-areas-1635784136123.
+// Before the dataset loads the id is all there is; a loaded dataset also has ownerType: 'user'.
+const USER_DATASET_ID_SUFFIX = /-\d{13}$/
+export const isUserDatasetId = (id = ''): boolean => USER_DATASET_ID_SUFFIX.test(id)
+export const removeUserDatasetIdSuffix = (id = ''): string => id.replace(USER_DATASET_ID_SUFFIX, '')
+
 export const isPrivateDataset = (dataset: Partial<Dataset>) =>
   !(dataset?.id || '').startsWith(`${PUBLIC_SUFIX}-`)
 

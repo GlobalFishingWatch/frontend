@@ -14,7 +14,7 @@ import {
 } from '@globalfishingwatch/datasets-client'
 
 import { fetchDatasetByIdThunk, selectDatasetById } from 'features/_map/datasets/datasets.slice'
-import { isUserDatasetId } from 'features/_map/workspace/workspace.slice'
+import { isUserDatasetId } from 'features/_map/datasets/datasets.utils'
 import { t } from 'features/i18n/i18n'
 import type { RootState } from 'store'
 import type { Bbox } from 'types'

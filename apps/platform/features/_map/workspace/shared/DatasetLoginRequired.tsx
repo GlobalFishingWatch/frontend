@@ -4,6 +4,7 @@ import cx from 'classnames'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import { IconButton, Spinner, Tooltip } from '@globalfishingwatch/ui-components'
 
+import { removeUserDatasetIdSuffix } from 'features/_map/datasets/datasets.utils'
 import LoginButtonWrapper from 'features/_user/LoginButtonWrapper'
 
 import styles from 'features/_map/workspace/shared/LayerPanel.module.css'
@@ -22,7 +23,7 @@ function DatasetLoginRequired({
       <div className={styles.header}>
         <Tooltip content={t((t) => t.dataset.login)}>
           <h3 className={cx(styles.name, styles.error)}>
-            {dataview.datasetsConfig?.[0]?.datasetId?.replace(/-\d{13,}$/, '') ||
+            {removeUserDatasetIdSuffix(dataview.datasetsConfig?.[0]?.datasetId) ||
               t((t) => t.errors.datasetLoginRequired)}
           </h3>
         </Tooltip>
