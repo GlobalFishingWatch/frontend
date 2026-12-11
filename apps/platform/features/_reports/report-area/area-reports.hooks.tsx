@@ -18,7 +18,6 @@ import {
   getDatasetConfigurationProperty,
 } from '@globalfishingwatch/datasets-client'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
-import { useLocalStorage } from '@globalfishingwatch/react-hooks'
 import { Tooltip } from '@globalfishingwatch/ui-components'
 import { RFMO_DATAVIEW_SLUG } from '@platform/config/map/dataviews'
 
@@ -35,11 +34,9 @@ import { useMapViewState } from 'features/_map/map/map-viewport.hooks'
 import { useMigramarAreaLabel } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { selectScreenshotMode } from 'features/_map/workspace/selectors/app.selectors'
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
-import type { LastReportStorage } from 'features/_reports/report-area/area-reports.config'
 import {
   ENTIRE_WORLD_REPORT_AREA_BOUNDS,
   ENTIRE_WORLD_REPORT_AREA_ID,
-  LAST_REPORTS_STORAGE_KEY,
 } from 'features/_reports/report-area/area-reports.config'
 import {
   selectIsGlobalReport,
@@ -61,11 +58,7 @@ import {
   selectCurrentReport,
   selectReportAreaIds,
 } from 'features/_reports/reports.current.selectors'
-import {
-  cancelRunningReport,
-  getIsSameReportQuery,
-  REPORT_CANCELLED_CODE,
-} from 'features/_reports/shared/running-report'
+import { cancelRunningReport, REPORT_CANCELLED_CODE } from 'features/_reports/shared/running-report'
 import type { FetchReportVesselsThunkParams } from 'features/_reports/tabs/activity/reports-activity.slice'
 import {
   fetchReportVesselsThunk,
@@ -86,7 +79,6 @@ import {
   selectReportId,
   selectReportPortId,
 } from 'router/routes.selectors'
-import { getCurrentAppUrl } from 'router/routes.utils'
 import type { Bbox } from 'types'
 import { AsyncReducerStatus } from 'utils/async-slice'
 import { getIsBrowser } from 'utils/dom'
@@ -393,7 +385,6 @@ export function useFetchReportArea() {
 
 export function useFetchReportVessel() {
   const dispatch = useAppDispatch()
-  const [, setLastReportUrl] = useLocalStorage<LastReportStorage[]>(LAST_REPORTS_STORAGE_KEY, [])
   const timerange = useSelector(selectTimeRange)
   const { datasetId, areaId } = useSelector(selectReportAreaIds)
   const reportDataviews = useSelector(selectReportDataviewsWithPermissions)
@@ -440,23 +431,6 @@ export function useFetchReportVessel() {
   )
   const reportQuery = useMemo(() => getReportQuery(params), [params])
 
-  const updateWorkspaceReportUrls = useCallback(
-    (reportUrl: string) => {
-      setLastReportUrl((lastReportUrls: LastReportStorage[]) => {
-        const newReportUrl = { reportUrl, workspaceUrl: getCurrentAppUrl() }
-        // Same report (same params) or same workspace: the newest entry replaces it, so the link
-        // shown next to a concurrent-report error points at where the report was last started
-        const others = (lastReportUrls || []).filter(
-          (report) =>
-            report.workspaceUrl !== newReportUrl.workspaceUrl &&
-            !getIsSameReportQuery(report.reportUrl, reportUrl)
-        )
-        return [newReportUrl, ...others].slice(0, 2)
-      })
-    },
-    [setLastReportUrl]
-  )
-
   // The request in flight. A new one aborts it: that stops only our polling, the server report
   // keeps running, and asking for the same query again just waits for it (429, then the slot)
   const inFlightRef = useRef<{ query: string; abort: (reason?: string) => void } | null>(null)
@@ -467,7 +441,6 @@ export function useFetchReportVessel() {
       return
     }
     inFlightRef.current?.abort()
-    updateWorkspaceReportUrls(reportQuery)
     const request = dispatch(fetchReportVesselsThunk(params))
     const inFlight = { query: reportQuery, abort: (reason?: string) => request.abort(reason) }
     inFlightRef.current = inFlight
@@ -476,7 +449,7 @@ export function useFetchReportVessel() {
         inFlightRef.current = null
       }
     })
-  }, [dispatch, params, reportQuery, updateWorkspaceReportUrls])
+  }, [dispatch, params, reportQuery])
 
   /** Stops our polling, then the report on the server; the report shows as cancelled */
   const cancelFetchReport = useCallback(async () => {

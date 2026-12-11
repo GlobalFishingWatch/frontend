@@ -26,6 +26,12 @@ a 429. Facts from the tiler and gateway code, collected 2026-11-27:
 - **Only the tiler's 429 is "already running".** It always carries
   `messages[0].metadata.currentReportUrl` (the tiler's relative RequestURI). The gateway's own 429s on
   this route (`Blocked user`, the anonymous per-IP `Too many requests`) carry none.
+- **Where the running report was started.** `runReport` sends the page URL in `x-report-origin`; the
+  tiler stores it with the lock and returns it as `metadata.currentReportOrigin` in the 429 (2026-12-10,
+  `api-monorepo-node`). That is the "see it here" link, from any tab or device. Don't keep it in
+  `localStorage`: that misses downloads, other devices and reports started elsewhere.
+  **Deploy order:** the gateway must list `x-report-origin` in its CORS `Access-Control-Allow-Headers`
+  and `headersAllowed` before a frontend that sends it ships, or the preflight fails every report.
 
 **Why:** the vessels report used to retry by re-sending `/4wings/report`. Once the running report
 finished, that request started the same report over, for another 15 minutes, because it wiped the
