@@ -1,11 +1,14 @@
 # yaml-language-server: $schema=https://cloud.nx.app/nx-cloud/static/schemas/workflow.schema.json
+# Crowdin's translation PRs (i18n_dev) only touch locale JSON: skip them, like the GitHub workflows
 triggers:
   pull-requests:
     event: PR
     branches: ['develop']
-  pushes:
-    event: PUSH
-    branches: ['develop']
+    paths-ignore: ['apps/platform/public/locales/**']
+  # pushes:
+  #   event: PUSH
+  #   branches: ['develop']
+  #   paths-ignore: ['apps/platform/public/locales/**']
 
 workflows:
   main:
