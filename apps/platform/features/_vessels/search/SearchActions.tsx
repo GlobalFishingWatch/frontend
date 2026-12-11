@@ -14,6 +14,7 @@ import { DEFAULT_WORKSPACE_CATEGORY } from '@platform/config/map/workspaces'
 import { ROUTE_PATHS } from '@platform/config/routes'
 
 import { getVesselDataviewInstance } from 'features/_map/dataviews/dataviews.utils'
+import { selectVesselsDataviews } from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
 import { selectVesselTemplateDataviews } from 'features/_map/dataviews/selectors/dataviews.static.selectors'
 import { selectReadOnly } from 'features/_map/workspace/selectors/app.selectors'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
@@ -27,6 +28,7 @@ import VesselGroupAddButton, {
   VesselGroupAddActionButton,
 } from 'features/_user/vessel-groups/VesselGroupAddButton'
 import { EMPTY_SEARCH_FILTERS } from 'features/_vessels/search/search.config'
+import { isVesselInWorkspace } from 'features/_vessels/search/search.utils'
 import { getRelatedIdentityVesselIds } from 'features/_vessels/vessel/vessel.utils'
 import { TrackCategory, trackEvent } from 'features/app/analytics.hooks'
 import { useAppDispatch } from 'features/app/app.hooks'
@@ -50,9 +52,14 @@ function SearchActions() {
   const vesselsSelected = useSelector(selectSelectedVessels)
   const activeSearchOption = useSelector(selectSearchOption)
   const readOnly = useSelector(selectReadOnly)
+  const vesselDataviews = useSelector(selectVesselsDataviews)
 
   const onSeeVesselsInMapClick = () => {
-    const instances = vesselsSelected.flatMap((vessel) => {
+    // Pinned vessels can be selected to add them to a vessel group, but are already on the map
+    const vesselsToAddToMap = vesselsSelected.filter(
+      (vessel) => !isVesselInWorkspace(vessel, vesselDataviews)
+    )
+    const instances = vesselsToAddToMap.flatMap((vessel) => {
       const eventsRelatedDatasets = getRelatedDatasetsByType(vessel.dataset, DatasetTypes.Events)
       const eventsDatasetsId =
         eventsRelatedDatasets && eventsRelatedDatasets?.length
@@ -135,7 +142,7 @@ function SearchActions() {
         testId="search-vessels-add-vessel"
         tooltip={!hasVesselsSelected ? t((t) => t.search.selectVesselResults) : ''}
       >
-        {t((t) => t.search.seeVesselsOnMap, { count: vesselsSelected?.length ?? 0 })}
+        {t((t) => t.search.seeVesselsOnMap, { count: vesselsSelected.length })}
       </Button>
     </Fragment>
   )
