@@ -73,6 +73,11 @@ sentryInit({
   // as `<anonymous>` (FRONTEND-YA, FRONTEND-YQ) or as the page URL itself (Google iOS app,
   // FRONTEND-Z1). Our bundle always runs from .js assets, so any of our frames keeps the event.
   beforeSend(event) {
+    // Third-party proxies/scrapers re-host and rewrite our pages and bundle (FRONTEND-10J), so their
+    // errors are not ours. A local prod build is dropped too, which is fine.
+    if (!/(^|\.)globalfishingwatch\.org$/.test(window.location.hostname)) {
+      return null
+    }
     const frames = event.exception?.values?.flatMap((value) => value.stacktrace?.frames ?? [])
     if (frames?.length && frames.every((frame) => !/\.m?js(\?|#|$)/.test(frame.filename ?? ''))) {
       return null
