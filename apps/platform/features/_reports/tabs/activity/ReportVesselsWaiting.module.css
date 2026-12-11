@@ -1,0 +1,14 @@
+/* A link or button inside the waiting message: flows with the text */
+.inlineLink {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-primary-blue);
+  text-decoration: underline;
+  cursor: pointer;
+
+  /* The slow loading overlay ignores the pointer; the links inside it must not */
+  pointer-events: auto;
+}

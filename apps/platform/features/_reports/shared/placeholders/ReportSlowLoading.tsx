@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import cx from 'classnames'
 
 import { FeatureFlag, selectFeatureFlags } from 'features/debug/debug.slice'
 
@@ -12,13 +13,18 @@ const PROGRESS_INTERVAL_MS = 1000
 const PROGRESS_MAX_PERCENT = 95
 const FACT_ROTATION_MS = 6000
 
-export function ReportSlowLoading() {
+type ReportSlowLoadingProps = {
+  startedAt?: number | null
+  message?: React.ReactNode
+}
+
+export function ReportSlowLoading({ startedAt, message }: ReportSlowLoadingProps) {
   const { t } = useTranslation()
-  const [isSlow, setIsSlow] = useState(false)
-  const [progress, setProgress] = useState(0)
-  const [factIndex, setFactIndex] = useState(0)
-  const featureFlags = useSelector(selectFeatureFlags)
-  const isEnabled = featureFlags[FeatureFlag.SlowReportTips]
+  const [mountedAt] = useState(() => Date.now())
+  const [now, setNow] = useState(mountedAt)
+  const start = startedAt ?? mountedAt
+
+  const showTips = useSelector(selectFeatureFlags)[FeatureFlag.SlowReportTips]
 
   // TODO:CONTENT placeholder copy — needs comms/product sign-off
   const facts = useMemo(
@@ -35,57 +41,51 @@ export function ReportSlowLoading() {
     [t]
   )
 
+  // One clock drives the delay, the progress and the tip rotation, all derived from `start`
   useEffect(() => {
-    if (!isEnabled) {
-      return
-    }
-    const timeout = setTimeout(() => setIsSlow(true), SLOW_REPORT_DELAY_MS)
-    return () => clearTimeout(timeout)
-  }, [isEnabled])
-
-  useEffect(() => {
-    if (!isSlow) {
-      return
-    }
-    const interval = setInterval(() => {
-      setProgress((current) => Math.min(current + PROGRESS_STEP_PERCENT, PROGRESS_MAX_PERCENT))
-    }, PROGRESS_INTERVAL_MS)
+    const interval = setInterval(() => setNow(Date.now()), PROGRESS_INTERVAL_MS)
     return () => clearInterval(interval)
-  }, [isSlow])
+  }, [])
 
-  useEffect(() => {
-    if (!isSlow || facts.length <= 1) {
-      return
-    }
-    setFactIndex(Math.floor(Math.random() * facts.length))
-    const interval = setInterval(() => {
-      setFactIndex((current) => (current + 1) % facts.length)
-    }, FACT_ROTATION_MS)
-    return () => clearInterval(interval)
-  }, [isSlow, facts.length])
-
-  if (!isEnabled || !isSlow) {
+  const elapsed = now - start
+  // The waiting UI (`message`) always shows; the generic slow-report overlay is still behind the
+  // SlowReportTips flag until its copy is signed off
+  const isSlow = message !== undefined || (showTips && elapsed >= SLOW_REPORT_DELAY_MS)
+  if (!isSlow) {
     return null
   }
 
-  const message = t((t) => t.analysis.slowReportMessage)
+  const slowSeconds = Math.floor((elapsed - SLOW_REPORT_DELAY_MS) / PROGRESS_INTERVAL_MS)
+  const progress = Math.min(Math.max(slowSeconds, 0) * PROGRESS_STEP_PERCENT, PROGRESS_MAX_PERCENT)
+  // Seeded by the start time, so the tip sequence continues across remounts of the same report
+  const factIndex =
+    (Math.floor(start / 1000) + Math.floor(Math.max(elapsed, 0) / FACT_ROTATION_MS)) % facts.length
+  const slowMessage = t((t) => t.analysis.slowReportMessage)
 
   return (
-    <div className={styles.slowLoading}>
-      <p className={styles.slowLoadingMessage}>{message}</p>
-      <div
-        className={styles.progressTrack}
-        role="progressbar"
-        aria-label={message}
-        aria-valuenow={progress}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div className={styles.progressBar} style={{ width: `${progress}%` }} />
-      </div>
-      <p className={styles.slowLoadingFact} aria-live="polite">
-        `{t((t) => t.common.didYouKnow)}`{facts[factIndex]}
+    <div
+      className={cx(styles.slowLoading, { [styles.slowLoadingWithMessage]: message !== undefined })}
+    >
+      <p className={styles.slowLoadingMessage} aria-live="polite">
+        {message ?? slowMessage}
       </p>
+      {message === undefined && (
+        <div
+          className={styles.progressTrack}
+          role="progressbar"
+          aria-label={slowMessage}
+          aria-valuenow={progress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div className={styles.progressBar} style={{ width: `${progress}%` }} />
+        </div>
+      )}
+      {showTips && (
+        <p className={styles.slowLoadingFact} aria-live="polite">
+          {t((t) => t.common.didYouKnow)} {facts[factIndex]}
+        </p>
+      )}
     </div>
   )
 }

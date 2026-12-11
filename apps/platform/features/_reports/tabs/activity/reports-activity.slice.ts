@@ -1,9 +1,9 @@
+/* eslint-disable @typescript-eslint/no-use-before-define -- RTK thunks/slice circular module init */
 import type { PayloadAction, WithSlice } from '@reduxjs/toolkit'
 import { createAsyncThunk, createSlice, isAnyOf } from '@reduxjs/toolkit'
 import { uniq } from 'es-toolkit'
 import { stringify } from 'qs'
 
-import { GFWAPI } from '@globalfishingwatch/api-client'
 import type { APIPagination, ReportVesselsByDataset } from '@globalfishingwatch/api-types'
 
 import {
@@ -14,6 +14,8 @@ import {
 } from 'features/_map/download/downloadActivity.config'
 import type { DateRange } from 'features/_map/download/downloadActivity.slice'
 import { ENTIRE_WORLD_REPORT_AREA_ID } from 'features/_reports/report-area/area-reports.config'
+import type { RunningReport } from 'features/_reports/shared/running-report'
+import { REPORT_CANCELLED_CODE, runReport } from 'features/_reports/shared/running-report'
 import { workspaceTabClicked } from 'features/nav/nav.actions'
 import { rootReducer } from 'reducers'
 import type { BufferOperation, BufferUnit } from 'types'
@@ -44,9 +46,15 @@ interface ReportState {
   isPinningVessels: boolean
   reportRequestHash: string
   previewBuffer: PreviewBuffer
+  currentRequestId: string | null
+  startedAt: number | null
+  /** Query of the report the request waits for in the last-report slot (ours, or the one locking) */
+  waitingFor: string | null
+  /** Page where the report holding the lock was started (from the tiler's 429), to link to it */
+  waitingForOrigin: string | null
 }
 
-type ReportSliceState = { report: ReportState }
+export type ReportSliceState = { report: ReportState }
 
 const initialState: ReportState = {
   status: AsyncReducerStatus.Idle,
@@ -55,13 +63,17 @@ const initialState: ReportState = {
   isPinningVessels: false,
   reportRequestHash: '',
   previewBuffer: { ...previewBufferInitialState },
+  currentRequestId: null,
+  startedAt: null,
+  waitingFor: null,
+  waitingForOrigin: null,
 }
 type ReportRegion = {
   dataset: string
   id: string | number
 }
 
-type FetchReportVesselsThunkParams = {
+export type FetchReportVesselsThunkParams = {
   region: ReportRegion
   datasets: string[]
   includes: string[]
@@ -143,31 +155,30 @@ export const getReportQuery = (params: FetchReportVesselsThunkParams) => {
   return query
 }
 
-export const fetchReportVesselsThunk = createAsyncThunk(
+export const fetchReportVesselsThunk = createAsyncThunk<
+  ReportVesselsByDataset[],
+  FetchReportVesselsThunkParams,
+  { pendingMeta: { startedAt: number } }
+>(
   'report/vessels',
-  async (params: FetchReportVesselsThunkParams, { rejectWithValue }) => {
+  async (params, { dispatch, signal, rejectWithValue }) => {
     try {
-      const query = getReportQuery(params)
-      const vessels = await GFWAPI.fetch<APIPagination<ReportVesselsByDataset>>(
-        `/4wings/report?${query}`
+      const { entries } = await runReport<APIPagination<ReportVesselsByDataset>>(
+        getReportQuery(params),
+        {
+          signal,
+          onWaiting: (running) => dispatch(reportVesselsWaiting(running)),
+        }
       )
       // There used to be a sort by the total value of the vessels, that we didn't remember why
       // but it broke the color by layer, original code at commit: 855ecee178
-      return vessels.entries
+      return entries
     } catch (e) {
       console.warn(e)
       return rejectWithValue(e)
     }
   },
-  {
-    condition: (params: FetchReportVesselsThunkParams, { getState }) => {
-      const { status } = (getState() as ReportSliceState).report
-      if (status === AsyncReducerStatus.Loading) {
-        return false
-      }
-      return true
-    },
-  }
+  { getPendingMeta: () => ({ startedAt: Date.now() }) }
 )
 
 export function getReportRequestHash({
@@ -209,19 +220,54 @@ const reportSlice = createSlice({
     setPinningVessels: (state, action: PayloadAction<boolean>) => {
       state.isPinningVessels = action.payload
     },
+    reportVesselsWaiting: (state, action: PayloadAction<RunningReport>) => {
+      state.waitingFor = action.payload.query
+      state.waitingForOrigin = action.payload.origin ?? null
+    },
   },
   extraReducers: (builder) => {
-    builder.addCase(fetchReportVesselsThunk.pending, (state) => {
+    builder.addCase(fetchReportVesselsThunk.pending, (state, action) => {
       state.status = AsyncReducerStatus.Loading
+      state.error = null
+      state.currentRequestId = action.meta.requestId
+      state.startedAt = action.meta.startedAt
+      state.waitingFor = null
+      state.waitingForOrigin = null
     })
     builder.addCase(fetchReportVesselsThunk.fulfilled, (state, action) => {
+      if (action.meta.requestId !== state.currentRequestId) return
       state.status = AsyncReducerStatus.Finished
       state.data = action.payload
       state.reportRequestHash = getReportRequestHash(action.meta.arg)
+      state.currentRequestId = null
+      state.startedAt = null
+      state.waitingFor = null
+      state.waitingForOrigin = null
     })
     builder.addCase(fetchReportVesselsThunk.rejected, (state, action) => {
-      state.status = AsyncReducerStatus.Error
-      state.error = action.payload as ReportStateError
+      // A request replaced by a newer one (aborted), or one a reset already cleared
+      if (action.meta.requestId !== state.currentRequestId) return
+      const isCancelled = action.meta.aborted && action.error.message === REPORT_CANCELLED_CODE
+      if (isCancelled) {
+        // The user cancelled it: shown as cancelled, with a way to run it again
+        state.status = AsyncReducerStatus.Error
+        state.error = {
+          status: 499,
+          code: REPORT_CANCELLED_CODE,
+          message: 'Cancelled',
+        } as ReportStateError
+      } else if (action.meta.aborted) {
+        // Aborted with nothing replacing it (the report view unmounted): fetch again on return
+        state.status = AsyncReducerStatus.Idle
+        state.error = null
+      } else {
+        state.status = AsyncReducerStatus.Error
+        state.error = action.payload as ReportStateError
+      }
+      state.currentRequestId = null
+      state.startedAt = null
+      state.waitingFor = null
+      state.waitingForOrigin = null
     })
     builder.addMatcher(isAnyOf(workspaceTabClicked, resetReportData), (state) => {
       state.status = AsyncReducerStatus.Idle
@@ -229,11 +275,16 @@ const reportSlice = createSlice({
       state.error = null
       state.reportRequestHash = ''
       state.previewBuffer = { ...previewBufferInitialState }
+      state.currentRequestId = null
+      state.startedAt = null
+      state.waitingFor = null
+      state.waitingForOrigin = null
     })
   },
 })
 
-export const { setReportRequestHash, setPreviewBuffer, setPinningVessels } = reportSlice.actions
+export const { setReportRequestHash, setPreviewBuffer, setPinningVessels, reportVesselsWaiting } =
+  reportSlice.actions
 
 const injectedReportSlice = rootReducer.inject(reportSlice)
 
@@ -256,6 +307,15 @@ export const selectReportIsPinningVessels = injectedReportSlice.selector(
 )
 export const selectReportRequestHash = injectedReportSlice.selector(
   (state) => state.report.reportRequestHash
+)
+export const selectReportVesselsWaitingFor = injectedReportSlice.selector(
+  (state) => state.report.waitingFor
+)
+export const selectReportVesselsWaitingForOrigin = injectedReportSlice.selector(
+  (state) => state.report.waitingForOrigin
+)
+export const selectReportVesselsStartedAt = injectedReportSlice.selector(
+  (state) => state.report.startedAt
 )
 
 export default reportSlice.reducer

@@ -249,6 +249,13 @@
   );
 }
 
+.slowLoadingWithMessage {
+  /* Same look as the other report messages: faint placeholder behind, text near the top */
+  justify-content: flex-start;
+  padding-top: 12rem;
+  background: none;
+}
+
 .slowLoadingMessage {
   color: var(--color-primary-blue);
   max-width: 44rem;
