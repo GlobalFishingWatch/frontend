@@ -1,4 +1,13 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import type { ReactTable, Row } from '@tanstack/react-table'
@@ -21,12 +30,13 @@ import {
   isPrivateGroupDataset,
   PRIVATE_BRAZIL_DATASET_CODE,
 } from '@globalfishingwatch/datasets-client'
-import {
-  getVesselDataviewInstanceId,
-  getVesselIdFromInstanceId,
-} from '@globalfishingwatch/dataviews-client'
 import { useLocalStorage } from '@globalfishingwatch/react-hooks'
-import { HighlightedText, Tooltip, TransmissionsTimeline } from '@globalfishingwatch/ui-components'
+import {
+  HighlightedText,
+  Icon,
+  Tooltip,
+  TransmissionsTimeline,
+} from '@globalfishingwatch/ui-components'
 
 import { FIRST_YEAR_OF_DATA, PRIVATE_ICON } from 'data/map/config'
 import { isPrivateDataset } from 'features/_map/datasets/datasets.utils'
@@ -45,7 +55,7 @@ import {
   selectSelectedVessels,
   setSelectedVessels,
 } from 'features/_vessels/search/search.slice'
-import { getSearchVesselId } from 'features/_vessels/search/search.utils'
+import { getSearchVesselId, isVesselInWorkspace } from 'features/_vessels/search/search.utils'
 import type { IdentityVesselData } from 'features/_vessels/vessel/vessel.slice'
 import {
   getBestMatchCriteriaIdentity,
@@ -91,27 +101,10 @@ const features = tableFeatures({
 const columnHelper = createColumnHelper<typeof features, IdentityVesselData>()
 
 type SearchTable = ReactTable<typeof features, IdentityVesselData, {}>
-type VesselDataviewRef = { id: string; config?: { info?: string } }
 
-function isVesselInWorkspace(
-  vessel: IdentityVesselData,
-  vesselDataviews: VesselDataviewRef[] | undefined
-) {
-  const vesselId = getSearchIdentityResolved(vessel).id
-  return vesselDataviews?.some(
-    (vesselDataview) => vesselDataview.id === getVesselDataviewInstanceId(vesselId)
-  )
-}
-
-function canSelectVessel(
-  vessel: IdentityVesselData,
-  vesselDataviews: VesselDataviewRef[] | undefined
-) {
-  return (
-    !isVesselInWorkspace(vessel, vesselDataviews) &&
-    vessel.identities.some(
-      (identity) => identity.identitySource === VesselIdentitySourceEnum.SelfReported
-    )
+function canSelectVessel(vessel: IdentityVesselData) {
+  return vessel.identities.some(
+    (identity) => identity.identitySource === VesselIdentitySourceEnum.SelfReported
   )
 }
 
@@ -274,16 +267,14 @@ function SearchAdvancedResults({ fetchResults, fetchMoreResults }: SearchCompone
     [dispatch]
   )
 
-  const vesselSelectedIds = useMemo(() => {
-    const selectedIds = vesselsSelected.map((vessel) => getSearchVesselId(vessel))
-    const workspaceIds =
-      vesselDataviews?.map((vd) => `${vd.config?.info}-${getVesselIdFromInstanceId(vd.id)}`) ?? []
-    return [...selectedIds, ...workspaceIds]
-  }, [vesselsSelected, vesselDataviews])
+  const vesselSelectedIds = useMemo(
+    () => vesselsSelected.map((vessel) => getSearchVesselId(vessel)),
+    [vesselsSelected]
+  )
 
   const selectableRows = useMemo(
-    () => (searchResults ?? []).filter((vessel) => canSelectVessel(vessel, vesselDataviews)),
-    [searchResults, vesselDataviews]
+    () => (searchResults ?? []).filter(canSelectVessel),
+    [searchResults]
   )
 
   const allSelectableSelected =
@@ -380,7 +371,7 @@ function SearchAdvancedResults({ fetchResults, fetchMoreResults }: SearchCompone
         ),
         cell: ({ row }) => {
           const vessel = row.original
-          const disabled = !canSelectVessel(vessel, vesselDataviews)
+          const disabled = !canSelectVessel(vessel)
           const checked = vesselSelectedIds.includes(getSearchVesselId(vessel))
           return (
             <input
@@ -419,29 +410,33 @@ function SearchAdvancedResults({ fetchResults, fetchMoreResults }: SearchCompone
           const inWorkspace = isVesselInWorkspace(vessel, vesselDataviews)
 
           return (
-            <VesselLink
-              vesselId={vesselData.id}
-              datasetId={(dataset as Dataset)?.id}
-              identity={bestIdentityMatch}
-              onClick={(e) => onVesselClick(e, vesselData)}
-              query={vesselQuery}
-              className={`${cellStyles.advancedName}${inWorkspace ? ` ${cellStyles.inWorkspace}` : ''}`}
-              fitBounds={isSearchLocation}
-            >
-              <Tooltip
-                content={
-                  (inWorkspace ? t((t) => t.vessel.inWorkspace) : '') +
-                  (label?.length > TOOLTIP_LABEL_CHARACTERS ? label : '')
-                }
+            <Fragment>
+              <VesselLink
+                vesselId={vesselData.id}
+                datasetId={(dataset as Dataset)?.id}
+                identity={bestIdentityMatch}
+                onClick={(e) => onVesselClick(e, vesselData)}
+                query={vesselQuery}
+                className={`${cellStyles.advancedName}${inWorkspace ? ` ${cellStyles.inWorkspace}` : ''}`}
+                fitBounds={isSearchLocation}
               >
-                <span translate="no">
-                  <HighlightedText text={name} highlight={searchQuery || ''} />{' '}
-                  {otherNamesLabel && (
-                    <span className={cellStyles.secondary}>{otherNamesLabel}</span>
-                  )}
-                </span>
-              </Tooltip>
-            </VesselLink>
+                <Tooltip content={label?.length > TOOLTIP_LABEL_CHARACTERS ? label : ''}>
+                  <span translate="no">
+                    <HighlightedText text={name} highlight={searchQuery || ''} />{' '}
+                    {otherNamesLabel && (
+                      <span className={cellStyles.secondary}>{otherNamesLabel}</span>
+                    )}
+                  </span>
+                </Tooltip>
+              </VesselLink>
+              {inWorkspace && (
+                <Icon
+                  icon="pin-filled"
+                  className={cellStyles.pinIcon}
+                  tooltip={t((t) => t.search.vesselAlreadyInWorkspace)}
+                />
+              )}
+            </Fragment>
           )
         },
       }),
