@@ -1,8 +1,15 @@
-import { MAP_PATH } from '../paths'
+import { appPath, MAP_PATH } from '../paths'
+
+const PRODUCTION_ORIGIN = 'https://globalfishingwatch.org'
 
 type MapUrl = {
   id: string
   url: string
+}
+
+type MapPath = {
+  id: string
+  path: string
 }
 
 const MARINE_MANAGER_URLS: MapUrl[] = [
@@ -116,13 +123,82 @@ const ANALYSTS_URLS: MapUrl[] = [
 const PUBLIC_URLS: MapUrl[] = [
   {
     id: 'default',
-    url: `https://globalfishingwatch.org/${MAP_PATH}`,
+    url: `https://globalfishingwatch.org${MAP_PATH}`,
+  },
+]
+
+/**
+ * Pages for CompareEnv, as app routes below the basename (`/map?…`, `/vessel-search`, `/user`): no origin
+ * and no `/platform`. Each run loads them on the leader and follower origins
+ * (COMPARE_ENVS_LEADER / COMPARE_ENVS_FOLLOWER), never on production.
+ */
+export const COMPARISON_PATHS: MapPath[] = [
+  {
+    id: 'map_default',
+    path: '/map',
+  },
+  {
+    id: 'mpa_default',
+    path: '/map?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=context-layer-mpa&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'rfmos_default',
+    path: '/map?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=context-layer-rfmo&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'ports_anchorages_default',
+    path: '/map?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=port-locations&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'locations_labels_default',
+    path: '/map?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=basemap-labels&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'eez_dynamic_report',
+    path: '/map/fishing-activity/default-public/report/public-eez-areas/8364?dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B0%5D%5Bid%5D=context-layer-eez&fTD=&lTD=&latitude=28.50719324&longitude=-16.86649087&rC=activity&zoom=5.92119229',
+  },
+  {
+    id: 'sar_detections_default',
+    path: '/map?dvIn%5B0%5D%5Bid%5D=ais&dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B1%5D%5Bid%5D=vms&dvIn%5B1%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B2%5D%5Bid%5D=sar&dvIn%5B2%5D%5Bcfg%5D%5Bvis%5D=true&tV=heatmapDetections&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'viirs_detections_default',
+    path: '/map?dvIn%5B0%5D%5Bid%5D=ais&dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B1%5D%5Bid%5D=vms&dvIn%5B1%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B2%5D%5Bid%5D=viirs-skylight&dvIn%5B2%5D%5Bcfg%5D%5Bvis%5D=true&tV=heatmapDetections&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'encounters_events_default',
+    path: '/map?dvIn%5B0%5D%5Bid%5D=ais&dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B1%5D%5Bid%5D=vms&dvIn%5B1%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B2%5D%5Bid%5D=encounters&dvIn%5B2%5D%5Bcfg%5D%5Bvis%5D=true&tV=events&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'loitering_events_default',
+    path: '/map?dvIn%5B0%5D%5Bid%5D=ais&dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B1%5D%5Bid%5D=vms&dvIn%5B1%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B2%5D%5Bid%5D=loitering&dvIn%5B2%5D%5Bcfg%5D%5Bvis%5D=true&tV=events&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'port_visits_events_default',
+    path: '/map?dvIn%5B0%5D%5Bid%5D=ais&dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B1%5D%5Bid%5D=vms&dvIn%5B1%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B2%5D%5Bid%5D=port-visits&dvIn%5B2%5D%5Bcfg%5D%5Bvis%5D=true&tV=events&latitude=19&longitude=26&zoom=1.49',
+  },
+  {
+    id: 'fishing_presence_bivariate',
+    path: '/map?dvIn%5B0%5D%5Bid%5D=~0&dvIn%5B0%5D%5Bcfg%5D%5Bvis%5D=true&bDV%5B0%5D=ais&bDV%5B1%5D=~0&tV=heatmap&latitude=19&longitude=26&zoom=1.49&tk%5B0%5D=presence',
+  },
+  {
+    id: 'vessel_profile_track',
+    path: '/map/fishing-activity/default-public/vessel/f904c1e60-0b19-56f5-2535-ab806156e2bc?dvIn%5B%5D=&latitude=19&longitude=26&vDi=public-global-vessel-identity%3Av5.0&vIs=registryInfo&vRi=d64536707a0e7325ef1a77929f0d82d1&zoom=1.49',
+  },
+  {
+    id: 'port_report_vigo',
+    path: '/map/fishing-activity/default-public/ports-report/esp-vigo?dvIn%5B0%5D%5Bid%5D=basemap&dvIn%5B0%5D%5Bcfg%5D%5Bbasemap%5D=satellite&dvIn%5B1%5D%5Bid%5D=port-visits&dvIn%5B1%5D%5Bcfg%5D%5Bvis%5D=true&dvIn%5B1%5D%5Bcfg%5D%5BclusterMaxZoomLevels%5D%5Bdefault%5D=20&dvIn%5B1%5D%5Bcfg%5D%5Bfilters%5D%5Bport_id%5D=esp-vigo&dvIn%5B2%5D%5Bid%5D=ais&dvIn%5B2%5D%5Bcfg%5D%5Bvis%5D=false&dvIn%5B3%5D%5Bid%5D=vms&dvIn%5B3%5D%5Bcfg%5D%5Bvis%5D=false&rC=~0&tV=~0&portsReportName=VIGO&portsReportCountry=ESP&portsReportDatasetId=public-global-port-visits-events%3Av5.0&start=2025-01-01T00%3A00%3A00.000Z&end=2026-01-01T00%3A00%3A00.000Z&tk%5B0%5D=events',
+  },
+  {
+    id: 'vessel_group_report',
+    path: '/map/fishing-activity/default-public/vessel-group-report/canarias_mayo_screenshot_test-user-public',
   },
 ]
 
 // prettier-ignore
-export const MAP_URLS = [
-  ...PUBLIC_URLS, // use only this one when running tests, ignore the rest to make the iterations faster
+export const ALL_URLS = [
+  ...PUBLIC_URLS,
   ...MARINE_MANAGER_URLS,
-  ...ANALYSTS_URLS
+  ...ANALYSTS_URLS,
+  ...COMPARISON_PATHS.map(({ id, path }) => ({ id, url: `${PRODUCTION_ORIGIN}${appPath(path)}` })),
 ]

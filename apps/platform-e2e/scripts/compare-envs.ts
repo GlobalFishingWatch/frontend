@@ -27,6 +27,7 @@ import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 
 import { disableWelcomePopups } from '../src/helpers/modals.ts'
+import { diffScreenshots } from '../src/helpers/screenshotDiff.ts'
 import { MAP_PATH } from '../src/paths.ts'
 
 const [
@@ -38,8 +39,6 @@ const [
 const CHROME =
   process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const DEBUGGING_PORT = 9333
-// A pixel counts as different when any RGB channel differs by more than this (0-255).
-const PIXEL_DELTA = 32
 // Share of differing pixels above which a comparison is logged as NOTABLE.
 const NOTABLE_RATIO = 0.01
 // Comparisons below NOTABLE_RATIO are not written to disk unless this is set.
@@ -359,10 +358,6 @@ async function syncUrl(leader: Page, follower: Page) {
     .catch(() => {})
 }
 
-async function toRaw(png: Buffer) {
-  return sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-}
-
 let comparisons = 0
 async function compare(leader: Page, follower: Page) {
   const id = ++comparisons
@@ -372,43 +367,15 @@ async function compare(leader: Page, follower: Page) {
       page.screenshot({ timeout: 10_000, style: `#${TOOLBAR_ID} { display: none !important; }` })
     )
   )
-  const [a, b] = await Promise.all([toRaw(leaderPng), toRaw(followerPng)])
-  const { width, height } = a.info
-  if (width !== b.info.width || height !== b.info.height) {
-    const text = `#${id} window sizes differ (${width}x${height} vs ${b.info.width}x${b.info.height}), resize them to match`
+  const diff = await diffScreenshots(leaderPng, followerPng)
+  if (!diff.sameSize) {
+    const text = `#${id} window sizes differ (${diff.width}x${diff.height} vs ${diff.otherWidth}x${diff.otherHeight}), resize them to match`
     console.log(text)
     return { text, notable: true }
   }
 
-  // Differing pixels in red over a faded copy of the leader screenshot.
-  const diff = Buffer.alloc(width * height * 4)
-  let changed = 0
-  let [minX, minY, maxX, maxY] = [width, height, -1, -1]
-  for (let i = 0; i < width * height; i++) {
-    const o = i * 4
-    const delta = Math.max(
-      Math.abs(a.data[o] - b.data[o]),
-      Math.abs(a.data[o + 1] - b.data[o + 1]),
-      Math.abs(a.data[o + 2] - b.data[o + 2])
-    )
-    if (delta > PIXEL_DELTA) {
-      changed++
-      diff[o] = 255
-      const [x, y] = [i % width, Math.floor(i / width)]
-      ;[minX, minY, maxX, maxY] = [
-        Math.min(minX, x),
-        Math.min(minY, y),
-        Math.max(maxX, x),
-        Math.max(maxY, y),
-      ]
-    } else {
-      const faded = 255 - (255 - (a.data[o] + a.data[o + 1] + a.data[o + 2]) / 3) / 4
-      diff.fill(faded, o, o + 3)
-    }
-    diff[o + 3] = 255
-  }
-
-  const ratio = changed / (width * height)
+  const { ratio } = diff
+  const { minX, minY, maxX, maxY } = diff.box
   const path = new URL(leader.url()).pathname
   const prefix = join(OUT_DIR, String(id))
   if (ratio > NOTABLE_RATIO || SAVE_ALL) {
@@ -416,9 +383,7 @@ async function compare(leader: Page, follower: Page) {
     await Promise.all([
       sharp(leaderPng).toFile(`${prefix}-leader.png`),
       sharp(followerPng).toFile(`${prefix}-follower.png`),
-      sharp(diff, { raw: { width, height, channels: 4 } })
-        .png()
-        .toFile(`${prefix}-diff.png`),
+      sharp(diff.png).toFile(`${prefix}-diff.png`),
     ])
   }
   if (ratio > NOTABLE_RATIO) {
