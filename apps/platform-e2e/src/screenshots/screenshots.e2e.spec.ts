@@ -1,6 +1,6 @@
 import test, { expect } from '@playwright/test'
 
-import { MAP_URLS } from './screenshots.config'
+import { ALL_URLS } from './screenshots.config'
 
 const TILES_RENDER_TIMEOUT = 20_000
 // const MASK_SELECTORS = [
@@ -14,7 +14,7 @@ test.use({
   viewport: { width: 1920, height: 1080 },
 })
 
-for (const { id, url } of MAP_URLS) {
+for (const { id, url } of ALL_URLS) {
   test.describe(`Screenshot comparison - ${id}`, () => {
     test.beforeEach(async ({ page }) => {
       await page.addInitScript(() => {
@@ -39,7 +39,9 @@ for (const { id, url } of MAP_URLS) {
         parsedUrl.host = origin.host
       }
       parsedUrl.searchParams.set('skipColorDomainSampling', 'true')
-      await page.goto(parsedUrl.toString(), { waitUntil: 'networkidle', timeout: 60_000 })
+      // Pages combining several heavy pmtiles layers fetch many sequential range requests, so
+      // 60s isn't always enough to reach networkidle.
+      await page.goto(parsedUrl.toString(), { waitUntil: 'networkidle', timeout: 90_000 })
       await page.waitForLoadState('networkidle')
       await page.waitForTimeout(TILES_RENDER_TIMEOUT)
     })
