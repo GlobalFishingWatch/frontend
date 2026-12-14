@@ -1,6 +1,6 @@
 import type { Loader, LoaderWithParser } from '@loaders.gl/loader-utils'
 
-import { PATH_BASENAME } from '../loaders.config'
+import { getWorkerUrl } from '../loaders.config'
 import { VERSION } from '../version'
 
 import { parseEvents } from './lib/parse-events'
@@ -18,7 +18,7 @@ export const VesselEventsWorkerLoader: Loader = {
   worker: true,
   options: {
     'vessel-events': {
-      workerUrl: `${PATH_BASENAME}workers/vessel-events-worker.js`,
+      workerUrl: getWorkerUrl('vessel-events-worker.js'),
     },
   },
 }

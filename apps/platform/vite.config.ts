@@ -96,6 +96,7 @@ export const plugins = [
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const buildId = process.env.BUILD_ID || process.env.GITHUB_SHA?.slice(0, 12) || String(Date.now())
   return {
     root: import.meta.dirname,
     base: basePath,
@@ -180,9 +181,8 @@ export default defineConfig(({ command, mode }) => {
     },
     envPrefix: 'VITE_',
     define: {
-      __BUILD_ID__: JSON.stringify(
-        process.env.BUILD_ID || process.env.GITHUB_SHA?.slice(0, 12) || String(Date.now())
-      ),
+      __BUILD_ID__: JSON.stringify(buildId),
+      'import.meta.env.VITE_BUILD_ID': JSON.stringify(buildId),
     },
     environments: {
       client: {

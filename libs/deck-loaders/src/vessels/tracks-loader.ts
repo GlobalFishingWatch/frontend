@@ -1,6 +1,6 @@
 import type { Loader, LoaderWithParser, StrictLoaderOptions } from '@loaders.gl/loader-utils'
 
-import { PATH_BASENAME } from '../loaders.config'
+import { getWorkerUrl } from '../loaders.config'
 import { VERSION } from '../version'
 
 import type { VesselTrackLoaderParams } from './lib/parse-tracks'
@@ -21,7 +21,7 @@ export type VesselTrackLoaderOptions = StrictLoaderOptions & {
 
 const defaultOptions: VesselTrackLoaderOptions = {
   [VESSEL_TRACKS_LOADER_ID]: {
-    workerUrl: `${PATH_BASENAME}workers/vessel-tracks-worker.js`,
+    workerUrl: getWorkerUrl('vessel-tracks-worker.js'),
   },
 }
 

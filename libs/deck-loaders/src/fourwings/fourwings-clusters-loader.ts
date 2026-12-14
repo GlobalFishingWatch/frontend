@@ -1,6 +1,6 @@
 import type { Loader, LoaderWithParser } from '@loaders.gl/loader-utils'
 
-import { PATH_BASENAME } from '../loaders.config'
+import { getWorkerUrl } from '../loaders.config'
 import { VERSION } from '../version'
 
 import { parseFourwingsClusters } from './lib/parse-fourwings-clusters'
@@ -22,7 +22,7 @@ export const FourwingsClustersWorkerLoader: Loader = {
   options: {
     fourwingsClusters: {
       ...baseFourwingsLoaderOptions,
-      workerUrl: `${PATH_BASENAME}workers/fourwings-clusters-worker.js`,
+      workerUrl: getWorkerUrl('fourwings-clusters-worker.js'),
       temporalAggregation: false,
     } as ParseFourwingsClustersOptions,
   } as FourwingsClustersLoaderOptions,
