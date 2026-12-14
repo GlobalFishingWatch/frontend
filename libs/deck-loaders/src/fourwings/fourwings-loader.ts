@@ -1,6 +1,6 @@
 import type { Loader, LoaderWithParser } from '@loaders.gl/loader-utils'
 
-import { PATH_BASENAME } from '../loaders.config'
+import { getWorkerUrl } from '../loaders.config'
 import { VERSION } from '../version'
 
 import { NO_DATA_VALUE, OFFSET_VALUE, parseFourwings, SCALE_VALUE } from './lib/parse-fourwings'
@@ -38,7 +38,7 @@ export const FourwingsWorkerLoader: Loader = {
   options: {
     fourwings: {
       ...baseFourwingsLoaderOptions,
-      workerUrl: `${PATH_BASENAME}workers/fourwings-worker.js`,
+      workerUrl: getWorkerUrl('fourwings-worker.js'),
     } as ParseFourwingsOptions,
   } as FourwingsLoaderOptions,
 }

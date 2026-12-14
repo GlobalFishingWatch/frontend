@@ -14,3 +14,8 @@ const DEFAULT_PATH_BASENAME = getEnv('VITE_PUBLIC_URL') || getEnv('NEXT_PUBLIC_U
 export const PATH_BASENAME = DEFAULT_PATH_BASENAME.endsWith('/')
   ? DEFAULT_PATH_BASENAME
   : DEFAULT_PATH_BASENAME + '/'
+
+export function getWorkerUrl(filename: string): string {
+  const buildId = getEnv('VITE_BUILD_ID')
+  return `${PATH_BASENAME}workers/${filename}${buildId ? `?v=${buildId}` : ''}`
+}

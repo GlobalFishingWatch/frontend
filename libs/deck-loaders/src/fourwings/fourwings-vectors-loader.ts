@@ -1,6 +1,6 @@
 import type { Loader, LoaderWithParser } from '@loaders.gl/loader-utils'
 
-import { PATH_BASENAME } from '../loaders.config'
+import { getWorkerUrl } from '../loaders.config'
 import { VERSION } from '../version'
 
 import { parseFourwingsVectors } from './lib/parse-fourwings-vectors'
@@ -22,7 +22,7 @@ export const FourwingsVectorsWorkerLoader: Loader = {
   options: {
     fourwingsVectors: {
       ...(baseFourwingsLoaderOptions as ParseFourwingsVectorsOptions),
-      workerUrl: `${PATH_BASENAME}workers/fourwings-vectors-worker.js`,
+      workerUrl: getWorkerUrl('fourwings-vectors-worker.js'),
       temporalAggregation: false,
       unit: 'm/s',
     } as ParseFourwingsVectorsOptions,

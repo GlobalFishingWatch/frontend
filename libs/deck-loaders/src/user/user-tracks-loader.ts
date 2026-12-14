@@ -1,6 +1,6 @@
 import type { Loader, LoaderWithParser, StrictLoaderOptions } from '@loaders.gl/loader-utils'
 
-import { PATH_BASENAME } from '../loaders.config'
+import { getWorkerUrl } from '../loaders.config'
 import { VERSION } from '../version'
 
 import type { ParseUserTrackParams } from './lib/parse-user-tracks'
@@ -28,7 +28,7 @@ export const UserTrackWorkerLoader: Loader<UserTrackData, any, UserTracksLoaderO
       filters: {},
       filterOperators: {},
       includeCoordinateProperties: [],
-      workerUrl: `${PATH_BASENAME}workers/user-tracks-worker.js`,
+      workerUrl: getWorkerUrl('user-tracks-worker.js'),
     },
   },
 }
