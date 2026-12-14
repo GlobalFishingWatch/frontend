@@ -143,7 +143,7 @@ export function aggregateCellWindow({
   to: number
   aggregationOperation?: FourwingsAggregationOperation
 }): number | undefined {
-  const sums = cell.sums[sublayerIndex]
+  const sums = cell.sums?.[sublayerIndex]
   if (!sums || to <= from) {
     return undefined
   }
