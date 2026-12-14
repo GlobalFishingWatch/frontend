@@ -11,6 +11,7 @@ import type { APIPagination, VesselGroup, VesselGroupUpsert } from '@globalfishi
 import { DEFAULT_PAGINATION_PARAMS } from 'data/map/config'
 import { getDatasetByIdsThunk } from 'features/_map/datasets/datasets.slice'
 import { selectUserData } from 'features/_user/selectors/user.selectors'
+import { logoutUserThunk } from 'features/_user/user.slice'
 import type { RootState } from 'store'
 import type { AsyncError, AsyncReducer } from 'utils/async-slice'
 import { asyncInitialState, AsyncReducerStatus, createAsyncSlice } from 'utils/async-slice'
@@ -278,6 +279,7 @@ export const { slice: vesselGroupsSlice, entityAdapter } = createAsyncSlice<
     },
   },
   extraReducers(builder) {
+    builder.addCase(logoutUserThunk.fulfilled, () => ({ ...initialState }))
     builder.addCase(fetchWorkspaceVesselGroupsThunk.pending, (state) => {
       state.workspace.status = AsyncReducerStatus.Loading
     })

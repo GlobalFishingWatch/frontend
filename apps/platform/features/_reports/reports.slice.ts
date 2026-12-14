@@ -11,8 +11,9 @@ import {
 import type { APIPagination, Report } from '@globalfishingwatch/api-types'
 
 import { DEFAULT_PAGINATION_PARAMS } from 'data/map/config'
+import { logoutUserThunk } from 'features/_user/user.slice'
 import type { AsyncError, AsyncReducer } from 'utils/async-slice'
-import { AsyncReducerStatus, createAsyncSlice } from 'utils/async-slice'
+import { asyncInitialState, AsyncReducerStatus, createAsyncSlice } from 'utils/async-slice'
 
 const fetchReportByIdThunk = createAsyncThunk(
   'reports/fetchById',
@@ -144,8 +145,11 @@ export const deleteReportThunk = createAsyncThunk<
 type ReportState = AsyncReducer<Report>
 type ReportsSliceState = { reports: ReportState }
 
+const initialState: ReportState = asyncInitialState as ReportState
+
 const { slice: reportsSlice, entityAdapter } = createAsyncSlice<ReportState, Report>({
   name: 'reports',
+  initialState,
   thunks: {
     fetchThunk: fetchReportsThunk,
     fetchByIdThunk: fetchReportByIdThunk,
@@ -154,6 +158,11 @@ const { slice: reportsSlice, entityAdapter } = createAsyncSlice<ReportState, Rep
     deleteThunk: deleteReportThunk,
   },
   reducers: {},
+  extraReducers: (builder) => {
+    // "My reports" is user-scoped (`fetchReportsThunk`'s `logged-user` fetch); clear it on logout
+    // so the next session doesn't see the previous user's reports before refetching.
+    builder.addCase(logoutUserThunk.fulfilled, () => ({ ...initialState }))
+  },
 })
 
 export const { selectAll, selectById, selectIds } = entityAdapter.getSelectors(

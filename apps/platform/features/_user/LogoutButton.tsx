@@ -11,7 +11,6 @@ import { LOGOUT_BUTTON_TESTID } from '@platform/config/selectors/user'
 
 import { selectLastWorkspaceNavigationProps } from 'features/_map/workspace/workspace.selectors'
 import { fetchWorkspaceThunk } from 'features/_map/workspace/workspace.slice'
-import { resetVesselData } from 'features/_vessels/vessel/vessel.slice'
 import { useAppDispatch } from 'features/app/app.hooks'
 import { MAP, ROUTES_WITH_WORKSPACES } from 'router/routes'
 import { mapRoutePathToType } from 'router/routes.utils'
@@ -44,7 +43,6 @@ function LogoutButton() {
     } else {
       router.navigate({ to: ROUTE_PATHS.MAP, search: {}, replace: true })
     }
-    dispatch(resetVesselData())
     const needsWorkspaceRefetch = ROUTES_WITH_WORKSPACES.includes(
       // route TYPE, not the path: this list holds route types, so ROUTE_PATHS.MAP ('/map') could
       // never match — it silently made the fallback always false.
