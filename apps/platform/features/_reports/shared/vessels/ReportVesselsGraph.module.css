@@ -46,6 +46,7 @@
 
 .graph :global(.recharts-tooltip-cursor) {
   fill: var(--color-terthiary-blue);
+  stroke: none !important;
 }
 
 .bar {

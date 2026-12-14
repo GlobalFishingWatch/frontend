@@ -7,6 +7,7 @@ import { DRAW_DATASET_SOURCE } from '@globalfishingwatch/api-types'
 import { checkDatasetReportPermission } from '@globalfishingwatch/datasets-client'
 import { Button, Choice, Icon, Tag } from '@globalfishingwatch/ui-components'
 
+import { GLOBAL_REPORT_DAYS_LIMIT } from 'data/map/config'
 import DatasetLabel from 'features/_map/datasets/DatasetLabel'
 import { getDatasetsReportNotSupported } from 'features/_map/datasets/datasets.permissions'
 import { selectDatasetById } from 'features/_map/datasets/datasets.slice'
@@ -75,9 +76,12 @@ function DownloadActivityByVessel({ onDownloadCallback }: { onDownloadCallback?:
   const isDownloadFinished = useSelector(selectIsDownloadActivityFinished)
   const hadDownloadTimeoutError = useSelector(selectHadDownloadActivityTimeoutError)
   const [format, setFormat] = useState(VESSEL_FORMAT_OPTIONS[0].id)
-  const isDownloadReportSupported = getDownloadReportSupported(start, end)
   const isAnyReportLocation = useSelector(selectIsAnyReportLocation)
   const isGlobalReport = useSelector(selectIsGlobalReport)
+  const isDownloadReportSupported = getDownloadReportSupported(start, end, isGlobalReport)
+  const timerangeTooLongMessage = isGlobalReport
+    ? t((t) => t.download.timerangeTooLongGlobal, { days: GLOBAL_REPORT_DAYS_LIMIT })
+    : t((t) => t.download.timerangeTooLong)
   const downloadAreaKey = useSelector(selectDownloadActivityAreaKey)
   const downloadAreaDataset = useSelector(selectDatasetById(downloadAreaKey?.datasetId as string))
   const isDownloadAreaLoading = useSelector(selectIsDownloadActivityAreaLoading)
@@ -219,9 +223,7 @@ function DownloadActivityByVessel({ onDownloadCallback }: { onDownloadCallback?:
         />
         <div className={styles.footer}>
           {!isDownloadReportSupported ? (
-            <p className={cx(styles.footerLabel, styles.error)}>
-              {t((t) => t.download.timerangeTooLong)}
-            </p>
+            <p className={cx(styles.footerLabel, styles.error)}>{timerangeTooLongMessage}</p>
           ) : datasetsDownloadNotSupported.length > 0 ? (
             <p className={styles.footerLabel}>
               {t((t) => t.download.datasetsNotAllowed, {
@@ -248,7 +250,7 @@ function DownloadActivityByVessel({ onDownloadCallback }: { onDownloadCallback?:
             disabled={
               isDownloadAreaLoading || !isDownloadReportSupported || hadDownloadTimeoutError
             }
-            tooltip={!isDownloadReportSupported ? t((t) => t.download.timerangeTooLong) : undefined}
+            tooltip={!isDownloadReportSupported ? timerangeTooLongMessage : undefined}
           >
             {isDownloadFinished ? <Icon icon="tick" /> : t((t) => t.download.title)}
           </Button>

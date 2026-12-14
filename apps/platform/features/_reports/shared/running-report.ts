@@ -9,7 +9,7 @@ import { getCurrentAppUrl } from 'router/routes.utils'
 /**
  * Aborts `/4wings/report` just before Cloudflare answers 524 (100 s)
  */
-export const REPORT_REQUEST_TIMEOUT_MS = 13_000
+export const REPORT_REQUEST_TIMEOUT_MS = 90_000
 /** A slot check is a Redis read: cheap to poll */
 export const REPORT_POLL_INTERVAL_MS = 10_000
 export const REPORT_CANCELLED_CODE = 'report-cancelled'

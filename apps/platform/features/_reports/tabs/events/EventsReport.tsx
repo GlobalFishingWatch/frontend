@@ -11,6 +11,7 @@ import {
 import { Button, Icon } from '@globalfishingwatch/ui-components'
 
 import EventsEmptyState from 'assets/images/emptyState-events@2x.png'
+import { GLOBAL_REPORT_DAYS_LIMIT } from 'data/map/config'
 import { selectVesselsDatasets } from 'features/_map/datasets/datasets.selectors'
 import { getDatasetLabel } from 'features/_map/datasets/datasets.utils'
 import { selectActiveReportDataviews } from 'features/_map/dataviews/selectors/dataviews.selectors'
@@ -18,6 +19,7 @@ import { getDownloadReportSupported } from 'features/_map/download/download.util
 import { selectReportLoadVessels } from 'features/_map/workspace/selectors/app.selectors'
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
 import WorkspaceLoginError from 'features/_map/workspace/WorkspaceLoginError'
+import { selectIsGlobalReport } from 'features/_reports/report-area/area-reports.selectors'
 import { selectActiveReportSubCategories } from 'features/_reports/reports.selectors'
 import ReportGraphScreenshot from 'features/_reports/shared/download/ReportGraphScreenshot'
 import ReportActivityPlaceholder from 'features/_reports/shared/placeholders/ReportActivityPlaceholder'
@@ -64,7 +66,8 @@ function EventsReport() {
   const guestUser = useSelector(selectIsGuestUser)
   const isVesselGroupReportLocation = useSelector(selectIsVesselGroupReportLocation)
   const showSubsectionSelector = activeReportSubCategories && activeReportSubCategories.length > 1
-  const timerangeSupported = getDownloadReportSupported(start, end)
+  const isGlobalReport = useSelector(selectIsGlobalReport)
+  const timerangeSupported = getDownloadReportSupported(start, end, isGlobalReport)
   const datasetAreasId = useSelector(selectEventsGraphDatasetAreaId)
   const datasetAreas = useFetchContextDatasetAreas(datasetAreasId)
   const { updateReportHash, reportOutdated } = useReportHash()
@@ -201,7 +204,13 @@ function EventsReport() {
             ) : !timerangeSupported ? (
               <ReportVesselsPlaceholder animate={false}>
                 <div className={cx(styles.cover, styles.error)}>
-                  <p>{t((t) => t.analysis.timeRangeTooLong)}</p>
+                  <p>
+                    {isGlobalReport
+                      ? t((t) => t.analysis.timeRangeTooLongGlobal, {
+                          days: GLOBAL_REPORT_DAYS_LIMIT,
+                        })
+                      : t((t) => t.analysis.timeRangeTooLong)}
+                  </p>
                 </div>
               </ReportVesselsPlaceholder>
             ) : reportOutdated ? (

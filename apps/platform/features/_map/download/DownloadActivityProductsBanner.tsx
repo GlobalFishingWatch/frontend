@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
+import { useSelector } from 'react-redux'
 import cx from 'classnames'
 
 import { Button } from '@globalfishingwatch/ui-components'
 
 import downloadPopupImage from 'assets/images/download-popup.jpg'
 import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
+import { selectIsGlobalReport } from 'features/_reports/report-area/area-reports.selectors'
 
 import { getDownloadReportSupported } from './download.utils'
 
@@ -13,7 +15,8 @@ import styles from './DownloadModal.module.css'
 function DownloadActivityProductsBanner() {
   const { t } = useTranslation()
   const { start, end } = useTimerangeConnect()
-  const isDownloadReportSupported = getDownloadReportSupported(start, end)
+  const isGlobalReport = useSelector(selectIsGlobalReport)
+  const isDownloadReportSupported = getDownloadReportSupported(start, end, isGlobalReport)
 
   return (
     <div

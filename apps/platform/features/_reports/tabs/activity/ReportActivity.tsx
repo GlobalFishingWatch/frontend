@@ -6,7 +6,7 @@ import cx from 'classnames'
 import { isAuthError } from '@globalfishingwatch/api-client'
 import { Button } from '@globalfishingwatch/ui-components'
 
-import { PATH_BASENAME, SUPPORT_EMAIL } from 'data/map/config'
+import { GLOBAL_REPORT_DAYS_LIMIT, PATH_BASENAME, SUPPORT_EMAIL } from 'data/map/config'
 import DatasetLabel from 'features/_map/datasets/DatasetLabel'
 import { getDatasetsReportNotSupported } from 'features/_map/datasets/datasets.permissions'
 import { getIsBQEditorDataset } from 'features/_map/datasets/datasets.utils'
@@ -25,7 +25,10 @@ import {
   selectReportBufferValue,
 } from 'features/_reports/report-area/area-reports.buffer.selectors'
 import { useFetchReportVessel } from 'features/_reports/report-area/area-reports.hooks'
-import { selectReportDataviewsWithPermissions } from 'features/_reports/report-area/area-reports.selectors'
+import {
+  selectIsGlobalReport,
+  selectReportDataviewsWithPermissions,
+} from 'features/_reports/report-area/area-reports.selectors'
 import { selectReportActivityGraph } from 'features/_reports/reports.config.selectors'
 import {
   selectReportAreaId,
@@ -107,7 +110,12 @@ function ActivityReport() {
     dataviews,
     userData?.permissions || []
   )
-  const timerangeTooLong = !getDownloadReportSupported(timerange.start, timerange.end)
+  const isGlobalReport = useSelector(selectIsGlobalReport)
+  const timerangeTooLong = !getDownloadReportSupported(
+    timerange.start,
+    timerange.end,
+    isGlobalReport
+  )
   const {
     status: reportStatus,
     error: statusError,
@@ -286,7 +294,11 @@ function ActivityReport() {
       return (
         <ReportVesselsPlaceholder animate={false} className="print-hidden">
           <div className={cx(styles.cover, styles.error)}>
-            <p>{t((t) => t.analysis.timeRangeTooLong)}</p>
+            <p>
+              {isGlobalReport
+                ? t((t) => t.analysis.timeRangeTooLongGlobal, { days: GLOBAL_REPORT_DAYS_LIMIT })
+                : t((t) => t.analysis.timeRangeTooLong)}
+            </p>
           </div>
         </ReportVesselsPlaceholder>
       )
@@ -398,6 +410,7 @@ function ActivityReport() {
     cancelOtherReport,
     workspaceStatus,
     timerangeTooLong,
+    isGlobalReport,
     reportError,
     reportLoading,
     reportDataviews?.length,

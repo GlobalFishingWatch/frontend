@@ -16,6 +16,7 @@ const clientEnvSchema = z.object({
   VITE_PUBLIC_URL: optional(z.string()),
   VITE_WORKSPACE_ENV: optional(z.enum(['development', 'staging', 'production'])),
   VITE_REPORT_DAYS_LIMIT: optional(z.coerce.number().int().positive()),
+  VITE_GLOBAL_REPORT_DAYS_LIMIT: optional(z.coerce.number().int().positive()),
   VITE_GOOGLE_TAG_MANAGER_ID: optional(z.string().regex(/^GTM-[A-Z0-9]+$/)),
   VITE_GOOGLE_MEASUREMENT_ID: optional(z.string().regex(/^G-[A-Z0-9]+$/)),
   VITE_GOOGLE_ANALYTICS_TEST_MODE: flag(false),
