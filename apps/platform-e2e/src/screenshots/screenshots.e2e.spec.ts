@@ -39,7 +39,9 @@ for (const { id, url } of ALL_URLS) {
         parsedUrl.host = origin.host
       }
       parsedUrl.searchParams.set('skipColorDomainSampling', 'true')
-      await page.goto(parsedUrl.toString(), { waitUntil: 'networkidle', timeout: 60_000 })
+      // Pages combining several heavy pmtiles layers fetch many sequential range requests, so
+      // 60s isn't always enough to reach networkidle.
+      await page.goto(parsedUrl.toString(), { waitUntil: 'networkidle', timeout: 90_000 })
       await page.waitForLoadState('networkidle')
       await page.waitForTimeout(TILES_RENDER_TIMEOUT)
     })

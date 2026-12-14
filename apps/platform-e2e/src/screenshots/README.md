@@ -113,7 +113,7 @@ own origin only: on the API gateway the header breaks the app's cross-origin req
 
 Add `{ id: 'my_layer_default', path: '/map?...' }` to `COMPARISON_PATHS`. The path is an app route
 with no origin and no `/platform`: from `https://<host>/platform/map?...` keep `/map?...`. Any
-route works (`/search`, `/user`); `appPath()` adds the basename. Keep `id` unique (it names the
+route works (`/vessel-search`, `/user`); `appPath()` adds the basename. Keep `id` unique (it names the
 test and images) and avoid dense layers at low zoom. `ALL_URLS` also photographs these paths on
 production for the baseline suite.
 

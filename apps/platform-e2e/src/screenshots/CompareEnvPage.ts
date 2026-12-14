@@ -66,7 +66,7 @@ export class CompareEnvPage {
       CompareEnvPage.render(this.leader, path),
       CompareEnvPage.render(this.follower, path),
     ])
-    // Make sure there is no worspace permission error on one env and not the other
+    // Make sure there is no workspace permission error on one env and not the other
     if (leaderRender.status === 'error' && followerRender.status === 'error') {
       test.skip(true, `Neither env can show this workspace: "${leaderRender.error}"`)
     }
