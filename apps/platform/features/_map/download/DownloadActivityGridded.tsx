@@ -12,6 +12,7 @@ import {
 import type { ChoiceOption, TooltipPlacement } from '@globalfishingwatch/ui-components'
 import { Button, Choice, Icon, Tag } from '@globalfishingwatch/ui-components'
 
+import { GLOBAL_REPORT_DAYS_LIMIT } from 'data/map/config'
 import DatasetLabel from 'features/_map/datasets/DatasetLabel'
 import { getDatasetsReportNotSupported } from 'features/_map/datasets/datasets.permissions'
 import { selectDatasetById } from 'features/_map/datasets/datasets.slice'
@@ -242,7 +243,7 @@ function DownloadActivityGridded({ onDownloadCallback }: { onDownloadCallback?: 
     })
     return action
   }
-  const isDownloadReportSupported = getDownloadReportSupported(start, end)
+  const isDownloadReportSupported = getDownloadReportSupported(start, end, isGlobalReport)
 
   return (
     <Fragment>
@@ -310,7 +311,9 @@ function DownloadActivityGridded({ onDownloadCallback }: { onDownloadCallback?: 
         <div className={styles.footer}>
           {!isDownloadReportSupported ? (
             <p className={cx(styles.footerLabel, styles.error)}>
-              {t((t) => t.download.timerangeTooLong)}
+              {isGlobalReport
+                ? t((t) => t.download.timerangeTooLongGlobal, { days: GLOBAL_REPORT_DAYS_LIMIT })
+                : t((t) => t.download.timerangeTooLong)}
             </p>
           ) : datasetsDownloadNotSupported.length > 0 ? (
             <p className={styles.footerLabel}>

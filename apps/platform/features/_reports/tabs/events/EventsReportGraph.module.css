@@ -49,8 +49,10 @@
   stroke: var(--color-secondary-blue);
 }
 
+/* recharts >= 3.11 writes a default #ccc stroke on the cursor rect inline. */
 .graph.groupBy :global(.recharts-tooltip-cursor) {
   fill: var(--color-terthiary-blue);
+  stroke: none !important;
 }
 
 .event {

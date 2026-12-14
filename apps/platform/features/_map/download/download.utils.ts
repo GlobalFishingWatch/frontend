@@ -9,7 +9,7 @@ import type { FourwingsInterval } from '@globalfishingwatch/deck-loaders'
 import type { ChoiceOption } from '@globalfishingwatch/ui-components'
 import { PRESENCE_DATAVIEW_INSTANCE_ID } from '@platform/config/map/dataviews'
 
-import { REPORT_DAYS_LIMIT } from 'data/map/config'
+import { GLOBAL_REPORT_DAYS_LIMIT, REPORT_DAYS_LIMIT } from 'data/map/config'
 import { getActiveDatasetsInDataview } from 'features/_map/datasets/datasets.utils'
 import { t } from 'features/i18n/i18n'
 import { getUTCDateTime } from 'utils/dates'
@@ -29,14 +29,15 @@ export const GEAR_TYPE_UNSUPPORTED_DATASET_IDS = [
   LATEST_DATASETS_VMS.cri.fishing,
 ]
 
-export function getDownloadReportSupported(start: string, end: string) {
+export function getDownloadReportSupported(start: string, end: string, isGlobalReport: boolean) {
   if (!start || !end) {
     return false
   }
   const startDateTime = getUTCDateTime(start)
   const endDateTime = getUTCDateTime(end)
+  const daysLimit = isGlobalReport ? GLOBAL_REPORT_DAYS_LIMIT : REPORT_DAYS_LIMIT
 
-  return endDateTime.diff(startDateTime, ['days']).days <= REPORT_DAYS_LIMIT
+  return endDateTime.diff(startDateTime, ['days']).days <= daysLimit
 }
 
 export function getSupportedGroupByOptions(

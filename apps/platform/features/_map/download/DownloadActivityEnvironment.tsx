@@ -9,6 +9,7 @@ import { checkDatasetReportPermission } from '@globalfishingwatch/datasets-clien
 import type { TooltipPlacement } from '@globalfishingwatch/ui-components'
 import { Button, Choice, Icon, Tag } from '@globalfishingwatch/ui-components'
 
+import { GLOBAL_REPORT_DAYS_LIMIT } from 'data/map/config'
 import { selectDatasetById } from 'features/_map/datasets/datasets.slice'
 import { getActiveDatasetsInDataview } from 'features/_map/datasets/datasets.utils'
 import { selectActiveHeatmapDowloadDataviewsByTab } from 'features/_map/dataviews/selectors/dataviews.selectors'
@@ -199,7 +200,7 @@ function DownloadActivityGridded({ onDownloadCallback }: { onDownloadCallback?: 
     return action.payload
   }
 
-  const isDownloadReportSupported = getDownloadReportSupported(start, end)
+  const isDownloadReportSupported = getDownloadReportSupported(start, end, isGlobalReport)
 
   return (
     <Fragment>
@@ -255,7 +256,9 @@ function DownloadActivityGridded({ onDownloadCallback }: { onDownloadCallback?: 
         <div className={styles.footer}>
           {!isDownloadReportSupported ? (
             <p className={cx(styles.footerLabel, styles.error)}>
-              {t((t) => t.download.timerangeTooLong)}
+              {isGlobalReport
+                ? t((t) => t.download.timerangeTooLongGlobal, { days: GLOBAL_REPORT_DAYS_LIMIT })
+                : t((t) => t.download.timerangeTooLong)}
             </p>
           ) : (
             isDownloadLoading && (
