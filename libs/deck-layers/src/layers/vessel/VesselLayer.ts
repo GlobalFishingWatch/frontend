@@ -604,7 +604,8 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
 
   getVesselEventsData(types?: EventTypes[]) {
     // Same as the map: no events while any of the vessel requests is rate limited
-    if (this.getVesselLayersRateLimited()) {
+    // No state once deck.gl finalizes the layer, e.g. a requestAnimationFrame callback holding a stale instance
+    if (!this.state || this.getVesselLayersRateLimited()) {
       return []
     }
     const layers = this.getEventLayers()
