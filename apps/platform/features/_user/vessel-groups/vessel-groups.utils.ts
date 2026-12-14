@@ -116,7 +116,8 @@ export const prepareVesselGroupVesselsUpdate = (vessels: VesselGroupVesselIdenti
 }
 
 export const getVesselGroupUniqVessels = (
-  vessels: VesselGroupVesselIdentity[] | null
+  vessels: VesselGroupVesselIdentity[] | null,
+  { allIdentities = false } = {}
 ): VesselGroupVesselIdentity[] => {
   if (!vessels) {
     return []
@@ -130,7 +131,7 @@ export const getVesselGroupUniqVessels = (
         return []
       }
       return identities
-        .filter((identity) => vessel.relationId === identity.id)
+        .filter((identity) => allIdentities || vessel.relationId === identity.id)
         .map((identity) => ({
           vesselId: identity.id,
           dataset: identity.dataset as string,

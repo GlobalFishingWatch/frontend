@@ -344,7 +344,9 @@ function VesselGroupModal(): React.ReactElement<any> {
       { addToDataviews = true, navigateToWorkspace = false } = {}
     ) => {
       setButtonLoading(navigateToWorkspace ? 'saveAndSeeInWorkspace' : 'save')
-      const vessels: VesselGroupVessel[] = getVesselGroupUniqVessels(vesselGroupVessels)
+      const vessels: VesselGroupVessel[] = getVesselGroupUniqVessels(vesselGroupVessels, {
+        allIdentities: true,
+      })
       let dispatchedAction
       if (editingVesselGroupId && isUserVesselGroupOwner) {
         const vesselGroup: UpdateVesselGroupThunkParams = {
