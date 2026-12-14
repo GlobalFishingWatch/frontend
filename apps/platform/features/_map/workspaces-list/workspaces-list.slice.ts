@@ -18,6 +18,7 @@ import { APP_NAME, DEFAULT_PAGINATION_PARAMS } from 'data/map/config'
 import type { UpdateWorkspaceThunkRejectError } from 'features/_map/workspace/workspace.slice'
 import { getDefaultWorkspace } from 'features/_map/workspace/workspace.slice'
 import { parseUpsertWorkspace } from 'features/_map/workspace/workspace.utils'
+import { logoutUserThunk } from 'features/_user/user.slice'
 import type { WorkspaceState } from 'types'
 import type { AsyncError, AsyncReducer } from 'utils/async-slice'
 import { asyncInitialState, AsyncReducerStatus, createAsyncSlice } from 'utils/async-slice'
@@ -185,6 +186,9 @@ const { slice: workspacesSlice, entityAdapter } = createAsyncSlice<
     createThunk: createWorkspaceThunk,
     updateThunk: updateWorkspaceThunk,
     deleteThunk: deleteWorkspaceThunk,
+  },
+  extraReducers: (builder) => {
+    builder.addCase(logoutUserThunk.fulfilled, () => ({ ...asyncInitialState }))
   },
 })
 

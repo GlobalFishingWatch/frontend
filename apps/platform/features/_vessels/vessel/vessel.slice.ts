@@ -36,6 +36,7 @@ import type { VesselInstanceDatasets } from 'features/_map/datasets/datasets.uti
 import { fetchDataviewsByIdsThunk } from 'features/_map/dataviews/dataviews.slice'
 import { selectVesselTemplateDataviews } from 'features/_map/dataviews/selectors/dataviews.static.selectors'
 import { selectIsGuestUser } from 'features/_user/selectors/user.selectors'
+import { logoutUserThunk } from 'features/_user/user.slice'
 import { getVesselIdentities, getVesselProperty } from 'features/_vessels/vessel/vessel.utils'
 import { selectResources } from 'features/data/resources/resources.slice'
 import { workspaceTabClicked } from 'features/nav/nav.actions'
@@ -260,6 +261,9 @@ const vesselSlice = createSlice({
     // Nav inversion: MainNav dispatches one leaf action instead of importing this slice.
     builder.addCase(workspaceTabClicked, (state) => {
       state.eventId = null
+    })
+    builder.addCase(logoutUserThunk.fulfilled, (state) => {
+      state.data = {}
     })
     builder.addCase(fetchVesselInfoThunk.pending, (state, action) => {
       const vesselId = action.meta?.arg?.vesselId as string
