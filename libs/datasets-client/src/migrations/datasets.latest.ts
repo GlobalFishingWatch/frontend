@@ -15,9 +15,9 @@ export const LATEST_DATASETS_VMS: Record<
     presence: 'public-vms-chl-presence:v4.0' as const,
   },
   plw: {
-    identity: 'public-vms-plw-vessel-identity:v4.0' as const,
-    fishing: 'public-vms-plw-fishing-effort:v4.0' as const,
-    presence: 'public-vms-plw-presence:v4.0' as const,
+    identity: 'public-vms-plw-vessel-identity:v5.0' as const,
+    fishing: 'public-vms-plw-fishing-effort:v5.0' as const,
+    presence: 'public-vms-plw-presence:v5.0' as const,
   },
   // Not available in pipe4
   mne: {
