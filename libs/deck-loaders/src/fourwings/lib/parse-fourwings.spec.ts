@@ -44,7 +44,6 @@ describe('parse-fourwings', () => {
         fourwings: {
           cols: [113],
           rows: [53],
-          bufferedStartDate: 0,
           interval: 'HOUR',
           sublayers: 1,
         } as any,
@@ -61,7 +60,6 @@ describe('parse-fourwings', () => {
         fourwings: {
           cols: [113],
           rows: [53],
-          bufferedStartDate: 0,
           interval: 'HOUR',
           sublayers: 1,
           buffersLength: [],
@@ -81,7 +79,6 @@ describe('parse-fourwings', () => {
         fourwings: {
           cols: [113],
           rows: [53],
-          bufferedStartDate: 0,
           interval: 'HOUR',
           sublayers: 1,
           buffersLength: [1024],
@@ -90,18 +87,12 @@ describe('parse-fourwings', () => {
       })
 
       expect(result).toHaveLength(1)
-      expect(result[0].properties.tileStartFrame).toBe(0)
       expect(result[0].properties.startOffsets[0]).toBe(0)
       expect(Array.from(result[0].properties.values[0])).toEqual([10, 20])
       expect((result as typeof result & { byteLength: number }).byteLength).toBeGreaterThan(0)
 
       const expectedTimestamps = [0, 1].map((index) =>
-        getFourwingsValueTimestamp(
-          'HOUR',
-          result[0].properties.tileStartFrame!,
-          result[0].properties.startOffsets[0],
-          index
-        )
+        getFourwingsValueTimestamp('HOUR', result[0].properties.startOffsets[0], index)
       )
       expect(expectedTimestamps).toEqual([0, 3_600_000])
     })
@@ -118,7 +109,6 @@ describe('parse-fourwings', () => {
         fourwings: {
           cols: [113],
           rows: [53],
-          bufferedStartDate: 0,
           interval: 'HOUR',
           sublayers: 1,
           buffersLength: [1024],
@@ -143,7 +133,6 @@ describe('parse-fourwings', () => {
         fourwings: {
           cols: [113],
           rows: [53],
-          bufferedStartDate: 0,
           interval: 'HOUR',
           sublayers: 1,
           buffersLength: [1024],
@@ -169,7 +158,6 @@ describe('parse-fourwings', () => {
         fourwings: {
           cols: [113],
           rows: [53],
-          bufferedStartDate: 0,
           interval: 'HOUR',
           sublayers: 1,
           buffersLength: [1024],
@@ -193,7 +181,6 @@ describe('parse-fourwings', () => {
         fourwings: {
           cols: [113],
           rows: [53],
-          bufferedStartDate: 0,
           interval: 'HOUR',
           sublayers: 1,
           buffersLength: [1024],
@@ -213,7 +200,6 @@ describe('parse-fourwings', () => {
       fourwings: {
         cols: [113],
         rows: [53],
-        bufferedStartDate: 0,
         interval: 'YEAR',
         temporalAggregation: true,
         sublayers: 1,

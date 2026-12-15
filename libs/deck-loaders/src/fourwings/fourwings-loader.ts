@@ -15,7 +15,6 @@ export const baseFourwingsLoaderOptions: ParseFourwingsOptions = {
   scale: [SCALE_VALUE],
   offset: [OFFSET_VALUE],
   noDataValue: [NO_DATA_VALUE],
-  bufferedStartDate: 0,
   interval: 'DAY',
   temporalAggregation: false,
   aggregationOperation: 'sum',

@@ -5,7 +5,6 @@ import type {
   FourwingsFeatureProperties,
   FourwingsPointFeature,
 } from '@globalfishingwatch/deck-loaders'
-import { getFourwingsSublayerStartFrame } from '@globalfishingwatch/deck-loaders'
 
 export interface Bounds {
   north: number
@@ -88,10 +87,7 @@ export const filterFeaturesByBounds = ({
               return [
                 sublayerValues,
                 // values[i] happened at getIntervalTimestamp(startFrame + i)
-                getFourwingsSublayerStartFrame(
-                  f.properties as FourwingsFeatureProperties,
-                  sublayerIndex
-                ),
+                (f.properties as FourwingsFeatureProperties).startOffsets[sublayerIndex],
               ]
             }),
           ]
