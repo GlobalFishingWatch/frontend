@@ -117,7 +117,7 @@ function ReportEnvironment() {
         )}
       </div>
       {reportGraphType === 'evolution' && (
-        <div className={cx(styles.addLayerContainer)}>
+        <div className={cx(styles.addLayerContainer, 'print-hidden')}>
           <Button
             type="border-secondary"
             size="medium"

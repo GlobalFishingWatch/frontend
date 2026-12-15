@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import cx from 'classnames'
 
 import { DATASET_COMPARISON_SUFFIX } from '@globalfishingwatch/datasets-client/constants'
 import type { ChoiceOption } from '@globalfishingwatch/ui-components'
@@ -71,7 +72,7 @@ export default function ReportEnvironmentGraphSelector() {
     : options[0]
 
   return (
-    <div className={styles.graphSelectorContainer}>
+    <div className={cx(styles.graphSelectorContainer, 'print-hidden')}>
       <Choice
         size="medium"
         options={options}
