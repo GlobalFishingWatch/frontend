@@ -25,11 +25,11 @@ export default function PeriodComparisonGraphTooltip(props: any) {
     return (
       <div className={styles.tooltipContainer}>
         <p className={styles.tooltipLabel}>{formatDate(baselineDate, timeChunkInterval)}</p>
-        <span className={styles.tooltipValue}>
+        <span>
           {formatTooltipValue(difference?.payload.baseline as number, difference?.unit as string)}
         </span>
         <p className={styles.tooltipLabel}>{formatDate(compareDate, timeChunkInterval)}</p>
-        <span className={styles.tooltipValue}>
+        <span>
           {difference?.payload.date > offsetedLastDataUpdate ? (
             EMPTY_FIELD_PLACEHOLDER
           ) : (

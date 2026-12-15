@@ -37,10 +37,8 @@ export function SymbolsLegend({ layer, className }: SymbolsLegendProps) {
             ))}
           </div>
           <div className={styles.valuesContainer}>
-            <span className={styles.valueLabel}>
-              {formatLegendValue({ number: values[0], roundValues: false })}
-            </span>
-            <span className={styles.valueLabel}>
+            <span>{formatLegendValue({ number: values[0], roundValues: false })}</span>
+            <span>
               ≥{formatLegendValue({ number: values[values.length - 1], roundValues: false })}
             </span>
           </div>

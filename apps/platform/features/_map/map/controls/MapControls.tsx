@@ -144,13 +144,7 @@ const MapControls = ({
       <div className={styles.mapControls} onMouseEnter={onMouseEnter}>
         <div onMouseEnter={enterMiniGlobeHandler} onMouseLeave={leaveMiniGlobeHandler}>
           <Suspense fallback={null}>
-            <MiniGlobe
-              className={styles.miniglobe}
-              size={60}
-              viewportThickness={3}
-              bounds={bounds}
-              center={center}
-            />
+            <MiniGlobe size={60} viewportThickness={3} bounds={bounds} center={center} />
           </Suspense>
           {miniGlobeHovered && (
             <Suspense fallback={null}>

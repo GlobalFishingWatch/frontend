@@ -438,17 +438,17 @@ function ActivityReport() {
           <ReportActivitySubsectionSelector />
         </div>
       )}
-      <div className={cx('card', styles.subsection, styles.front)}>
+      <div className={cx('card', styles.front)}>
         <ReportSummary
           activityUnit={activityUnit}
           // without tags in vessel goup reports because filtering doesn't work in injected dataviews
           showTags={!isVesselGroupReportLocation}
         />
       </div>
-      <div className={cx('card', styles.subsection)}>
+      <div className="card">
         <ReportActivityGraph />
       </div>
-      <div className={cx('card', styles.subsection)}>{ReportComponent}</div>
+      <div className="card">{ReportComponent}</div>
     </div>
   )
 }

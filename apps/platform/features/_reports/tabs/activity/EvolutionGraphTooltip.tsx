@@ -39,7 +39,7 @@ export default function EvolutionGraphTooltip(props: any) {
             .sort((a: any, b: any) => b.value - a.value)
             .map(({ value, payload, color, unit }: any, index: number) => {
               return (
-                <li key={index} className={styles.tooltipValue}>
+                <li key={index}>
                   <span className={styles.tooltipValueDot} style={{ color }}></span>
                   {formatEvolutionTooltipValue(value, payload, unit)}
                 </li>

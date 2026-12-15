@@ -105,12 +105,15 @@ export function Choice({
           {label}
           {infoTooltip && (
             <Tooltip content={infoTooltip}>
-              <IconButton icon="info" size="tiny" className={styles.infoIcon} />
+              <IconButton icon="info" size="tiny" />
             </Tooltip>
           )}
         </label>
       )}
-      <div ref={choiceRef} className={cx(styles.Choice, styles[`size-${size}`], className)}>
+      <div
+        ref={choiceRef}
+        className={cx(styles.Choice, size !== 'default' && styles[`size-${size}`], className)}
+      >
         {/* Always-hidden overflow measurement list — flex: none on items via CSS */}
         <ul ref={measureRef} className={cx(styles.list, styles.listHidden)} aria-hidden="true">
           {options.map((option) => (

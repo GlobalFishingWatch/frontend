@@ -59,7 +59,7 @@ function HelpHub() {
 
   return (
     <div className={cx(styles.linksToggle)}>
-      <div className={styles.linksBtn}>
+      <div>
         <IconButton
           icon="help"
           testId="help-hub-button"

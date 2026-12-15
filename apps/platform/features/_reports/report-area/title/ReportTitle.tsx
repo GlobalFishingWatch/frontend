@@ -245,7 +245,7 @@ export default function ReportTitle({ isSticky }: { isSticky?: boolean }) {
 
   return (
     <div className={styles.container}>
-      <div className={cx(styles.row, styles.border, { [styles.rowColumn]: hasLongTitle })}>
+      <div className={cx(styles.row, { [styles.rowColumn]: hasLongTitle })}>
         <h1 className={styles.title} data-test="report-title">
           {reportTitle}
           {reportAreaSpace !== null && reportAreaSpace !== 0 && (
@@ -273,10 +273,10 @@ export default function ReportTitle({ isSticky }: { isSticky?: boolean }) {
                 <Popover
                   open={showBufferTooltip}
                   onClickOutside={handleTooltipHide}
-                  className={cx(styles.highlightPanel, styles.bufferContainer, 'print-hidden')}
+                  className={cx(styles.bufferContainer, 'print-hidden')}
                   placement="bottom"
                   content={
-                    <div className={styles.filterButtonWrapper}>
+                    <div>
                       <BufferButtonTooltip
                         areaType={reportArea?.properties?.originalGeometryType}
                         activeUnit={previewBuffer.unit || NAUTICAL_MILES}

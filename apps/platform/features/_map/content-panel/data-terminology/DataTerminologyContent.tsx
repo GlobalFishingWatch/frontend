@@ -36,11 +36,11 @@ const DataTerminologyContent = ({ id: sidePanelId }: Pick<SidePanelState, 'id'>)
 
   return (
     <div className={cx(styles.container)}>
-      <div className={cx(styles.header)}>
+      <div>
         <ContentHeader title={labelTranslation} />
       </div>
       <div ref={scrollContainerRef} className={cx(styles.scrollContainer)}>
-        <div className={cx(styles.content)}>
+        <div>
           <ContentMarkdown>{data.description}</ContentMarkdown>
         </div>
       </div>

@@ -272,9 +272,7 @@ export const TimebarTimeline = ({
         {!fullWidth && (
           <Fragment>
             <div
-              className={cx(styles.veilLeft, styles.veil, {
-                [styles._immediate]: dragging === DRAG_START,
-              })}
+              className={cx(styles.veilLeft, styles.veil)}
               style={{
                 width: dragging === DRAG_START ? handlerMouseX : innerStartPx,
               }}
@@ -298,9 +296,7 @@ export const TimebarTimeline = ({
               mouseX={handlerMouseX}
             />
             <div
-              className={cx(styles.veilRight, styles.veil, {
-                [styles._immediate]: dragging === DRAG_END,
-              })}
+              className={cx(styles.veilRight, styles.veil)}
               style={{
                 left: dragging === DRAG_END ? handlerMouseX : innerEndPx,
                 width: dragging === DRAG_END ? outerWidth - handlerMouseX : outerWidth - innerEndPx,

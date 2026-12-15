@@ -21,7 +21,7 @@ function VesselGroupReportError({ vesselGroupId }: { vesselGroupId: string }) {
   if (reportError?.status === 404) {
     return (
       <div className={styles.emptyState}>
-        <p className={styles.error}>{t((t) => t.vesselGroupReport.notFound)}</p>
+        <p>{t((t) => t.vesselGroupReport.notFound)}</p>
       </div>
     )
   }
@@ -51,7 +51,7 @@ function VesselGroupReportError({ vesselGroupId }: { vesselGroupId: string }) {
 
   return (
     <div className={styles.emptyState}>
-      <p className={styles.error}>{reportError?.message || t((t) => t.errors.genericShort)}</p>
+      <p>{reportError?.message || t((t) => t.errors.genericShort)}</p>
     </div>
   )
 }

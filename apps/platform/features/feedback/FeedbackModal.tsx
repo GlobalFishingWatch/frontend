@@ -242,12 +242,7 @@ function FeedbackModal({ isOpen = false, onClose }: FeedbackModalProps) {
     feedbackData.issue
 
   return (
-    <Modal
-      title={t((t) => t.common.feedback)}
-      isOpen={isOpen}
-      onClose={onClose}
-      contentClassName={styles.modalContent}
-    >
+    <Modal title={t((t) => t.common.feedback)} isOpen={isOpen} onClose={onClose}>
       <div className={styles.container} data-testid="feedback-modal">
         <div className={styles.form}>
           <div className={styles.column}>

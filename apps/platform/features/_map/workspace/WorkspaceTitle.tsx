@@ -157,7 +157,6 @@ function WorkspaceTitle() {
               </div>
               <div className={styles.modalFooter}>
                 <Button
-                  className={styles.saveBtn}
                   loading={editWorkspaceLoading}
                   onClick={() => onWorkspaceUpdateClick(workspace?.id)}
                 >

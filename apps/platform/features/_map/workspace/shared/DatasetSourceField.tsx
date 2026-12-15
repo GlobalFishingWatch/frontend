@@ -53,7 +53,7 @@ function DatasetFilterSource({
   }
 
   return (
-    <div className={cx(styles.filter, className)} data-test="source-tags">
+    <div className={className} data-test="source-tags">
       <label>{t((t) => t.layer.source)}</label>
       <div className={styles.flex}>
         {showDeprecatedWarning && (

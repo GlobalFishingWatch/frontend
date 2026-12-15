@@ -9,12 +9,12 @@ function EmptyContent() {
   const { t } = useTranslation()
 
   return (
-    <div className={cx(styles.container)}>
-      <div className={cx(styles.header)}>
+    <div className={cx(styles.container3)}>
+      <div>
         <ContentHeader />
       </div>
       <div className={cx(styles.scrollContainer)}>
-        <div className={cx(styles.content)}>
+        <div>
           <p>
             {t((t) => t.common.noData, {
               ns: 'translations',

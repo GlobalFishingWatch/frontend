@@ -312,7 +312,6 @@ export function ColorRampLegend({
                 return (
                   <span
                     className={cx(styles.step, {
-                      [styles.firstStep]: omitFirstBucket && i === 0,
                       [styles.lastStep]:
                         !skipOddLabels && !layer.divergent && i === domainValues.length - 1,
                     })}

@@ -200,7 +200,7 @@ export function TimebarPlayback({ disabled, disabledTooltip, onTogglePlay }: Pla
         type="button"
         title={labels.moveBack}
         onClick={() => update(-1, { byIntervals: true })}
-        className={cx(uiStyles.uiButton, styles.secondary, styles.back)}
+        className={cx(uiStyles.uiButton, styles.secondary)}
       >
         <Icon icon="back" />
       </button>
@@ -224,7 +224,7 @@ export function TimebarPlayback({ disabled, disabledTooltip, onTogglePlay }: Pla
         type="button"
         title={labels.moveForward}
         onClick={() => update(1, { byIntervals: true })}
-        className={cx(uiStyles.uiButton, styles.secondary, styles.forward)}
+        className={cx(uiStyles.uiButton, styles.secondary)}
       >
         <Icon icon="forward" />
       </button>

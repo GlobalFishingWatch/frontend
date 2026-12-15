@@ -36,7 +36,7 @@ const DebugDataviews: React.FC = () => {
       {isGFWDeveloper && (
         <Fragment>
           <div className={styles.header}>
-            <label className={styles.labelFull} htmlFor="dataset_relationship">
+            <label htmlFor="dataset_relationship">
               Debug dataset relationship{' '}
               <IconButton
                 icon="info"

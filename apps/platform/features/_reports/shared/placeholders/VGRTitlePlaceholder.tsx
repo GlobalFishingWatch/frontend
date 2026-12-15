@@ -8,24 +8,12 @@ export default function VGRTitlePlaceholder() {
     <Fragment>
       <div className={styles.paragraph}>
         <div className={styles.sentence}>
-          <div
-            style={{ width: '3rem' }}
-            className={cx(styles.block, styles.animate, styles.large)}
-          />
-          <div
-            style={{ width: '5rem' }}
-            className={cx(styles.block, styles.animate, styles.large)}
-          />
+          <div style={{ width: '3rem' }} className={cx(styles.block, styles.animate)} />
+          <div style={{ width: '5rem' }} className={cx(styles.block, styles.animate)} />
         </div>
         <div className={styles.sentence}>
-          <div
-            style={{ width: '5rem' }}
-            className={cx(styles.block, styles.animate, styles.large)}
-          />
-          <div
-            style={{ width: '10rem' }}
-            className={cx(styles.block, styles.animate, styles.large)}
-          />
+          <div style={{ width: '5rem' }} className={cx(styles.block, styles.animate)} />
+          <div style={{ width: '10rem' }} className={cx(styles.block, styles.animate)} />
         </div>
       </div>
       <div className={cx(styles.paragraph, styles.paragraphS)}>
