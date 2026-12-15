@@ -204,7 +204,6 @@ export async function fetchFourwingsTileData<
     fourwings: {
       sublayers: 1,
       ...headers,
-      bufferedStartDate: chunk.bufferedStart,
       interval,
       // decides the cell layout the parser reads: frames, or one value per cell
       temporalAggregation,

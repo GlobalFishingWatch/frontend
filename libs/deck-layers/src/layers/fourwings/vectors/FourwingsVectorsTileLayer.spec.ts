@@ -81,11 +81,11 @@ describe('FourwingsVectorsTileLayer', () => {
       expect(layer.props.sublayers.map((s) => s.id)).toEqual(['v', 'u'])
     })
 
-    it('parses with the frame base of the chunk getChunk reports', async () => {
+    it('parses in the interval of the chunk getChunk reports', async () => {
       const layer = makeLayer()
       await layer._getTileData!(tile)
       const options = (vi.mocked(parse).mock.calls[0] as unknown[])[2] as any
-      expect(options.fourwingsVectors.bufferedStartDate).toBe(layer.getChunk().bufferedStart)
+      expect(options.fourwingsVectors.interval).toBe(layer.getChunk().interval)
     })
   })
 
