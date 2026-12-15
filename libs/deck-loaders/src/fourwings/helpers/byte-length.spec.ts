@@ -14,7 +14,6 @@ const createFeature = (overrides: Partial<FourwingsFeature['properties']> = {}):
     geometry: { type: 'Point', coordinates: [0, 0] },
     properties: {
       ...getFourwingsCellTotals([[1, 2]]),
-      tileStartFrame: 0,
       ...overrides,
     },
     // Only the properties these helpers read are set.

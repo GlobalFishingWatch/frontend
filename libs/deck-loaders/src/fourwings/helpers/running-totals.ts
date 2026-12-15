@@ -9,12 +9,16 @@ const ARENA_MAX_CHUNK = 1 << 20
 /**
  * Hands out views into a few shared buffers instead of one buffer per cell, so the worker
  * transfers a handful of ArrayBuffers rather than cloning or transferring thousands.
- * Chunks double up to ARENA_MAX_CHUNK, so the unused tail of the last chunk stays below the
- * data already allocated.
+ * A view that does not fit in what is left of the current chunk starts a new chunk, and that rest
+ * stays unused, so each abandoned tail is shorter than the view that did not fit. Each new chunk
+ * doubles the previous chunk size up to ARENA_MAX_CHUNK, or matches the view when the view is
+ * larger. The newest chunk can still be mostly empty: its unused tail is not bounded by the data
+ * already handed out (views of 1, 1024 and 1025 entries leave 3071 entries unused after 2050).
  */
 export function createTypedArrayArena<T extends TypedArray>(Type: TypedArrayConstructor<T>) {
-  let chunkSize = ARENA_FIRST_CHUNK
-  let buffer = new Type(chunkSize)
+  // the first chunk is allocated on first use, so an arena that hands out nothing costs nothing
+  let chunkSize = ARENA_FIRST_CHUNK / 2
+  let buffer = new Type(0)
   let offset = 0
   return (length: number): T => {
     if (offset + length > buffer.length) {

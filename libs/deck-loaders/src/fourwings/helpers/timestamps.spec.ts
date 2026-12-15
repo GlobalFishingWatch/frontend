@@ -3,37 +3,25 @@ import { describe, expect, it } from 'vitest'
 import {
   accumulateSublayerValuesByFrame,
   findFourwingsValueIndexByTimestamp,
-  getFourwingsSublayerStartFrame,
   getFourwingsValueTimestamp,
 } from './timestamps'
 
 describe('fourwings timestamps', () => {
-  describe('getFourwingsSublayerStartFrame', () => {
-    it('sums tileStartFrame and the sublayer start offset', () => {
-      expect(getFourwingsSublayerStartFrame({ tileStartFrame: 2, startOffsets: [0, 3] }, 1)).toBe(5)
-    })
-
-    it('defaults missing values to zero', () => {
-      expect(getFourwingsSublayerStartFrame({}, 0)).toBe(0)
-    })
-  })
-
   describe('getFourwingsValueTimestamp', () => {
-    it('derives HOUR timestamps from tileStartFrame, startOffset and index', () => {
-      expect(getFourwingsValueTimestamp('HOUR', 0, 0, 0)).toBe(0)
-      expect(getFourwingsValueTimestamp('HOUR', 0, 0, 1)).toBe(3_600_000)
-      expect(getFourwingsValueTimestamp('HOUR', 2, 1, 0)).toBe(10_800_000)
+    it('derives HOUR timestamps from the absolute startOffset and index', () => {
+      expect(getFourwingsValueTimestamp('HOUR', 0, 0)).toBe(0)
+      expect(getFourwingsValueTimestamp('HOUR', 0, 1)).toBe(3_600_000)
+      expect(getFourwingsValueTimestamp('HOUR', 3, 0)).toBe(10_800_000)
     })
   })
 
   describe('findFourwingsValueIndexByTimestamp', () => {
     it('returns the matching value index for a derived timestamp', () => {
-      const timestamp = getFourwingsValueTimestamp('HOUR', 0, 0, 1)
+      const timestamp = getFourwingsValueTimestamp('HOUR', 0, 1)
 
       expect(
         findFourwingsValueIndexByTimestamp({
           interval: 'HOUR',
-          tileStartFrame: 0,
           startOffset: 0,
           valuesLength: 3,
           timestamp,
@@ -45,12 +33,34 @@ describe('fourwings timestamps', () => {
       expect(
         findFourwingsValueIndexByTimestamp({
           interval: 'HOUR',
-          tileStartFrame: 0,
           startOffset: 0,
           valuesLength: 2,
           timestamp: 9_999_999,
         })
       ).toBe(-1)
+    })
+
+    it('returns -1 for a timestamp inside a frame, not at its start', () => {
+      expect(
+        findFourwingsValueIndexByTimestamp({
+          interval: 'HOUR',
+          startOffset: 0,
+          valuesLength: 3,
+          timestamp: 3_600_001,
+        })
+      ).toBe(-1)
+    })
+
+    it('finds MONTH values from an absolute startOffset', () => {
+      const startOffset = 2025 * 12
+      expect(
+        findFourwingsValueIndexByTimestamp({
+          interval: 'MONTH',
+          startOffset,
+          valuesLength: 3,
+          timestamp: Date.UTC(2025, 2, 1),
+        })
+      ).toBe(2)
     })
   })
 
@@ -63,7 +73,6 @@ describe('fourwings timestamps', () => {
 
       accumulateSublayerValuesByFrame({
         interval: 'HOUR',
-        tileStartFrame: 0,
         startOffset: 0,
         values: [10, 20],
         data,

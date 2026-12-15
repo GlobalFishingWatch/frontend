@@ -111,14 +111,12 @@ export function isTilePositionsOverLimit({
       if (!sublayerValues) {
         continue
       }
-      const [from, frameRangeTo] = getCellValuesFrameRange({
+      const [from, to] = getCellValuesFrameRange({
         valuesLength: sublayerValues.length,
         startFrame,
         endFrame,
         startOffset: feature.properties.startOffsets?.[sublayerIndex] ?? 0,
       })
-      // a single-frame window past the last value would read beyond the running totals
-      const to = Math.min(frameRangeTo, sublayerValues.length)
       const cellSum =
         aggregateCellWindow({ cell: feature.properties, sublayerIndex, from, to }) ?? 0
       tileSum += cellSum
@@ -205,29 +203,12 @@ export function getSublayersCacheKey(
 /** What a per-tile cell layer (heatmap, footprint, vectors) needs to place its frames and picks */
 type CellLayerProps = Pick<
   FourwingsHeatmapLayerProps,
-  | 'id'
-  | 'tile'
-  | 'startTime'
-  | 'endTime'
-  | 'availableIntervals'
-  | 'tilesCache'
-  | 'category'
-  | 'subcategory'
+  'id' | 'tile' | 'startTime' | 'endTime' | 'availableIntervals' | 'category' | 'subcategory'
 > & { sublayers?: FourwingsDeckSublayer[] | FourwingsDeckVectorSublayer[] }
 
-/** Interval and frames of the time range, counted from the start of the tile's loaded chunk */
-export function getCellLayerFrames({
-  startTime,
-  endTime,
-  availableIntervals,
-  tilesCache,
-}: CellLayerProps) {
-  return getIntervalFrames({
-    startTime,
-    endTime,
-    availableIntervals,
-    bufferedStart: tilesCache.bufferedStart,
-  })
+/** Interval and absolute frames of the time range, the same for every tile */
+export function getCellLayerFrames({ startTime, endTime, availableIntervals }: CellLayerProps) {
+  return getIntervalFrames({ startTime, endTime, availableIntervals })
 }
 
 /**
@@ -261,7 +242,8 @@ export function getCellPickingInfo({
     sublayers: sublayers as FourwingsDeckSublayer[],
     startTime,
     endTime,
-    interval: getCellLayerFrames(props).interval,
+    // a pick comes only from a drawn cell layer, which has frames
+    interval: getCellLayerFrames(props)!.interval,
     ...overrides,
   }
   if (info.object) {

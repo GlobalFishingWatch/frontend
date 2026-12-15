@@ -5,7 +5,6 @@ import { assignFourwingsFeaturesByteLength } from '../helpers/byte-length'
 import type { BBox } from '../helpers/cells'
 import { generateUniqueId, getCellCoordinates, getCellProperties } from '../helpers/cells'
 import { createTypedArrayArena, fillFourwingsRunningTotals } from '../helpers/running-totals'
-import { CONFIG_BY_INTERVAL } from '../helpers/time'
 
 import type { FourwingsFeature, FourwingsLoaderOptions, ParseFourwingsOptions } from './types'
 
@@ -42,12 +41,13 @@ type FourwingsParseData = {
 
 type FourwingsAllocators = ReturnType<typeof createFourwingsAllocators>
 
-function createFourwingsAllocators(withNonZeroCounts: boolean) {
+// arenas allocate on first use: nonZeroCounts costs nothing for tiles that are not avg
+function createFourwingsAllocators() {
   return {
     values: createTypedArrayArena(Float32Array),
     sums: createTypedArrayArena(Float64Array),
     counts: createTypedArrayArena(Uint32Array),
-    nonZeroCounts: withNonZeroCounts ? createTypedArrayArena(Uint32Array) : undefined,
+    nonZeroCounts: createTypedArrayArena(Uint32Array),
   }
 }
 
@@ -58,7 +58,6 @@ function createFeature({
   rows,
   tile,
   sublayersLength,
-  tileStartFrame,
   withNonZeroCounts,
 }: {
   cellNum: number
@@ -67,7 +66,6 @@ function createFeature({
   rows: number
   tile: ParseFourwingsOptions['tile']
   sublayersLength: number
-  tileStartFrame: number
   withNonZeroCounts: boolean
 }): FourwingsFeature {
   const cellProperties = getCellProperties(tileBBox, cellNum, cols)
@@ -81,7 +79,6 @@ function createFeature({
       sums: new Array(sublayersLength),
       counts: new Array(sublayersLength),
       ...(withNonZeroCounts && { nonZeroCounts: new Array(sublayersLength) }),
-      tileStartFrame,
       cellId: generateUniqueId(tile!.index.x, tile!.index.y, cellNum),
       cellNum,
       startOffsets: new Array(sublayersLength),
@@ -99,7 +96,7 @@ function setSublayerTotals(
   const length = values.length + 1
   properties.sums[subLayerIndex] = allocate.sums(length)
   properties.counts[subLayerIndex] = allocate.counts(length)
-  if (properties.nonZeroCounts && allocate.nonZeroCounts) {
+  if (properties.nonZeroCounts) {
     properties.nonZeroCounts[subLayerIndex] = allocate.nonZeroCounts(length)
   }
   fillFourwingsRunningTotals(
@@ -112,8 +109,6 @@ function setSublayerTotals(
 
 export const getCellTimeseries = (_: unknown, data: FourwingsParseData, pbf: Pbf) => {
   const {
-    bufferedStartDate,
-    interval,
     sublayers,
     aggregationOperation = 'sum',
     scale,
@@ -124,7 +119,6 @@ export const getCellTimeseries = (_: unknown, data: FourwingsParseData, pbf: Pbf
     rows,
     buffersLength,
   } = data.options?.fourwings || ({} as ParseFourwingsOptions)
-  const tileStartFrame = CONFIG_BY_INTERVAL[interval].getIntervalFrame(bufferedStartDate)
   const withNonZeroCounts = aggregationOperation === 'avg'
 
   const tileBBox: BBox = [
@@ -153,14 +147,14 @@ export const getCellTimeseries = (_: unknown, data: FourwingsParseData, pbf: Pbf
         cellNum = value
         break
 
-      // this number defines the cell start frame
+      // the cell's first absolute frame (since the epoch, in the tile's interval)
       case CELL_START_INDEX:
-        startFrame = value - tileStartFrame
+        startFrame = value
         break
 
       // this number defines the cell end frame
       case CELL_END_INDEX: {
-        endFrame = value - tileStartFrame
+        endFrame = value
         let feature = data.features.get(cellNum)
         if (!feature) {
           // add the feature if previous sublayers didn't contain data for it
@@ -171,7 +165,6 @@ export const getCellTimeseries = (_: unknown, data: FourwingsParseData, pbf: Pbf
             rows: rows[subLayerIndex],
             tile,
             sublayersLength,
-            tileStartFrame,
             withNonZeroCounts,
           })
           data.features.set(cellNum, feature)
@@ -196,7 +189,7 @@ export const getCellTimeseries = (_: unknown, data: FourwingsParseData, pbf: Pbf
               feature.properties.startOffsets[subLayerIndex] = startFrame
             }
             // no dates array stored: the timestamp of each value is derived as
-            // getIntervalTimestamp(tileStartFrame + startOffsets[subLayerIndex] + index)
+            // getIntervalTimestamp(startOffsets[subLayerIndex] + index)
             feature.properties.values[subLayerIndex][Math.floor(j / sublayers)] =
               descaleFourwingsValue(cellValue, sublayerScale, sublayerOffset)
           }
@@ -269,7 +262,6 @@ export const getCellTemporalAggregated = (_: unknown, data: FourwingsParseData, 
             rows: rows[subLayerIndex],
             tile,
             sublayersLength,
-            tileStartFrame: 0,
             withNonZeroCounts,
           })
           data.features.set(cellNum, feature)
@@ -300,7 +292,7 @@ export const parseFourwings = (datasetsBuffer: ArrayBuffer, options?: FourwingsL
   const data: FourwingsParseData = {
     features: new Map<number, FourwingsFeature>(),
     options,
-    allocate: createFourwingsAllocators(options.fourwings.aggregationOperation === 'avg'),
+    allocate: createFourwingsAllocators(),
   }
   const features: FourwingsFeature[] = Array.from(
     new Pbf(datasetsBuffer)
