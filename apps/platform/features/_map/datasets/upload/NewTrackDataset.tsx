@@ -264,7 +264,7 @@ function NewTrackDataset({
           onFileLoaded={onFileUpdate}
         />
       )}
-      <div className={styles.content}>
+      <div>
         <InputText
           value={datasetMetadata?.name ?? ''}
           label={t((t) => t.datasetUpload.datasetName)}

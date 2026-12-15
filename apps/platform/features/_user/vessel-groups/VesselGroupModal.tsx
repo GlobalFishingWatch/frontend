@@ -657,7 +657,6 @@ function VesselGroupModal(): React.ReactElement<any> {
       <div className={styles.modalFooter}>
         {!editingVesselGroup && (
           <SwitchRow
-            className={styles.row}
             label={t((t) => t.vesselGroup.uploadPublic)}
             active={createAsPublic}
             onClick={() => setCreateAsPublic((createAsPublic) => !createAsPublic)}
@@ -719,7 +718,6 @@ function VesselGroupModal(): React.ReactElement<any> {
           ) : (
             <Fragment>
               <Button
-                className={styles.footerButton}
                 disabled={confirmButtonDisabled}
                 onClick={(e) => onCreateGroupClick(e)}
                 loading={loading && buttonLoading === 'save'}
@@ -736,7 +734,6 @@ function VesselGroupModal(): React.ReactElement<any> {
               </Button>
               {workspaceToNavigate && (
                 <Button
-                  className={styles.footerButton}
                   disabled={confirmButtonDisabled}
                   onClick={(e) => onCreateGroupClick(e, { navigateToWorkspace: true })}
                   loading={loading && buttonLoading === 'saveAndSeeInWorkspace'}

@@ -89,7 +89,7 @@ const VesselGroupReportInsightFlagChange = ({ skip }: { skip?: boolean }) => {
           >
             <ul className={styles.nested}>
               {vesselsWithFlagChanges.map((vessel) => (
-                <li key={vessel.identity.id} className={cx(styles.vessel, styles.row)}>
+                <li key={vessel.identity.id} className={styles.row}>
                   <VesselLink
                     className={styles.link}
                     vesselId={vessel.vesselId}

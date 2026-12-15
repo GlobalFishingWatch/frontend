@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import cx from 'classnames'
 
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import { TagList } from '@globalfishingwatch/ui-components'
@@ -22,7 +21,7 @@ function DetectionSceneTag({ dataview }: DetectionSceneTagProps) {
   }
 
   return (
-    <div className={cx(styles.filter)}>
+    <div>
       <label className={styles.tagListLabel}>{t((t) => t.detectionScene.highlight)}</label>
       <TagList
         tags={[{ id: sceneId, label: sceneId }]}

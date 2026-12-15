@@ -203,7 +203,6 @@ const VesselAreas = ({ updateAreaLayersVisibility }: VesselAreasProps) => {
               title={areaOptions.find((o) => o.id === vesselArea)?.label}
               isOpen={modalDataWarningOpen}
               onClose={onDataWarningModalClose}
-              contentClassName={styles.modalContent}
             >
               {htmlSafeParse(t((t) => (t.dataview as any)[areaDataview?.id]?.dataWarningDetail))}
             </Modal>

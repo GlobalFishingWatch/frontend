@@ -1,7 +1,6 @@
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import cx from 'classnames'
 
 import { DataviewType } from '@globalfishingwatch/api-types'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
@@ -155,7 +154,7 @@ export default function ReportSummaryTags({
               icon={filtersUIOpen ? 'filter-on' : 'filter-off'}
               size="small"
               onClick={!disabledFilters ? onToggleFiltersUIOpen : undefined}
-              className={cx('print-hidden', styles.filterButton)}
+              className="print-hidden"
               tooltip={
                 disabledFilters
                   ? t((t) => t.layer.timeGraphFiltersDisabled)

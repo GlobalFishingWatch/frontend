@@ -1,7 +1,6 @@
 import { Fragment, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import cx from 'classnames'
 
 import { DatasetTypes, EXCLUDE_FILTER_ID } from '@globalfishingwatch/api-types'
 import type { SupportedDatasetFilter } from '@globalfishingwatch/datasets-client'
@@ -166,7 +165,7 @@ function DatasetSchemaField({
   return (
     <Fragment>
       {valuesSelected.length > 0 && (
-        <div className={cx(styles.filter, className)}>
+        <div className={className}>
           <label className={styles.tagListLabel}>
             {getFilterLabelById(field, label)}
             {filterOperation === EXCLUDE_FILTER_ID && ` (${t((t) => t.common.excluded)})`}

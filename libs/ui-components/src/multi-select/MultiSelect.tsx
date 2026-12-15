@@ -271,7 +271,7 @@ export function MultiSelect(props: MultiSelectProps) {
 
   return (
     <div className={className}>
-      <div className={cx(styles.labelContainer, labelContainerClassName)}>
+      <div className={labelContainerClassName}>
         {label !== undefined && (
           <label className={cx(styles.label, { [styles.disabled]: disabled })}>
             {label}

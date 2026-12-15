@@ -101,7 +101,7 @@ export default function ReportActivityPeriodComparison() {
   if (!timeComparison) return null
 
   return (
-    <div className={styles.container}>
+    <div>
       <div className={styles.timeSelection}>
         <div>
           <div className={styles.inputDateLabel}>
@@ -114,7 +114,7 @@ export default function ReportActivityPeriodComparison() {
               ></path>
             </svg>
             <label>{t((t) => t.analysis.periodComparison1st)}</label>
-            <Hint id="periodComparisonBaseline" className={styles.helpHint} />
+            <Hint id="periodComparisonBaseline" />
           </div>
           <InputDate
             // label={t((t) => t.analysis.periodComparison1st)}

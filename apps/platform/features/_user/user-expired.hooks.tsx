@@ -14,7 +14,7 @@ export const useUserExpiredToast = () => {
   const toastId = useRef<any>(undefined)
 
   const ToastContent = () => (
-    <div className={styles.disclaimer}>
+    <div>
       <Trans i18nKey={(t) => t.errors.sessionExpired}>
         Your session has expired, please
         <LoginLink className={styles.link} loginSource="user-session-expired">

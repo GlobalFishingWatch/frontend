@@ -1,7 +1,6 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import cx from 'classnames'
 import { DateTime } from 'luxon'
 
 import { Button, Icon } from '@globalfishingwatch/ui-components'
@@ -90,7 +89,7 @@ export default function VesselGroupReportTitle() {
 
   return (
     <div className={styles.container}>
-      <div className={cx(styles.row, styles.border)}>
+      <div className={styles.row}>
         <div>
           {vesselGroup.ownerType === 'user' && (
             <label className={styles.userLabel}>{t((t) => t.vesselGroupReport.user)}</label>

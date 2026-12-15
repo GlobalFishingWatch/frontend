@@ -53,13 +53,11 @@ function ActivityAuxiliaryLayer({ dataview }: LayerPanelProps) {
           onClick={onAuxiliarLayerSwitchToggle}
           tooltip={t((t) => t.layer.toggleVisibility)}
           tooltipPlacement="top"
-          className={styles.switch}
           color={dataview.config?.color}
         />
         <Title
           title={datasetTitle}
           className={styles.name}
-          classNameActive={styles.active}
           dataview={dataview}
           onToggle={onAuxiliarLayerSwitchToggle}
         />

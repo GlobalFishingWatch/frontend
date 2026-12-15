@@ -52,7 +52,7 @@ function ReportVessels({
     <div className={styles.container}>
       {!showOnlyTable && (
         <div className={styles.titleRow}>
-          {title && <label className={styles.blockTitle}>{title}</label>}
+          {title && <label>{title}</label>}
           <ReportVesselsGraphSelector loading={loading} />
           {!loading && (
             <ReportGraphScreenshot

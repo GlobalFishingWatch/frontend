@@ -176,12 +176,7 @@ export default function ReportHotspotControls() {
       }
     >
       <div>
-        <Button
-          onClick={togglePanelOpen}
-          type="border-secondary"
-          size="default"
-          className={styles.actionButton}
-        >
+        <Button onClick={togglePanelOpen} type="border-secondary" size="default">
           {t((t) => t.analysis.hotspot.title)}
 
           <Icon

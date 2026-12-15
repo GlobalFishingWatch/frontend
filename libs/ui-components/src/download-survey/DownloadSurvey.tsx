@@ -122,7 +122,7 @@ export function DownloadSurvey({
       {showForm && (
         <div className={styles.questions}>
           <div>
-            <p className={styles.fieldLabel}>{labels.intentLabel}</p>
+            <p>{labels.intentLabel}</p>
             <TextArea
               value={usageIntent}
               className={styles.textArea}
@@ -133,7 +133,7 @@ export function DownloadSurvey({
             />
           </div>
           <div>
-            <p className={styles.fieldLabel}>{labels.contactPermissionLabel}</p>
+            <p>{labels.contactPermissionLabel}</p>
             <Choice
               options={contactConsentOptions}
               onSelect={(o) => setContactConsent(o.id as DownloadSurveyContactConsent)}
@@ -152,7 +152,6 @@ export function DownloadSurvey({
                 id={disableStorageKey}
                 type="checkbox"
                 onChange={() => setDisableDownloadSurvey(!disableDownloadSurvey)}
-                className={styles.disableCheckbox}
                 checked={disableDownloadSurvey}
               />
               <label className={styles.disableLabel} htmlFor={disableStorageKey}>
@@ -163,7 +162,6 @@ export function DownloadSurvey({
         {showForm && (
           <Button
             onClick={onConfirmClick}
-            className={styles.footerBtn}
             disabled={usageIntent === ''}
             loading={loading}
             type="secondary"
@@ -173,7 +171,6 @@ export function DownloadSurvey({
         )}
         <Button
           onClick={downloading ? undefined : onClose}
-          className={styles.footerBtn}
           loading={downloading}
           disabled={downloading}
         >

@@ -29,7 +29,11 @@ function SearchFooter() {
   const displayedTotal = hasMoreResults ? searchResultsPagination.total : searchResults.length
 
   return (
-    <div className={cx('card', styles.footer, styles[activeSearchOption])}>
+    <div
+      className={cx('card', styles.footer, {
+        [styles.advanced]: activeSearchOption === 'advanced',
+      })}
+    >
       {searchResults && searchResults.length !== 0 && (
         <label className={styles.results}>
           {`${t((t) => t.search.seeing)} `}

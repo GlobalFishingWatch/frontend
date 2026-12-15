@@ -278,7 +278,7 @@ function VesselLayerPanel({
                         />
                       }
                     >
-                      <div className={styles.filterButtonWrapper}>
+                      <div>
                         <IconButton
                           icon={filterOpen ? 'filter-on' : 'filter-off'}
                           size="small"
@@ -352,7 +352,7 @@ function VesselLayerPanel({
           <div className={styles.filters}>
             <div className={styles.filters}>
               {showGapSegmentThresholdFilter && (
-                <div className={cx(styles.filter)}>
+                <div>
                   <label className={styles.tagListLabel}>
                     {t((t) => t.layer.gapDuration)} ({t((t) => t.common.hours)})
                   </label>

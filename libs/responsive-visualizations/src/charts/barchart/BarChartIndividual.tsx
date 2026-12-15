@@ -48,9 +48,7 @@ export function IndividualBarChart({
             ).length
             return (
               <div key={index} className={styles.barContainer}>
-                <label className={styles.label}>
-                  {barValueFormatter?.(totalPoints) || totalPoints}
-                </label>
+                <label>{barValueFormatter?.(totalPoints) || totalPoints}</label>
                 <ul className={styles.bar} style={{ gap: POINT_GAP }}>
                   {(
                     item?.[valueKeys as string] as ResponsiveVisualizationValue<'individual'>[]
