@@ -6,6 +6,7 @@ import type {
   VesselRegistryAuthorization,
   VesselRegistryOperator,
   VesselRegistryOwner,
+  VesselRegistryProperty,
 } from '@globalfishingwatch/api-types'
 import { VesselIdentitySourceEnum } from '@globalfishingwatch/api-types'
 import type { LonglineCategory } from '@globalfishingwatch/deck-loaders'
@@ -18,10 +19,13 @@ import { type CsvConfig, objectArrayToCSV, parseCSVDate, parseCSVList } from 'ut
 import { getSolarTimeZone, getUTCDateTime } from 'utils/dates'
 import { EMPTY_FIELD_PLACEHOLDER } from 'utils/info'
 
+const formatRegistryDates = ({ dateFrom, dateTo }: VesselRegistryProperty) =>
+  dateFrom && dateTo ? ` (${dateFrom}-${dateTo})` : ''
+
 const parseRegistryOwners = (owners: VesselRegistryOwner[]) => {
   return parseCSVList(
     owners?.map((owner) => {
-      return `${owner.name}-${owner.flag} (${owner.dateFrom}-${owner.dateTo})`
+      return `${owner.name}-${owner.flag}${formatRegistryDates(owner)}`
     })
   )
 }
@@ -37,7 +41,7 @@ const parseRegistryOperator = (operator: VesselRegistryOperator) => {
 const parseRegistryAuthorizations = (authorizations: VesselRegistryAuthorization[]) => {
   return parseCSVList(
     authorizations?.map((authorization) => {
-      return `${authorization.sourceCode} (${authorization.dateFrom}-${authorization.dateTo})`
+      return `${authorization.sourceCode}${formatRegistryDates(authorization)}`
     })
   )
 }

@@ -119,9 +119,11 @@ const RelatedOwnerVessels = () => {
                 {formatInfoField(owner.name, 'owner')} ({formatInfoField(owner.flag, 'flag')})
               </span>
             </Tooltip>{' '}
-            <span className={styles.secondary}>
-              <I18nDate date={owner.dateFrom} /> - <I18nDate date={owner.dateTo} />
-            </span>
+            {owner.dateFrom && owner.dateTo && (
+              <span className={styles.secondary}>
+                <I18nDate date={owner.dateFrom} /> - <I18nDate date={owner.dateTo} />
+              </span>
+            )}
             <OwnerVessels
               owner={owner.name}
               ownerFlag={owner.flag}

@@ -386,7 +386,11 @@ export function filterRegistryInfoByDateAndSSVID(
   if (!registryInfo?.length) return []
   return sortVesselRegistryProperties(
     registryInfo.filter((info) => {
-      let conditions = [info.dateFrom <= timerange.end, info.dateTo >= timerange.start]
+      // Registry-only (unmatched) vessels have no dates: a missing date is an open bound
+      let conditions = [
+        !info.dateFrom || !timerange.end || info.dateFrom <= timerange.end,
+        !info.dateTo || !timerange.start || info.dateTo >= timerange.start,
+      ]
       if (ssvid) {
         conditions = [...conditions, info.ssvid === ssvid]
       }
