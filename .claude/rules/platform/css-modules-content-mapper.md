@@ -3,6 +3,8 @@ name: css-modules-content-mapper
 description: apps/platform typechecks CSS Modules class names through css-modules-content-mapper (TS 7.1 contentMappers); tsc needs --runExternalCode and a missing class is a type error
 paths:
   - 'apps/platform/tsconfig.json'
+  - 'libs/*/tsconfig.json'
+  - 'nx.json'
   - 'apps/platform/project.json'
   - '**/*.module.css'
 ---
@@ -29,6 +31,9 @@ accepted any name. Lib source is checked too, because platform reads lib `src`
 - Unknown class = delete the reference or add the CSS. Never rename to the "Did you mean"
   suggestion without checking it visually; the suggestion is usually a different element's class.
 - It catches used-but-undefined classes only, not defined-but-unused ones.
-- Libs' own `typecheck` targets do not run the mapper; their CSS is checked through platform.
+- `timebar`, `ui-components` and `responsive-visualizations` register it too (only libs with CSS
+  Modules). They are `composite`, so their `include` must list `src/**/*.module.css`, or tsc fails
+  with `TS6307`. The `nx.json` typecheck default passes `--runExternalCode` for every project.
+- Lib builds (`@nx/js:tsc`, TS 6) ignore `contentMappers` and emit the same `.js`/`.d.ts`.
 
 See [[typescript7-migration]].
