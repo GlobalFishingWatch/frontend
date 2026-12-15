@@ -144,7 +144,7 @@ const DatasetInfoContainer = ({
 
   return (
     <div className={cx(styles.container)}>
-      <div className={cx(styles.header)}>
+      <div>
         <ContentHeader
           title={
             <>
@@ -167,7 +167,7 @@ const DatasetInfoContainer = ({
             />
           </div>
         )}
-        <div className={cx(styles.content)}>
+        <div>
           {migramarInfo ? (
             <div className={migramarStyles.infoContent}>{htmlSafeParse(migramarInfo)}</div>
           ) : (

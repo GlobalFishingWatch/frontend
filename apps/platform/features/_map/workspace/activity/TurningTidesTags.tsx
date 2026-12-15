@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import cx from 'classnames'
 import { uniqBy } from 'es-toolkit'
 
 import {
@@ -12,8 +11,6 @@ import { TagList } from '@globalfishingwatch/ui-components'
 
 import { selectVesselsDataviews } from 'features/_map/dataviews/selectors/dataviews.categories.selectors'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
-
-import styles from '../shared/LayerFilters.module.css'
 
 type LayerFiltersProps = {
   dataview: UrlDataviewInstance
@@ -51,14 +48,9 @@ function TurningTidesTags({ dataview }: LayerFiltersProps) {
   }
 
   return (
-    <div className={cx(styles.filter)}>
+    <div>
       <label>{t((t) => t.common.vessels)}</label>
-      <TagList
-        tags={vesselsTags}
-        color={dataview.config?.color}
-        className={styles.tagList}
-        onRemove={onRemoveFilterClick}
-      />
+      <TagList tags={vesselsTags} color={dataview.config?.color} onRemove={onRemoveFilterClick} />
     </div>
   )
 }

@@ -12,7 +12,7 @@ interface EventProps {
 
 const ActivityEvent: React.FC<EventProps> = ({ type }): React.ReactElement<any> => {
   return (
-    <div className={cx(styles.icon, styles[type])}>
+    <div className={cx(styles.icon, type !== 'gaps' && styles[type])}>
       <Icon icon={`event-${type}`} />
     </div>
   )

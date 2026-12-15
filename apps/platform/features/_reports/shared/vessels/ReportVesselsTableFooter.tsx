@@ -201,7 +201,7 @@ export default function ReportVesselsTableFooter({ activityUnit }: ReportVessels
               </label>
             </button>
           )}
-          <span className={cx(styles.noWrap, styles.right)} translate="no">
+          <span className={styles.noWrap} translate="no">
             {reportVesselFilter && (
               <Fragment>
                 <I18nNumber number={pagination.totalFiltered} /> {t((t) => t.common.of)}{' '}

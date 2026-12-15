@@ -64,7 +64,7 @@ const MapAnnotationsDialog = (): React.ReactNode | null => {
       onClose={resetMapAnnotation}
     >
       <div className={styles.popupContent} ref={ref}>
-        <div className={styles.flex}>
+        <div>
           <InputText
             value={mapAnnotation?.label || ''}
             onChange={(e) => setMapAnnotation({ label: e.target.value })}

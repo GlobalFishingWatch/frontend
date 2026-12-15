@@ -169,7 +169,7 @@ const VesselGroupReportInsightMOU = ({ skip }: { skip?: boolean }) => {
       ) : error ? (
         <InsightError error={error as ParsedAPIError} />
       ) : (
-        <div className={styles.insightContent}>
+        <div>
           <div className={styles.nested}>
             <label className={styles.row}>{t((t) => t.vessel.insights.countries.paris)}</label>
             {hasVesselsInParisMOU ? (

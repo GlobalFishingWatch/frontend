@@ -129,7 +129,7 @@ function Hint({ id, className }: HintProps) {
             />
           )}
           <div className={styles.content}>
-            <p className={styles.text}>
+            <p>
               {t((t) => t[id], {
                 ns: 'help-hints',
               })}

@@ -132,7 +132,7 @@ export const UserGuideContentComponent = ({
         [styles.userGuideBackground]: !tableOfContentsOpen,
       })}
     >
-      <div className={cx(styles.header)}>
+      <div>
         <ContentHeader
           title={
             tableOfContentsOpen ? (
@@ -224,7 +224,7 @@ export const UserGuideContentComponent = ({
             }}
           />
         ) : (
-          <div className={cx(styles.content)}>
+          <div>
             <h2 className={styles.sectionTitle}>{selectedSection.title}</h2>
             <ContentMarkdown>{selectedSection.body}</ContentMarkdown>
             {selectedSection.subsections?.map((subsection) => (

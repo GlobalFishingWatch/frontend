@@ -95,7 +95,6 @@ const ReferenceLayersControl = () => {
                   onClick={() => updateAreaLayersVisibility(layer.id, !layer.visible)}
                   id={layer.id}
                   color={layer.color}
-                  className={styles.switch}
                   disabled={reportAreaDataviews.some((d) => d.id === layer.id)}
                 />
                 <p

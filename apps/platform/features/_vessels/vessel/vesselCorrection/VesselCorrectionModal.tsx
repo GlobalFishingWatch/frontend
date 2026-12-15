@@ -275,7 +275,6 @@ function VesselCorrectionModal({ isOpen = false, onClose }: InfoCorrectionModalP
                       />
                     ) : (
                       <InputText
-                        className={styles.input}
                         onChange={(e) =>
                           setProposedValues({
                             ...proposedValues,
@@ -297,7 +296,6 @@ function VesselCorrectionModal({ isOpen = false, onClose }: InfoCorrectionModalP
           <InputText
             placeholder={t((t) => t.vessel.vesselCorrection.commentPlaceholder)}
             value={proposedValues?.comments || ''}
-            className={styles.input}
             onChange={(e) =>
               setProposedValues({
                 ...proposedValues,

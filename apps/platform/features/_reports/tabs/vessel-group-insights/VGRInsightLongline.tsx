@@ -146,12 +146,7 @@ const VesselGroupReportInsightLongline = ({ skip }: { skip?: boolean }) => {
             {isOpen && (
               <ul className={insightStyles.eventDetailsList}>
                 {vessel.events.map((event) => (
-                  <Event
-                    key={event.id}
-                    event={event as VesselEvent}
-                    className={insightStyles.event}
-                    localTime={localTime}
-                  />
+                  <Event key={event.id} event={event as VesselEvent} localTime={localTime} />
                 ))}
               </ul>
             )}

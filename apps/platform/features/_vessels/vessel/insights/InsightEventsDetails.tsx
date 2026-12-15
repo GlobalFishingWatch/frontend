@@ -36,7 +36,7 @@ const InsightEventDetails = ({
       {visible && events.length > 0 && (
         <ul className={styles.eventDetailsList}>
           {events.map((event) => (
-            <Event key={event.id} event={event} className={styles.event} />
+            <Event key={event.id} event={event} />
           ))}
         </ul>
       )}

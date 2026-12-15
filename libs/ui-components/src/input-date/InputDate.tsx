@@ -63,7 +63,9 @@ function InputDateComponent(props: InputDateProps, forwardedRef: Ref<HTMLInputEl
     ...rest,
   }
   return (
-    <div className={cx(baseStyles.container, styles.container, styles[inputSize], className)}>
+    <div
+      className={cx(baseStyles.container, inputSize !== 'medium' && styles[inputSize], className)}
+    >
       {labelContent && labelTooltip ? (
         <Tooltip content={labelTooltip}>
           <label htmlFor={inputProps.id}>{labelContent}</label>

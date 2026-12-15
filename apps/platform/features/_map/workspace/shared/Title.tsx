@@ -16,7 +16,7 @@ import styles from './Title.module.css'
 type TitleProps = {
   dataview: UrlDataviewInstance
   className: string
-  classNameActive: string
+  classNameActive?: string
   /** Overrides the dataview visibility for the active style, e.g. when the layer can't be shown */
   active?: boolean
   title: string | ReactNode
@@ -62,9 +62,11 @@ const Title = (props: TitleProps) => {
     <Tooltip content={showTooltip && (title as string).length > 20 ? title : ''}>
       {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
       <h3
-        className={cx(styles.titleSpan, className, {
-          [classNameActive]: active ?? layerActive,
-        })}
+        className={cx(
+          styles.titleSpan,
+          className,
+          classNameActive && { [classNameActive]: active ?? layerActive }
+        )}
         onClick={onToggleLayerActive}
         {...(toggleVisibility && { [KEEP_MAP_POPUP_ATTRIBUTE]: true })}
       >

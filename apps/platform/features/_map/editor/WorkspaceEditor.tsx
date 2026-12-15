@@ -98,7 +98,7 @@ const WorkspaceEditor = ({ onEditClick }: WorkspaceEditorProps) => {
 
   const groupedDataviews = groupBy(editorDataviews, (d) => d.category || '')
   return (
-    <div className={styles.content}>
+    <div>
       <ul className={styles.dataviewsList}>
         {Object.entries(groupedDataviews)
           .sort(([categoryA], [categoryB]) => categoryA.localeCompare(categoryB))

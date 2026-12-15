@@ -157,7 +157,9 @@ export function Select(props: SelectProps) {
         <ul
           ref={listRef}
           {...getMenuProps()}
-          className={cx(styles.optionsContainer, styles[direction], styles[align])}
+          className={cx(styles.optionsContainer, styles[direction], {
+            [styles.right]: align === 'right',
+          })}
         >
           {!disabled && isOpen && options.length > 0 && (
             <div

@@ -90,7 +90,7 @@ function DateInputGroup({
 }: DateInputGroupProps) {
   const errorClass = { [styles.error]: !valid || !startBeforeEnd }
   return (
-    <div className={styles.dateContainer}>
+    <div>
       <label className={styles.dateLabel}>{groupLabel}</label>
       <div className={styles.selectorsContainer}>
         <div className={classNames(styles.selectorGroup, styles.long)}>

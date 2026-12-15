@@ -87,7 +87,7 @@ const VesselRegistryField = ({
       return null
     }
     return (
-      <div className={cx(styles.fieldGroupContainer, styles.flex)} key={key}>
+      <div className={styles.fieldGroupContainer} key={key}>
         {showLabel && (
           <div className={styles.labelContainer}>
             <label>

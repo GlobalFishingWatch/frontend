@@ -18,11 +18,11 @@ const UserDatasetInfoContainer = ({ id: sidePanelId }: Pick<SidePanelState, 'id'
 
   return (
     <div className={cx(styles.container)}>
-      <div className={cx(styles.header)}>
+      <div>
         <ContentHeader title={dataset.name} />
       </div>
       <div ref={scrollContainerRef} className={cx(styles.scrollContainer)}>
-        <div className={cx(styles.content)}>
+        <div>
           <ContentMarkdown>{dataset.description}</ContentMarkdown>
         </div>
       </div>

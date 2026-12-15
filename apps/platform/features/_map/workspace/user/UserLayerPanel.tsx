@@ -333,7 +333,7 @@ function UserPanel({
                       </Fragment>
                     }
                   >
-                    <div className={styles.filterButtonWrapper}>
+                    <div>
                       <IconButton
                         icon={filterOpen ? 'filter-on' : 'filter-off'}
                         size="small"
