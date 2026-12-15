@@ -180,12 +180,11 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
       return this._getCurrentColorDomain()
     }
 
-    const { startFrame, endFrame } = getIntervalFrames({
-      startTime,
-      endTime,
-      availableIntervals,
-      bufferedStart: this._getTilesCache()?.bufferedStart || 0,
-    })
+    const frames = getIntervalFrames({ startTime, endTime, availableIntervals })
+    if (!frames) {
+      return this._getCurrentColorDomain()
+    }
+    const { startFrame, endFrame } = frames
 
     const timeRangeKey = getTimeRangeKey(startFrame, endFrame)
 
@@ -301,6 +300,7 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
   }
 
   _onViewportLoad = (tiles: Tile2DHeader[]) => {
+    console.log('🚀 ~ tiles:', tiles)
     this.updateColorDomain()
     if (this.props.onViewportLoad) {
       this.props.onViewportLoad(tiles)
@@ -451,7 +451,7 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
     const { zoom, start, end, ...tilesCache } = this.state.tilesCache
     // Keyed on the requested date-range, not the chunk bounds: crossing a chunk boundary moves
     // start/end while the clamped URL stays identical, and refetching every tile then is pure waste.
-    // bufferedStart stays in the key, the parser uses it as the frame base. Time compare and
+    // bufferedStart stays in the key: the date-range starts there. Time compare and
     // temporal aggregation build their requests from the raw times, so they keep start/end
     const keepTimes =
       tilesCache.temporalAggregation ||
@@ -571,12 +571,9 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
 
   getIsPositionsAvailable() {
     const { startTime, endTime, availableIntervals } = this.props
-    const { startFrame, endFrame } = getIntervalFrames({
-      startTime,
-      endTime,
-      availableIntervals,
-      bufferedStart: this.state.tilesCache?.bufferedStart ?? 0,
-    })
+    const frames = getIntervalFrames({ startTime, endTime, availableIntervals })
+    if (!frames) return false
+    const { startFrame, endFrame } = frames
     return getAreTilePositionsAvailable({
       tilesData: this.getTilesData(),
       viewport: this.context.viewport,

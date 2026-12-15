@@ -134,12 +134,9 @@ export class FourwingsFootprintTileLayer extends FourwingsBaseTileLayer<
 
   getIsPositionsAvailable() {
     const { startTime, endTime, availableIntervals } = this.props
-    const { startFrame, endFrame } = getIntervalFrames({
-      startTime,
-      endTime,
-      availableIntervals,
-      bufferedStart: this.state.tilesCache?.bufferedStart ?? 0,
-    })
+    const frames = getIntervalFrames({ startTime, endTime, availableIntervals })
+    if (!frames) return false
+    const { startFrame, endFrame } = frames
     return getAreTilePositionsAvailable({
       tilesData: this.getTilesData(),
       viewport: this.context.viewport,
