@@ -1,48 +1,36 @@
-import type { FourwingsFeatureProperties, FourwingsInterval } from '../lib/types'
+import type { FourwingsInterval } from '../lib/types'
 
 import { CONFIG_BY_INTERVAL } from './time'
 
-/** Absolute interval frame for a sublayer. Use as startOffset only when tileStartFrame is 0. */
-export function getFourwingsSublayerStartFrame(
-  // Partial: both are defaulted to 0 below, so callers may pass neither.
-  properties: Partial<Pick<FourwingsFeatureProperties, 'tileStartFrame' | 'startOffsets'>>,
-  sublayerIndex: number
-) {
-  return (properties.tileStartFrame ?? 0) + (properties.startOffsets?.[sublayerIndex] ?? 0)
-}
-
+/** Timestamp of a cell's value: `startOffset` is the sublayer's absolute first frame */
 export function getFourwingsValueTimestamp(
   interval: FourwingsInterval,
-  tileStartFrame: number,
   startOffset: number,
   valueIndex: number
 ): number {
-  return CONFIG_BY_INTERVAL[interval].getIntervalTimestamp(
-    tileStartFrame + startOffset + valueIndex
-  )
+  return CONFIG_BY_INTERVAL[interval].getIntervalTimestamp(startOffset + valueIndex)
 }
 
+/** Index of the value at `timestamp`, -1 when no value starts exactly there */
 export function findFourwingsValueIndexByTimestamp({
   interval,
-  tileStartFrame = 0,
   startOffset = 0,
   valuesLength,
   timestamp,
 }: {
   interval: FourwingsInterval
-  tileStartFrame?: number
   startOffset?: number
   valuesLength: number
   timestamp: number
 }): number {
-  for (let valueIndex = 0; valueIndex < valuesLength; valueIndex++) {
-    if (
-      getFourwingsValueTimestamp(interval, tileStartFrame, startOffset, valueIndex) === timestamp
-    ) {
-      return valueIndex
-    }
-  }
-  return -1
+  const frame = CONFIG_BY_INTERVAL[interval].getIntervalFrame(timestamp)
+  const valueIndex = frame - startOffset
+  return Number.isInteger(valueIndex) &&
+    valueIndex >= 0 &&
+    valueIndex < valuesLength &&
+    getFourwingsValueTimestamp(interval, startOffset, valueIndex) === timestamp
+    ? valueIndex
+    : -1
 }
 
 export type FourwingsDateBucket = Record<number, number> & { count?: number[] }
@@ -81,7 +69,6 @@ function getBucketsByFrame(
 
 export function accumulateSublayerValuesByFrame({
   interval,
-  tileStartFrame = 0,
   startOffset = 0,
   values,
   data,
@@ -90,7 +77,7 @@ export function accumulateSublayerValuesByFrame({
   maxVisibleValue,
 }: {
   interval: FourwingsInterval
-  tileStartFrame?: number
+  /** The sublayer's absolute first frame */
   startOffset?: number
   /** `NaN` or `undefined` = no data */
   values: ArrayLike<number | undefined>
@@ -102,14 +89,13 @@ export function accumulateSublayerValuesByFrame({
   const hasMinVisibleValue = minVisibleValue !== undefined
   const hasMaxVisibleValue = maxVisibleValue !== undefined
   const bucketsByFrame = getBucketsByFrame(data, interval)
-  const firstFrame = tileStartFrame + startOffset
 
   for (let valueIndex = 0; valueIndex < values.length; valueIndex++) {
     const value = values[valueIndex]
     if (value === undefined || Number.isNaN(value)) {
       continue
     }
-    const sublayerDateData = bucketsByFrame.get(firstFrame + valueIndex)
+    const sublayerDateData = bucketsByFrame.get(startOffset + valueIndex)
     if (
       sublayerDateData &&
       (!hasMinVisibleValue || value >= minVisibleValue!) &&
@@ -122,43 +108,4 @@ export function accumulateSublayerValuesByFrame({
       }
     }
   }
-}
-
-export function accumulateFourwingsSublayerByFrame({
-  interval,
-  properties,
-  chunkBufferedStart,
-  sublayerIndex,
-  values,
-  data,
-  minVisibleValue,
-  maxVisibleValue,
-}: {
-  interval: FourwingsInterval
-  properties: Pick<FourwingsFeatureProperties, 'tileStartFrame' | 'startOffsets'>
-  chunkBufferedStart: number
-  sublayerIndex: number
-  values: ArrayLike<number | undefined>
-  data: Record<number, FourwingsDateBucket>
-  minVisibleValue?: number
-  maxVisibleValue?: number
-}) {
-  const chunkTileStartFrame = CONFIG_BY_INTERVAL[interval].getIntervalFrame(chunkBufferedStart)
-
-  return accumulateSublayerValuesByFrame({
-    interval,
-    tileStartFrame: 0,
-    startOffset: getFourwingsSublayerStartFrame(
-      {
-        tileStartFrame: properties.tileStartFrame ?? chunkTileStartFrame,
-        startOffsets: properties.startOffsets,
-      },
-      sublayerIndex
-    ),
-    values,
-    data,
-    sublayerIndex,
-    minVisibleValue,
-    maxVisibleValue,
-  })
 }

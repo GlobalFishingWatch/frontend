@@ -201,7 +201,9 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
       return []
     }
     const sublayersVisibleValues = getSublayersVisibleValuesHash(sublayers)
-    const { startFrame, endFrame } = getCellLayerFrames(this.props)
+    const frames = getCellLayerFrames(this.props)
+    if (!frames) return []
+    const { startFrame, endFrame } = frames
 
     this.timeRangeKey = getTimeRangeKey(startFrame, endFrame)
     this.startFrame = startFrame

@@ -58,13 +58,9 @@ export function aggregateSublayerValues(
     return undefined
   }
   if (aggregationOperation === FourwingsAggregationOperation.Avg) {
-    let nonEmptyValuesLength = 0
-    return (
-      finiteValues.reduce((acc: number, value) => {
-        if (value) nonEmptyValuesLength++
-        return acc + value
-      }, 0) / (nonEmptyValuesLength || 1)
-    )
+    const nonZeroValues = finiteValues.filter((value) => value !== 0)
+    // no non-zero value: every finite value is 0
+    return nonZeroValues.length ? sum(nonZeroValues) / nonZeroValues.length : 0
   }
   if (aggregationOperation === FourwingsAggregationOperation.AvgDegrees) {
     const radians = finiteValues.map((degree) => degree * (Math.PI / 180))
@@ -89,12 +85,11 @@ export const getCellValuesFrameRange = ({
   endFrame: number
   startOffset: number
 }): [number, number] => {
-  const from = Math.max(startFrame - startOffset, 0)
-  if (startFrame === endFrame) {
-    return [from, from + 1]
-  }
-  const to = endFrame - startOffset
-  return [from, to < valuesLength ? to : valuesLength]
+  // always 0 <= from <= to <= valuesLength: a window outside the series is an empty range
+  const first = startFrame - startOffset
+  const end = startFrame === endFrame ? first + 1 : endFrame - startOffset
+  const from = Math.min(Math.max(first, 0), valuesLength)
+  return [from, Math.max(from, Math.min(end, valuesLength))]
 }
 
 type SliceableValues = ArrayLike<number> & { slice(from: number, to: number): ArrayLike<number> }
@@ -110,9 +105,6 @@ export const sliceCellValues = <T extends SliceableValues>({
   endFrame: number
   startOffset: number
 }): ReturnType<T['slice']> | number[] => {
-  if (!values || !values.length) {
-    return []
-  }
   const [from, to] = getCellValuesFrameRange({
     valuesLength: values.length,
     startFrame,
@@ -144,29 +136,25 @@ export function aggregateCellWindow({
   aggregationOperation?: FourwingsAggregationOperation
 }): number | undefined {
   const sums = cell.sums?.[sublayerIndex]
-  if (!sums || to <= from) {
+  if (!sums || to <= from || !hasFrames(cell, sublayerIndex, from, to)) {
     return undefined
   }
-  // Nearly every read here is a cache miss: each typed array is its own object (header) and the
-  // two ends of the window are far apart. A non-zero sum or non-zero count already proves the
-  // window holds data, so `counts` is only touched when that can't tell a measured 0 from no data
   if (aggregationOperation === FourwingsAggregationOperation.AvgDegrees) {
     // a circular mean can't be built from running totals
-    return hasFrames(cell, sublayerIndex, from, to)
-      ? aggregateSublayerValues(cell.values[sublayerIndex].subarray(from, to), aggregationOperation)
-      : undefined
+    return aggregateSublayerValues(
+      cell.values[sublayerIndex].subarray(from, to),
+      aggregationOperation
+    )
   }
   const sum = sums[to] - sums[from]
-  let value = sum
-  let hasData = sum !== 0
-  if (aggregationOperation === FourwingsAggregationOperation.Avg) {
-    // nonZeroCounts is only parsed for avg datasets; the frames with data is the closest fallback
-    const denominators = cell.nonZeroCounts?.[sublayerIndex] ?? cell.counts[sublayerIndex]
-    const denominator = denominators[to] - denominators[from]
-    hasData ||= denominator !== 0
-    value = sum / (denominator || 1)
+  if (aggregationOperation !== FourwingsAggregationOperation.Avg) {
+    return sum
   }
-  return hasData || hasFrames(cell, sublayerIndex, from, to) ? value : undefined
+  // nonZeroCounts is only parsed for avg datasets; the frames with data is the closest fallback
+  const denominators = cell.nonZeroCounts?.[sublayerIndex] ?? cell.counts[sublayerIndex]
+  const denominator = denominators[to] - denominators[from]
+  // no non-zero frame: every frame with data is 0
+  return denominator ? sum / denominator : 0
 }
 
 /**
@@ -184,15 +172,8 @@ export const aggregateCell = ({
   aggregated.length = values.length
   for (let sublayerIndex = 0; sublayerIndex < values.length; sublayerIndex++) {
     const sublayerValues = values[sublayerIndex]
-    const startOffset = startOffsets?.[sublayerIndex]
-    if (
-      !sublayerValues ||
-      startOffset === undefined ||
-      // all values are before time range
-      endFrame - startOffset < 0 ||
-      // all values are after time range
-      startFrame - startOffset >= sublayerValues.length
-    ) {
+    const startOffset = startOffsets[sublayerIndex]
+    if (!sublayerValues || startOffset === undefined) {
       aggregated[sublayerIndex] = undefined
       continue
     }
@@ -229,13 +210,7 @@ export const compareCell = ({
   if (initialValue === undefined && comparedValue === undefined) {
     return []
   }
-  if (comparedValue === undefined) {
-    return [-(initialValue as number)]
-  }
-  if (initialValue === undefined) {
-    return [comparedValue]
-  }
-  return [comparedValue - initialValue]
+  return [(comparedValue ?? 0) - (initialValue ?? 0)]
 }
 
 function stringHash(s: string): number {

@@ -60,7 +60,9 @@ export class FourwingsFootprintLayer extends CompositeLayer<FourwingsFootprintLa
       return []
     }
 
-    const { startFrame, endFrame } = getCellLayerFrames(this.props)
+    const frames = getCellLayerFrames(this.props)
+    if (!frames) return []
+    const { startFrame, endFrame } = frames
 
     this.startFrame = startFrame
     this.endFrame = endFrame

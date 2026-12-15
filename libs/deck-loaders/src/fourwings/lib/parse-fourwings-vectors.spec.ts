@@ -44,7 +44,6 @@ describe('parse-fourwings-vectors', () => {
           tile: createMockTileBBox(),
           cols: [113],
           rows: [53],
-          bufferedStartDate: 0,
           interval: 'HOUR',
           temporalAggregation: true,
         },
@@ -75,26 +74,19 @@ describe('parse-fourwings-vectors', () => {
           tile: createMockTileBBox(),
           cols: [113],
           rows: [53],
-          bufferedStartDate: 0,
           interval: 'HOUR',
           temporalAggregation: false,
         },
       })
 
       expect(result).toHaveLength(1)
-      expect(result[0].properties.tileStartFrame).toBe(0)
       expect(result[0].properties.startOffsets[0]).toBe(0)
       expect(result[0].properties.velocities).toHaveLength(2)
       expect(result[0].properties.directions).toHaveLength(2)
       expect((result as typeof result & { byteLength: number }).byteLength).toBeGreaterThan(0)
 
       const expectedTimestamps = [0, 1].map((index) =>
-        getFourwingsValueTimestamp(
-          'HOUR',
-          result[0].properties.tileStartFrame!,
-          result[0].properties.startOffsets[0],
-          index
-        )
+        getFourwingsValueTimestamp('HOUR', result[0].properties.startOffsets[0], index)
       )
       expect(expectedTimestamps).toEqual([0, 3_600_000])
     })

@@ -92,48 +92,30 @@ export function getFourwingsChunk(
   })
 }
 
+/** The window's interval and its frames since the epoch: `[startFrame, endFrame)` */
 type FourwingsIntervalFrames = {
   interval: FourwingsInterval
-  tileStartFrame: number
   startFrame: number
   endFrame: number
 }
-
-const INTERVAL_FRAMES_CACHE_MAX_SIZE = 1000
-const intervalFramesCache = new Map<string, FourwingsIntervalFrames>()
 
 export function getIntervalFrames({
   startTime,
   endTime,
   availableIntervals,
-  bufferedStart,
 }: {
   startTime: number
   endTime: number
   availableIntervals?: FourwingsInterval[]
-  bufferedStart: number
-}): FourwingsIntervalFrames {
-  const cacheKey = `${startTime}-${endTime}-${bufferedStart}-${availableIntervals?.join(',')}`
-
-  if (intervalFramesCache.has(cacheKey)) {
-    return intervalFramesCache.get(cacheKey)!
-  }
-
+}): FourwingsIntervalFrames | undefined {
   const interval = getFourwingsInterval(startTime, endTime, availableIntervals)
   const intervalConfig = CONFIG_BY_INTERVAL[interval]
-  if (!intervalConfig) {
-    console.error(`Invalid interval: ${interval}`)
-    return { interval, tileStartFrame: 0, startFrame: 0, endFrame: 0 }
-  }
+  // no available interval: no window, so nothing is drawn or read
+  if (!intervalConfig) return undefined
 
-  const tileStartFrame = Math.ceil(intervalConfig.getIntervalFrame(bufferedStart) ?? 0)
-  const startFrame = Math.ceil(intervalConfig.getIntervalFrame(startTime) - tileStartFrame)
-  const endFrame = Math.ceil(intervalConfig.getIntervalFrame(endTime) - tileStartFrame)
+  // absolute, like the cells' `startOffsets`: no chunk enters the count
+  const startFrame = Math.ceil(intervalConfig.getIntervalFrame(startTime))
+  const endFrame = Math.ceil(intervalConfig.getIntervalFrame(endTime))
 
-  const result = { interval, tileStartFrame, startFrame, endFrame }
-  if (intervalFramesCache.size >= INTERVAL_FRAMES_CACHE_MAX_SIZE) {
-    intervalFramesCache.delete(intervalFramesCache.keys().next().value as string)
-  }
-  intervalFramesCache.set(cacheKey, result)
-  return result
+  return { interval, startFrame, endFrame }
 }
