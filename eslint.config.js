@@ -25,6 +25,7 @@ const globalIgnores = {
     '**/coverage/**',
     '**/playwright-report/**',
     '**/test-results/**',
+    '**/.auth/**',
     '**/*.gen.js',
     '**/*.gen.ts',
     '**/*.gen.d.ts',
