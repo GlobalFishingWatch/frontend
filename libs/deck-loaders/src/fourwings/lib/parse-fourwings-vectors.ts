@@ -4,7 +4,6 @@ import { PbfReader as Pbf } from 'pbf'
 import { assignFourwingsFeaturesByteLength } from '../helpers/byte-length'
 import type { BBox } from '../helpers/cells'
 import { generateUniqueId, getCellCoordinates, getCellProperties } from '../helpers/cells'
-import { CONFIG_BY_INTERVAL } from '../helpers/time'
 
 import { descaleFourwingsValue, isFourwingsNoDataValue, NO_DATA_VALUE } from './parse-fourwings'
 import type {
@@ -110,7 +109,6 @@ type CreateVectorFeatureParams = {
   rows: number[]
   tile: ParseFourwingsVectorsOptions['tile']
   subLayerIndex: number
-  tileStartFrame?: number
   numTimeSteps?: number
 }
 
@@ -122,7 +120,6 @@ function createFeature({
   rows,
   tile,
   subLayerIndex,
-  tileStartFrame,
   numTimeSteps = 1,
 }: CreateVectorFeatureParams): FourwingsFeature {
   const cellProperties = getCellProperties(tileBBox, cellNum, cols[subLayerIndex])
@@ -144,7 +141,6 @@ function createFeature({
       values: [],
       sums: [],
       counts: [],
-      tileStartFrame,
       cellId: generateUniqueId(tile!.index.x, tile!.index.y, cellNum),
       cellNum,
       startOffsets: new Array(sublayersLength),
@@ -209,14 +205,12 @@ export const getCellVectorValues = (
   pbf: Pbf
 ) => {
   const options = data.options || ({} as ParseFourwingsVectorsOptions)
-  const { bufferedStartDate, interval, tile, cols, rows } = options
+  const { interval, tile, cols, rows } = options
 
-  if (!tile || !cols || !rows || !interval || bufferedStartDate === undefined) {
+  if (!tile || !cols || !rows || !interval) {
     return
   }
 
-  const intervalConfig = CONFIG_BY_INTERVAL[interval]
-  const tileStartFrame = intervalConfig.getIntervalFrame(bufferedStartDate)
   const tileBBox = createTileBBox(tile)
   const context = getVectorContext(options)
 
@@ -236,14 +230,14 @@ export const getCellVectorValues = (
         cellNum = value
         break
 
-      // this number defines the cell start frame
+      // the cell's first absolute frame (since the epoch, in the tile's interval)
       case CELL_START_INDEX:
-        startFrame = value - tileStartFrame
+        startFrame = value
         break
 
       // this number defines the cell end frame
       case CELL_END_INDEX: {
-        endFrame = value - tileStartFrame
+        endFrame = value
         const numTimeSteps = endFrame - startFrame + 1
 
         let feature = data.features.get(cellNum)
@@ -256,7 +250,6 @@ export const getCellVectorValues = (
             rows,
             tile,
             subLayerIndex,
-            tileStartFrame,
             numTimeSteps,
           })
           data.features.set(cellNum, feature)
@@ -265,9 +258,6 @@ export const getCellVectorValues = (
           if (!feature.properties.velocities || !feature.properties.directions) {
             feature.properties.velocities = new Array(numTimeSteps)
             feature.properties.directions = new Array(numTimeSteps)
-          }
-          if (feature.properties.tileStartFrame === undefined) {
-            feature.properties.tileStartFrame = tileStartFrame
           }
         }
 
@@ -285,7 +275,7 @@ export const getCellVectorValues = (
           const vValue = pbf.readVarint()
 
           // no dates array stored: the timestamp of each value is derived as
-          // getIntervalTimestamp(tileStartFrame + startOffsets[subLayerIndex] + index)
+          // getIntervalTimestamp(startOffsets[subLayerIndex] + index)
           const result = processVectorComponents(uValue, vValue, context)
           if (result) {
             feature.properties.velocities![timeStepIndex] = result.velocity

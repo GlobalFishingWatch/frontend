@@ -238,12 +238,13 @@ export const getFourwingsTimeseriesStats = ({
     }
     const chunk = instance.getChunk?.()
     if (!chunk) return
-    const { startFrame, endFrame } = getIntervalFrames({
+    const frames = getIntervalFrames({
       startTime: DateTime.fromISO(start).toUTC().toMillis(),
       endTime: DateTime.fromISO(end).toUTC().toMillis(),
       availableIntervals: [chunk.interval],
-      bufferedStart: chunk.bufferedStart,
     })
+    if (!frames) return
+    const { startFrame, endFrame } = frames
     const allValues = (features[0].contained as FourwingsFeature[]).flatMap((f) => {
       // NaN frames hold no data. Array.from: flatMap only flattens plain arrays
       const values = Array.from(
