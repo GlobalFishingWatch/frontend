@@ -1,3 +1,4 @@
+import oracles from '@tanstack/eslint-plugin-oracles'
 import { defineConfig } from 'eslint/config'
 
 import {
@@ -43,4 +44,13 @@ export default defineConfig([
   cjsRequireConfig,
   routeFilesConfig,
   moduleBoundariesConfig,
+  // @tanstack/oracles: keeps oracle files honest. Globs resolve against the config that a
+  // project's lint loads (each lib re-exports this file), so `src/**` covers a lib's source
+  oracles.configs.recommended,
+  oracles.configs.production,
+  {
+    files: ['libs/*/src/**/*.{ts,tsx,js,jsx,mjs}'],
+    plugins: { oracle: oracles },
+    rules: { 'oracle/probe-form': 'error' },
+  },
 ])
