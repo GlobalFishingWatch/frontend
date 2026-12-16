@@ -68,11 +68,11 @@
     "migramar": {
       "avp": "Estado (AVP)",
       "baselineYears": "Baseline years",
-      "category_1": "Crítico (≤20%)",
-      "category_2": "Alerta (21-40%)",
-      "category_3": "Estable (41-60%)",
-      "category_4": "Bien (61-80%)",
-      "category_5": "Excelente (>80%)",
+      "category_1": "Crítico (≤10%)",
+      "category_2": "Alerta (11-25%)",
+      "category_3": "Estable (26-50%)",
+      "category_4": "Bien (51-75%)",
+      "category_5": "Excelente (>75%)",
       "comments": "Comments",
       "contact": "Contact",
       "estimatedFinalValue": "Estimated final value",
@@ -86,7 +86,7 @@
       "selectIndicator": "Seleccione un indicador",
       "selectSpecies": "Seleccione una especie",
       "species": "especies",
-      "title": "Plan de Seguimiento de Especies CMAR"
+      "title": "Plan Regional de Monitoreo de Especies Prioritarias (PET)"
     },
     "nauticalmiles": "millas naúticas",
     "newTimeRange": "Haga clic en el boton para ver las embarcaciones activas en el área entre <strong>{{start}}</strong> y <strong>{{end}}</strong>",
