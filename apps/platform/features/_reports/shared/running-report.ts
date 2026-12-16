@@ -2,7 +2,7 @@ import { isEqual } from 'es-toolkit'
 import { parse } from 'qs'
 
 import type { ParsedAPIError } from '@globalfishingwatch/api-client'
-import { getIsRateLimitExceeded, GFWAPI } from '@globalfishingwatch/api-client'
+import { getConcurrentReport, GFWAPI } from '@globalfishingwatch/api-client'
 
 import { getCurrentAppUrl } from 'router/routes.utils'
 
@@ -33,14 +33,6 @@ export function getIsSameReportQuery(a?: string | null, b?: string | null) {
     return parse(queryStart === -1 ? url : url.slice(queryStart + 1))
   }
   return isEqual(toParams(a), toParams(b))
-}
-
-/**
- * The tiler's 429 "a report is already running for this user" always says which report. The
- * gateway's own 429s (`Blocked user`, anonymous per-IP limit) carry no metadata and never clear.
- */
-export function getIsConcurrentReportError(error?: ReportError | null) {
-  return Boolean(error && getIsRateLimitExceeded(error) && error.metadata?.currentReportUrl)
 }
 
 export function getIsReportCancelledError(error?: ReportError | null) {
@@ -100,9 +92,9 @@ async function sendReport<T>(
     if (timedOut) {
       return { waitFor: { query } }
     }
-    if (getIsConcurrentReportError(error)) {
-      const { currentReportUrl, currentReportOrigin } = error.metadata
-      return { waitFor: { query: currentReportUrl, origin: currentReportOrigin } }
+    const running = getConcurrentReport(error)
+    if (running) {
+      return { waitFor: { query: running.url, origin: running.origin } }
     }
     throw error
   } finally {

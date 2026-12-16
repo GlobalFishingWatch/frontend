@@ -22,9 +22,9 @@ const rateLimitedResponse = (status: number, remaining: number) =>
   })
 
 describe('rate limit', () => {
-  it('matches only track visualisation and events urls', () => {
+  it('matches only track visualisation urls', () => {
     expect(isVisualizationRateLimitedUrl('/v3/vessels/abc/tracks?start-date=2024')).toBe(true)
-    expect(isVisualizationRateLimitedUrl('https://gw.org/v3/events?vessels=abc')).toBe(true)
+    expect(isVisualizationRateLimitedUrl('https://gw.org/v3/events?vessels=abc')).toBe(false)
     expect(isVisualizationRateLimitedUrl('/v3/vessels/abc,def/tracks/download?format=csv')).toBe(
       false
     )

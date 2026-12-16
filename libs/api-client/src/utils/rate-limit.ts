@@ -17,17 +17,18 @@ export const parseRateLimit = (response: Response): RateLimit => ({
 })
 
 // ponytail: matched by url, switch to a RateLimit-Policy header if the API adds one
-const VISUALIZATION_RATE_LIMITED_URL = /\/vessels\/[^/?]+\/tracks(\?|$)|\/events(\?|$)/
+// Only GET …/vessels/:vesselId/tracks, on the path (before any `?` or `#`), with Express's optional `/`
+const VISUALIZATION_RATE_LIMITED_URL = /^[^?#]*\/vessels\/[^/?#]+\/tracks\/?(?:[?#]|$)/
 
 export const isVisualizationRateLimitedUrl = (url: string) =>
   VISUALIZATION_RATE_LIMITED_URL.test(url)
 
-/** Dataset the reset endpoint requires, tracks send `dataset` and events `datasets[0]` */
+/**
+ * Dataset the reset endpoint requires, as the API reads it: a non-empty `dataset`, else the first
+ * `datasets` item (`datasets[0]`, `datasets[]`, repeated or comma-separated)
+ */
 export const getRateLimitDataset = (url: string) => {
-  try {
-    const { searchParams } = new URL(url, 'http://localhost')
-    return searchParams.get('dataset') ?? searchParams.get('datasets[0]') ?? undefined
-  } catch {
-    return undefined
-  }
+  const params = new URLSearchParams(/^[^?#]*\?([^#]*)/.exec(url)?.[1])
+  const datasets = [...params].find(([key]) => /^datasets(?:\[0?\])?$/.test(key))?.[1]
+  return params.get('dataset') || datasets?.split(',')[0] || undefined
 }
