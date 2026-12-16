@@ -31,6 +31,8 @@ import {
 import type { MigramarRow, MigramarRowYear } from 'routes/api/migramar/$areaId'
 import type { MigramarDispersionType, MigramarIndicator } from 'routes/api/migramar/options'
 
+import type { RowModel } from './reportEnvironmentMigramar.hooks'
+
 import styles from '../ReportEnvironment.module.css'
 
 function parseBaselineYears(raw: string): number[] | null {
@@ -107,6 +109,38 @@ function DispersionBar({ x1, y1, y2 }: { x1?: number; y1?: number; y2?: number }
   )
 }
 
+// The PRV (AVP in Spanish) is the observed line of the graph, any other model is the predicted one
+const OBSERVED_MODEL_ID = 'AVP'
+
+/** Same look as the observed line and its dots, without a category colour */
+function ObservedLineIcon() {
+  return (
+    <svg width={24} height={10} className={styles.migramarModelIcon} aria-hidden>
+      <g stroke="var(--color-secondary-blue)">
+        <line x1={0} y1={5} x2={24} y2={5} strokeWidth={1.5} />
+        <circle cx={12} cy={5} r={4} fill="var(--color-white)" />
+      </g>
+    </svg>
+  )
+}
+
+/** Same look as the line predicted by the model */
+function ModelLineIcon() {
+  return (
+    <svg width={24} height={10} className={styles.migramarModelIcon} aria-hidden>
+      <line x1={0} y1={5} x2={24} y2={5} stroke="var(--color-terthiary-blue)" strokeWidth={8} />
+      <line
+        x1={0}
+        y1={5}
+        x2={24}
+        y2={5}
+        stroke="rgba(var(--primary-blue-rgb), 0.3)"
+        strokeDasharray="3 3"
+      />
+    </svg>
+  )
+}
+
 function CustomTooltip({
   active,
   payload,
@@ -152,11 +186,9 @@ function ReportEnvironmentMigramarGraph({
   row,
   indicator,
   dispersionType,
-  modelName,
-  modelDescription,
+  models,
 }: {
-  modelName?: string
-  modelDescription?: string
+  models: RowModel[]
   row: MigramarRow
   indicator?: MigramarIndicator
   dispersionType?: MigramarDispersionType
@@ -212,6 +244,7 @@ function ReportEnvironmentMigramarGraph({
     getMigramarText(indicator, 'y_axis', i18n.language)
 
   const hasCategories = data.some((p) => p.category !== null)
+  const hasModelLine = data.some((p) => p.gamm !== null)
   const modelSummary = getMigramarModelSummary(row)
   const comments = row.Comments?.trim()
   const summaryItems = modelSummary
@@ -400,37 +433,52 @@ function ReportEnvironmentMigramarGraph({
             ))}
         </div>
       )}
-      {modelName && (
-        <p className={styles.migramarModel}>
-          {t((t) => t.analysis.migramar.model)}: {modelName}
-          {(modelDescription || modelSummary) && (
-            <span className={cx(styles.migramarLabelInfo, 'print-hidden')}>
-              <IconButton
-                icon="info"
-                size="tiny"
-                tooltipPlacement="top"
-                tooltip={
-                  <div className={styles.migramarModelTooltip}>
-                    {modelDescription && <p>{modelDescription}</p>}
-                    {modelSummary && (
-                      <dl>
-                        {summaryItems.map(
-                          ({ label, value }) =>
-                            value !== null && (
-                              <Fragment key={label}>
-                                <dt>{label}</dt>
-                                <dd>{value}</dd>
-                              </Fragment>
-                            )
-                        )}
-                      </dl>
-                    )}
-                  </div>
-                }
-              />
-            </span>
+      {models.length > 0 && (
+        <div className={styles.migramarModels}>
+          <label>{t((t) => t.analysis.migramar.model, { count: models.length })}</label>
+          {models.map((model) => {
+            const description = getMigramarText(model, 'description', i18n.language)
+            return (
+              <div key={model.id}>
+                <div className={styles.migramarModel}>
+                  {model.id === OBSERVED_MODEL_ID ? (
+                    <ObservedLineIcon />
+                  ) : (
+                    hasModelLine && <ModelLineIcon />
+                  )}
+                  {getMigramarText(model, 'name', i18n.language) || model.id}
+                  {description && (
+                    <span className={cx(styles.migramarLabelInfo, 'print-hidden')}>
+                      <IconButton
+                        icon="info"
+                        size="tiny"
+                        tooltip={description}
+                        tooltipPlacement="top"
+                      />
+                    </span>
+                  )}
+                </div>
+                {/* there are no tooltips in print and screenshots */}
+                {description && (
+                  <p className={cx(styles.migramarModelDescription, 'print-only')}>{description}</p>
+                )}
+              </div>
+            )
+          })}
+          {modelSummary && (
+            <dl>
+              {summaryItems.map(
+                ({ label, value }) =>
+                  value !== null && (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  )
+              )}
+            </dl>
           )}
-        </p>
+        </div>
       )}
       {comments && (
         <p className={styles.migramarModel}>

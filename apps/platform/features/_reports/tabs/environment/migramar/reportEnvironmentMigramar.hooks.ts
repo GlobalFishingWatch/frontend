@@ -20,6 +20,8 @@ import type {
   MigramarSpecies,
 } from 'routes/api/migramar/options'
 
+export type RowModel = Pick<MigramarModel, 'id'> & Partial<MigramarModel>
+
 export function useMigramar(areaId?: string) {
   const { i18n } = useTranslation()
 
@@ -121,7 +123,13 @@ export function useMigramar(areaId?: string) {
   const dispersionTypeData = dispersionTypes.find(
     (type) => type.id === graphData?.dispersion_type?.trim()
   )
-  const modelData = models.find((model) => model.id === graphData?.analysis?.trim())
+  // A row can combine several models, e.g. `AVP & GAMM`. One missing from the models tab still shows,
+  // as the raw id
+  const rowModels: RowModel[] = (graphData?.analysis || '')
+    .split('&')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .map((id) => models.find((model) => model.id === id) || { id })
 
   const updateConfig = (newConfig: UrlDataviewInstance['config']) => {
     if (migramarDataview) {
@@ -146,7 +154,7 @@ export function useMigramar(areaId?: string) {
     graphData,
     indicatorData,
     dispersionTypeData,
-    modelData,
+    models: rowModels,
     migramarDataviewId: migramarDataview?.id,
     loading,
   }

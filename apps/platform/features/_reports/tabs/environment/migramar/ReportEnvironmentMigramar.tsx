@@ -31,16 +31,13 @@ function ReportEnvironmentMigramar() {
     graphData,
     indicatorData,
     dispersionTypeData,
-    modelData,
+    models,
     migramarDataviewId,
     loading,
   } = useMigramar(reportArea?.properties?.id)
   const graphRef = useRef<HTMLDivElement>(null)
   const { openSidePanel } = useSidePanel()
   const indicatorDescription = getMigramarText(indicatorData, 'description', i18n.language)
-  // a data row whose analysis id is not in the models tab still shows that id
-  const modelName = getMigramarText(modelData, 'name', i18n.language) || graphData?.analysis?.trim()
-  const modelDescription = getMigramarText(modelData, 'description', i18n.language)
   const dataOwnerUrl = graphData?.data_owner_website?.trim()
   const dataSource = graphData?.data_owner && (
     <span>
@@ -183,8 +180,7 @@ function ReportEnvironmentMigramar() {
             row={graphData}
             indicator={indicatorData}
             dispersionType={dispersionTypeData}
-            modelName={modelName}
-            modelDescription={modelDescription}
+            models={models}
           />
           {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}
         </div>

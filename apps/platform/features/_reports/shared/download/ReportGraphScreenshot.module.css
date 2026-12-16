@@ -40,6 +40,10 @@
   display: none;
 }
 
+.image :global(.print-only) {
+  display: block !important;
+}
+
 .previewFooter {
   margin-top: var(--space-M);
   display: flex;
