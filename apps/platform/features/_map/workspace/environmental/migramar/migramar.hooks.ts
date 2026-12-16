@@ -191,7 +191,7 @@ export function useMigramarLayerSelection(dataview: UrlDataviewInstance) {
   return { ...selection, selectSpecies, selectIndicator, loading, showLevels }
 }
 
-/** Fills the Migramar polygons with their category colour and hides the ones without a value */
+/** Fills the Migramar polygons with their category colour and hides the ones without data in any year */
 export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(dataviews: D[]): D[] {
   const { i18n } = useTranslation()
   const { end } = useTimerangeConnect()
@@ -215,13 +215,8 @@ export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(datavi
         endYear,
         inverse: isInverseIndicator(indicatorData),
       })
-      const areasWithValue = data.rows
-        .filter(
-          (r) =>
-            r.species === species.id &&
-            r.indicator === indicator.id &&
-            getMigramarRowValue(r, endYear) !== null
-        )
+      const areasWithData = data.rows
+        .filter((r) => r.species === species.id && r.indicator === indicator.id && hasYearData(r))
         .map((r) => r.area)
       return {
         ...dataview,
@@ -230,7 +225,7 @@ export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(datavi
           ...dataview.config,
           featureColors,
           featureColorProperty: 'id',
-          filters: { ...dataview.config?.filters, id: areasWithValue },
+          filters: { ...dataview.config?.filters, id: areasWithData },
         },
       }
     })
