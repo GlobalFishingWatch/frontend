@@ -113,9 +113,11 @@ export const selectIsReportOwner = createSelector(
   }
 )
 
+export type ReportDataview = UrlDataviewInstance & { filter: string; vesselGroups?: string[] }
+
 export const selectReportDataviewsWithPermissions = createDeepEqualSelector(
   [selectActiveReportDataviews, selectUserData],
-  (reportDataviews, userData): UrlDataviewInstance[] => {
+  (reportDataviews, userData): ReportDataview[] => {
     return reportDataviews
       .map((dataview) => {
         const supportedDatasets = getDatasetsReportSupported(

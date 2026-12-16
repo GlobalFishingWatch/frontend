@@ -139,7 +139,8 @@ export function useReportActivitySummaryData({
     reportRequestHash !==
     getReportRequestHash({
       datasets: reportDataviews.flatMap(({ datasets }) => datasets?.map((d) => d.id) || []),
-      filters: (reportDataviews as any[]).map((d) => d.filter),
+      filters: reportDataviews.map((d) => d.filter),
+      vesselGroups: reportDataviews.flatMap((d) => d.vesselGroups || []),
       dateRange: timerange,
       areaId,
       reportBufferUnit,

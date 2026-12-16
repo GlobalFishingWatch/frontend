@@ -184,6 +184,7 @@ export const fetchReportVesselsThunk = createAsyncThunk<
 export function getReportRequestHash({
   datasets,
   filters,
+  vesselGroups = [],
   dateRange,
   areaId,
   reportBufferUnit,
@@ -193,6 +194,7 @@ export function getReportRequestHash({
   FetchReportVesselsThunkParams,
   | 'datasets'
   | 'filters'
+  | 'vesselGroups'
   | 'dateRange'
   | 'areaId'
   | 'reportBufferUnit'
@@ -202,9 +204,15 @@ export function getReportRequestHash({
   const datasetsHash = datasets.join(',')
   // buffer changes the area, so data fetched with another buffer is outdated too
   const bufferHash = [reportBufferUnit, reportBufferValue, reportBufferOperation].join(',')
-  return [datasetsHash, ...filters, dateRange.start, dateRange.end, areaId || '', bufferHash].join(
-    '-'
-  )
+  return [
+    datasetsHash,
+    ...filters,
+    vesselGroups.join(','),
+    dateRange.start,
+    dateRange.end,
+    areaId || '',
+    bufferHash,
+  ].join('-')
 }
 
 const reportSlice = createSlice({
