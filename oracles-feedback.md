@@ -18,3 +18,14 @@
   disagree for punctuation-only names (`'%'` + `_1` re-cleans to `'1'`). The design skill says to
   record the conflict as an open question; the oracle states it as a limit and the grammar avoids
   it. A worked example of "limit vs grammar exclusion" for such conflicts would help.
+
+## 2026-12-16 — api-client: gap check breaks every spec that uses `test.extend` (vitest 5.1.2)
+
+- Inside `oracle-gaps`, every ordinary spec whose `it` comes from `test.extend` fails with
+  `FixtureParseError: The 1st argument inside a fixture must use object destructuring pattern ...
+received "context"`. Cause: `oracle-gaps/capture-setup.mjs` (~lines 1350-1385) registers
+  `beforeEach((context) => ...)` hooks. Vitest 5 wraps every `beforeEach` in `withFixtures`, and when
+  the test file has fixture registrations it parses the hook's first parameter with `getUsedProps`,
+  which throws on any non-destructured name. Nothing in the spec or its fixtures is involved (our
+  fixtures' `async ({}, use)` parse fine). Fix in the package: destructure in those hooks, e.g.
+  `beforeEach(({ onTestFinished, task }) => ...)`. No fix on the consumer side short of dropping `test.extend` from every spec.
