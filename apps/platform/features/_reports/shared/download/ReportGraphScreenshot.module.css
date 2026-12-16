@@ -36,6 +36,10 @@
   background-color: var(--color-white);
 }
 
+.image :global(.print-hidden) {
+  display: none;
+}
+
 .previewFooter {
   margin-top: var(--space-M);
   display: flex;

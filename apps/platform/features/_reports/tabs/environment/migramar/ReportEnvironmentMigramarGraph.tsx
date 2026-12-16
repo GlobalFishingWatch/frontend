@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import cx from 'classnames'
 import {
   CartesianGrid,
   Line,
@@ -403,7 +404,7 @@ function ReportEnvironmentMigramarGraph({
         <p className={styles.migramarModel}>
           {t((t) => t.analysis.migramar.model)}: {modelName}
           {(modelDescription || modelSummary) && (
-            <span className={styles.migramarLabelInfo}>
+            <span className={cx(styles.migramarLabelInfo, 'print-hidden')}>
               <IconButton
                 icon="info"
                 size="tiny"

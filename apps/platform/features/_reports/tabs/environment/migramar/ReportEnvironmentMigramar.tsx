@@ -122,7 +122,6 @@ function ReportEnvironmentMigramar() {
                   {'  -  '}
                   {t((t) => t.analysis.migramar.indicator)}: {effectiveIndicator?.label}
                 </p>
-                {dataSource && <p>{dataSource}</p>}
               </Fragment>
             }
             legendDataviews={[]}
@@ -187,13 +186,13 @@ function ReportEnvironmentMigramar() {
             modelName={modelName}
             modelDescription={modelDescription}
           />
+          {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}
         </div>
       ) : (
         <ReportActivityPlaceholder showHeader={false}>
           {placeholderMessage}
         </ReportActivityPlaceholder>
       )}
-      {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}
       {contact && <p className={styles.migramarModel}>{contact}</p>}
     </div>
   )
