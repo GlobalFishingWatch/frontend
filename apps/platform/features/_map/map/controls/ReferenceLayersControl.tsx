@@ -20,6 +20,7 @@ import styles from './ReferenceLayersControl.module.css'
 type ReferenceLayer = {
   id: string
   visible: boolean
+  locked: boolean
   color?: string
   label: string
   dataview: UrlDataviewInstance
@@ -39,23 +40,24 @@ const ReferenceLayersControl = () => {
         if (!dataview) return []
         const dataset = getContextDataviewDataset(dataview)
         const label = dataset ? getDatasetLabel(dataset) : layer.id
+        const visible = dataview?.config?.visible ?? false
         return {
           id: dataview.id,
-          visible: dataview?.config?.visible ?? false,
+          visible,
+          locked: visible && reportAreaDataviews.some((d) => d.id === dataview.id),
           color: dataview?.config?.color,
           label,
           dataview,
         } as ReferenceLayer
       }),
 
-    [contextAreasDataviews]
+    [contextAreasDataviews, reportAreaDataviews]
   )
 
   const updateAreaLayersVisibility = useCallback(
     (id: string, visible: boolean) => {
       const layer = layers.find((d) => d.dataview.id === id)
-      const isReportAreaLayer = reportAreaDataviews.some((d) => d.id === id)
-      if (layer && !isReportAreaLayer) {
+      if (layer && !layer.locked) {
         upsertDataviewInstance({
           id: layer.dataview.id,
           dataviewId: layer.dataview.dataviewId,
@@ -63,7 +65,7 @@ const ReferenceLayersControl = () => {
         })
       }
     },
-    [upsertDataviewInstance, layers, reportAreaDataviews]
+    [upsertDataviewInstance, layers]
   )
 
   const toggleOpen = useCallback(() => {
@@ -96,12 +98,12 @@ const ReferenceLayersControl = () => {
                   id={layer.id}
                   color={layer.color}
                   className={styles.switch}
-                  disabled={reportAreaDataviews.some((d) => d.id === layer.id)}
+                  disabled={layer.locked}
                 />
                 <p
                   className={cx(styles.label, {
                     [styles.active]: layer.visible,
-                    [styles.disabled]: reportAreaDataviews.some((d) => d.id === layer.id),
+                    [styles.disabled]: layer.locked,
                   })}
                   onClick={() => updateAreaLayersVisibility(layer.id, !layer.visible)}
                 >
