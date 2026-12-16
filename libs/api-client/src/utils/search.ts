@@ -1,5 +1,4 @@
 import type { JSX } from 'react'
-import { partition } from 'es-toolkit'
 
 // Copied from ui-components to avoid circular dependencies
 export type MultiSelectOption<ID = any, Label = string | JSX.Element> = {
@@ -52,183 +51,96 @@ export type AdvancedSearchQueryField = {
 }
 
 type AdvancedSearchOperator = '=' | '>' | '<' | 'LIKE'
+type AdvancedSearchRootObject = 'registryInfo' | 'selfReportedInfo'
+
+// The API's `where` grammar has no escape for `'` (sql-where-parser ends a literal at the next
+// `'`, and the raw text goes on to Elasticsearch SQL), so a typed `'` never reaches the query:
+// it becomes `*` in a LIKE wildcard literal (still matching O'BRIEN) and is removed elsewhere.
+// A typed `\` is removed from every literal: before the closing quote it would escape it.
+// A typed `"` follows the `'` rule: the API turns every `"` in the query into `'`.
+const typed = (value: string) => value.replaceAll('\\', '').replaceAll('"', "'")
+const LITERALS = {
+  wildcard: (value: string) => `'*${typed(value).replaceAll("'", '*')}*'`.toUpperCase(),
+  upper: (value: string) => `'${typed(value).replaceAll("'", '')}'`.toUpperCase(),
+  plain: (value: string) => `'${typed(value).replaceAll("'", '')}'`,
+}
 type AdvancedSearchQueryFieldParams = {
   operator: AdvancedSearchOperator
-  transformation?: (field: AdvancedSearchQueryField) => string | string[]
+  literal: keyof typeof LITERALS
+  // A field compared whatever the rootObject
+  path?: string
 }
 
-const withQuotationMarks = (field: AdvancedSearchQueryField) => {
-  if (!field.value) return ''
-  const transform = (value: string) => `'${value}'`
-  return Array.isArray(field.value) ? field.value.map(transform) : transform(field.value)
-}
-
-const toUpperCaseWithQuotationMarks = (field: AdvancedSearchQueryField) => {
-  if (!field.value) return ''
-  const transform = (value: string) => `'${value}'`.toUpperCase()
-  return Array.isArray(field.value) ? field.value.map(transform) : transform(field.value)
-}
-
-const toUpperCaseWithWildcardsAndQuotationMarks = (field: AdvancedSearchQueryField) => {
-  if (!field.value) return ''
-  const transform = (value: string) => `'*${value}*'`.toUpperCase()
-  return Array.isArray(field.value) ? field.value.map(transform) : transform(field.value)
-}
+const LIKE = { operator: 'LIKE', literal: 'wildcard' } as const
+const UPPER = { operator: '=', literal: 'upper' } as const
+const PLAIN = { operator: '=', literal: 'plain' } as const
 
 const FIELDS_PARAMS: Record<AdvancedSearchQueryFieldKey, AdvancedSearchQueryFieldParams> = {
-  shipname: {
-    operator: 'LIKE',
-    transformation: toUpperCaseWithWildcardsAndQuotationMarks,
-  },
-  ssvid: {
-    operator: '=',
-    transformation: toUpperCaseWithQuotationMarks,
-  },
-  mmsi: {
-    operator: '=',
-    transformation: toUpperCaseWithQuotationMarks,
-  },
-  imo: {
-    operator: '=',
-    transformation: toUpperCaseWithQuotationMarks,
-  },
-  callsign: {
-    operator: '=',
-    transformation: toUpperCaseWithQuotationMarks,
-  },
-  owner: {
-    operator: 'LIKE',
-    transformation: toUpperCaseWithWildcardsAndQuotationMarks,
-  },
-  id: {
-    operator: '=',
-  },
-  geartypes: {
-    operator: '=',
-  },
-  shiptypes: {
-    operator: '=',
-  },
-  flag: {
-    operator: '=',
-    transformation: withQuotationMarks,
-  },
-  transmissionDateFrom: {
-    operator: '<',
-    transformation: toUpperCaseWithQuotationMarks,
-  },
-  transmissionDateTo: {
-    operator: '>',
-    transformation: toUpperCaseWithQuotationMarks,
-  },
+  // The search API rejects a bare `id` (422)
+  id: { ...PLAIN, path: 'selfReportedInfo.id' },
+  shipname: LIKE,
+  ssvid: UPPER,
+  mmsi: UPPER,
+  imo: UPPER,
+  callsign: UPPER,
+  owner: { ...LIKE, path: 'registryOwners.name' },
+  geartypes: PLAIN,
+  shiptypes: { ...PLAIN, path: 'combinedSourcesInfo.shiptypes.name' },
+  flag: PLAIN,
+  // The platform stores its "Active before" date in transmissionDateFrom and "Active after" in
+  // transmissionDateTo, so these compare the transmission range with the search range
+  transmissionDateFrom: { operator: '<', literal: 'upper' },
+  transmissionDateTo: { operator: '>', literal: 'upper' },
   // VMS pipe 3
-  externalId: {
-    operator: '=',
-  },
-  nationalId: {
-    operator: 'LIKE',
-    transformation: toUpperCaseWithWildcardsAndQuotationMarks,
-  },
-  codMarinha: {
-    operator: '=',
-  },
-  'selfReportedInfo.externalId': {
-    operator: '=',
-  },
-  'selfReportedInfo.codMarinha': {
-    operator: '=',
-  },
-  'selfReportedInfo.nationalId': {
-    operator: 'LIKE',
-    transformation: toUpperCaseWithWildcardsAndQuotationMarks,
-  },
-  targetSpecies: {
-    operator: '=',
-  },
-  fleet: {
-    operator: '=',
-  },
-  origin: {
-    operator: '=',
-  },
+  externalId: PLAIN,
+  nationalId: LIKE,
+  codMarinha: PLAIN,
+  'selfReportedInfo.externalId': PLAIN,
+  'selfReportedInfo.codMarinha': PLAIN,
+  'selfReportedInfo.nationalId': LIKE,
+  targetSpecies: PLAIN,
+  fleet: PLAIN,
+  origin: PLAIN,
   // VMS pipe 4
-  'selfReportedInfo.sourceFleet': {
-    operator: '=',
-  },
+  'selfReportedInfo.sourceFleet': PLAIN,
   // VMS-PER
-  'selfReportedInfo.hull': {
-    operator: '=',
-  },
-  'selfReportedInfo.origin': {
-    operator: '=',
-  },
+  'selfReportedInfo.hull': PLAIN,
+  'selfReportedInfo.origin': PLAIN,
   // VMS-BRA
-  'selfReportedInfo.fishingLicenseCode': {
-    operator: '=',
-    transformation: withQuotationMarks,
-  },
-  'selfReportedInfo.fleetCode': {
-    operator: '=',
-    transformation: withQuotationMarks,
-  },
-  'selfReportedInfo.vesselRegistrationCode': {
-    operator: '=',
-    transformation: withQuotationMarks,
-  },
+  'selfReportedInfo.fishingLicenseCode': PLAIN,
+  'selfReportedInfo.fleetCode': PLAIN,
+  'selfReportedInfo.vesselRegistrationCode': PLAIN,
+}
+
+const getFieldPath = (key: AdvancedSearchQueryFieldKey, rootObject?: AdvancedSearchRootObject) => {
+  if (key === 'geartypes' && rootObject === 'selfReportedInfo') {
+    return 'combinedSourcesInfo.geartypes.name'
+  }
+  // A key that already names its root (selfReportedInfo.hull) keeps it under any rootObject
+  return (
+    FIELDS_PARAMS[key].path ?? (rootObject && !key.includes('.') ? `${rootObject}.${key}` : key)
+  )
+}
+
+/** One clause per value; an array is the OR of its non-empty items; '' when nothing is left */
+const getFieldQuery = (field: AdvancedSearchQueryField, rootObject?: AdvancedSearchRootObject) => {
+  const { operator, literal } = FIELDS_PARAMS[field.key]
+  const toClause = (value: string) =>
+    `${getFieldPath(field.key, rootObject)} ${field.operator || operator} ${LITERALS[literal](value)}`
+  if (!Array.isArray(field.value)) return field.value ? toClause(field.value) : ''
+  const clauses = field.value.filter(Boolean).map(toClause)
+  return clauses.length ? `(${clauses.join(' OR ')})` : ''
 }
 
 export const getAdvancedSearchQuery = (
   fields: AdvancedSearchQueryField[],
-  { rootObject } = {} as { rootObject?: 'registryInfo' | 'selfReportedInfo' }
+  { rootObject } = {} as { rootObject?: AdvancedSearchRootObject }
 ) => {
-  const getFieldQuery = (field: AdvancedSearchQueryField) => {
-    const params = FIELDS_PARAMS[field.key]
-    const value = params?.transformation ? params.transformation(field) : field.value
-
-    if (!value) {
-      return ''
-    }
-
-    const getFieldValue = (value: string) => {
-      const operator = field?.operator || params?.operator || '='
-      if (field.key === 'id') {
-        return `selfReportedInfo.id ${operator} '${value}'`
-      }
-      if (field.key === 'owner') {
-        return `registryOwners.name ${operator} ${value}`
-      }
-      if (field.key === 'shiptypes') {
-        return `combinedSourcesInfo.shiptypes.name ${operator} ${value}`
-      }
-      if (rootObject === 'selfReportedInfo' && field.key === 'geartypes') {
-        return `combinedSourcesInfo.geartypes.name ${operator} ${value}`
-      }
-      const rootObjectPrefix = `${rootObject}.`
-      const query = `${field.key} ${operator} ${value}`
-      if (!rootObject || field.key.includes(rootObjectPrefix)) {
-        return query
-      }
-      return `${rootObjectPrefix}${query}`
-    }
-    if (Array.isArray(value)) {
-      const filter = value
-        .map((v) => getFieldValue(params.transformation ? v : `'${v}'`))
-        .join(' OR ')
-      return `(${filter})`
-    }
-    return getFieldValue(value)
+  const orClauses: string[] = []
+  const andClauses: string[] = []
+  for (const field of fields) {
+    const clause = getFieldQuery(field, rootObject)
+    if (clause) (field.combinedWithOR ? orClauses : andClauses).push(clause)
   }
-
-  const [fieldsQueriesCombinedWithOR, fieldsQueriesCombinedWithAND] = partition(
-    fields.filter((field) => field.value !== undefined && field.value !== '' && field.value.length),
-    (field) => field.combinedWithOR === true
-  ).map((fields) => fields.map(getFieldQuery))
-
-  const query = [
-    ...(fieldsQueriesCombinedWithOR.length
-      ? [`(${fieldsQueriesCombinedWithOR.join(' OR ')})`]
-      : []),
-    ...fieldsQueriesCombinedWithAND,
-  ].join(' AND ')
-  return query
+  return [...(orClauses.length ? [`(${orClauses.join(' OR ')})`] : []), ...andClauses].join(' AND ')
 }
