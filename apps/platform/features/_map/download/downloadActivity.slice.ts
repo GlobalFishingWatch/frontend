@@ -3,7 +3,7 @@ import type { PayloadAction } from '@reduxjs/toolkit'
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit'
 import { stringify } from 'qs'
 
-import { getIsRateLimitExceeded, getIsTimeoutError } from '@globalfishingwatch/api-client'
+import { getIsConcurrentReportError, getIsTimeoutError } from '@globalfishingwatch/api-client'
 import type { Dataview } from '@globalfishingwatch/api-types'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 
@@ -278,7 +278,8 @@ export const selectIsDownloadActivityTimeoutError = createSelector(
 
 export const selectIsDownloadActivityConcurrentError = createSelector(
   [selectDownloadActivityError],
-  (downloadError) => getIsRateLimitExceeded(downloadError)
+  // Only the tiler's 429 naming the running report: the gateway's 429s are not "concurrent"
+  (downloadError) => getIsConcurrentReportError(downloadError)
 )
 
 export default downloadActivitySlice.reducer

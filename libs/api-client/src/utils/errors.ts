@@ -12,10 +12,11 @@ export interface ResponseError {
   messages?: V2MessageError[]
 }
 
-export const getIsUnauthorizedError = (error?: ResponseError | { status?: number }) =>
-  error && error.status && error.status > 400 && error.status < 403
+// 401 and 402 on purpose
+export const getIsUnauthorizedError = (error?: ResponseError | { status?: number } | null) =>
+  error?.status === 401 || error?.status === 402
 
-export const getIsRateLimitExceeded = (error?: ResponseError | { status?: number }) =>
+export const getIsRateLimitExceeded = (error?: ResponseError | { status?: number } | null) =>
   error?.status === CONCURRENT_ERROR_STATUS
 
 // The 524 timeout from cloudfare is not handled properly
@@ -24,46 +25,65 @@ export const crossBrowserTypeErrorMessages = [
   'Load failed', // Safari
   'Failed to fetch', // Chromium
 ]
-export const getIsTimeoutError = (error?: ResponseError | { message?: string }) => {
-  if (!error?.message) return false
-  return crossBrowserTypeErrorMessages.some((e) => e.includes(error?.message as string))
+// Browsers and Cloudflare may wrap the message, so it is contained, not equal
+export const getIsTimeoutError = (error?: ResponseError | { message?: string } | null) => {
+  const message = error?.message
+  return (
+    typeof message === 'string' && crossBrowserTypeErrorMessages.some((m) => message.includes(m))
+  )
 }
 
-export const parseAPIErrorStatus = (error: ResponseError) => {
-  return error?.status || (error as any).code || null
-}
+// Every reader accepts any rejection value: null, undefined, strings, abort reasons
+type AnyError = Partial<ResponseError> & { code?: number; refreshError?: boolean }
 
-export const parseAPIErrorMessage = (error: ResponseError) => {
-  if (error?.messages?.length) {
-    return error?.messages[0]?.detail
-  }
-  return error?.message || ''
-}
+const isHttpStatus = (s: unknown): s is number =>
+  Number.isInteger(s) && (s as number) >= 100 && (s as number) <= 599
 
-export const parseAPIErrorMetadata = (error: ResponseError) => {
-  if (error?.messages?.length) {
-    return error?.messages[0]?.metadata
-  }
-  return {} as V2MetadataError
-}
+// An HTTP status (integer in 100–599) from `status`, else `code`; anything else (an abort
+// reason's code 20, an opaque response's 0) is null. `any` as before: callers store it as `number`
+export const parseAPIErrorStatus = (error: unknown): any =>
+  [(error as AnyError)?.status, (error as AnyError)?.code].find(isHttpStatus) ?? null
+
+// A v2 message without detail falls back to the v1 message
+export const parseAPIErrorMessage = (error: unknown) =>
+  (error as AnyError)?.messages?.[0]?.detail || (error as AnyError)?.message || ''
+
+export const parseAPIErrorMetadata = (error: unknown): V2MetadataError =>
+  (error as AnyError)?.messages?.[0]?.metadata || {}
 
 export type ParsedAPIError = {
   status: number
   message: string
-  metadata?: V2MetadataError
+  metadata: V2MetadataError
   refreshError?: boolean
 }
-export const parseAPIError = (
-  error: ResponseError & { refreshError?: boolean }
-): ParsedAPIError => {
-  const metadata = parseAPIErrorMetadata(error)
-  return {
-    status: parseAPIErrorStatus(error),
-    message: parseAPIErrorMessage(error),
-    ...(metadata && { metadata }),
-    ...(error?.refreshError && { refreshError: true }),
+export const parseAPIError = (error: unknown): ParsedAPIError => ({
+  status: parseAPIErrorStatus(error),
+  message: parseAPIErrorMessage(error),
+  metadata: parseAPIErrorMetadata(error),
+  ...((error as AnyError)?.refreshError && { refreshError: true }),
+})
+
+/** The report holding the user's single report slot, from the tiler's concurrent report 429 */
+export type ConcurrentReport = { url: string; origin?: string }
+
+// Only the tiler's "one report at a time" 429 says which report runs. The gateway's 429s (blocked
+// token, anonymous per-IP limit) and the tracks limit carry no `currentReportUrl` and never clear.
+// Reads a ParsedAPIError (top-level metadata) or the raw rejection (first message's metadata)
+export function getConcurrentReport(error: unknown): ConcurrentReport | null {
+  if (parseAPIErrorStatus(error) !== CONCURRENT_ERROR_STATUS) {
+    return null
   }
+  const metadata = (error as { metadata?: unknown }).metadata ?? parseAPIErrorMetadata(error)
+  const { currentReportUrl: url, currentReportOrigin: origin } = (metadata ?? {}) as Record<
+    string,
+    unknown
+  >
+  if (typeof url !== 'string' || !url) return null
+  return { url, ...(typeof origin === 'string' && origin && { origin }) }
 }
+
+export const getIsConcurrentReportError = (error: unknown) => getConcurrentReport(error) !== null
 
 export function isUnauthorized(error = {} as Partial<ParsedAPIError> | null) {
   return error?.status === 401
