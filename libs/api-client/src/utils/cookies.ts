@@ -1,8 +1,19 @@
 import { getIsBrowser } from './browser'
 
+// The name is compared as text, never as a pattern, and a malformed escape reads as null: SSR
+// reads the request's Cookie header here, so a stray `%` must not throw during a render
 export function readCookieString(cookieHeader: string, key: string): string | null {
-  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${key}=([^;]+)`))
-  return match?.[1] ? decodeURIComponent(match[1]) : null
+  for (const pair of cookieHeader.split(';')) {
+    const i = pair.indexOf('=')
+    if (i === -1 || pair.slice(0, i).trim() !== key) continue
+    try {
+      // RFC 6265 §5.2: name and value are trimmed of surrounding whitespace
+      return decodeURIComponent(pair.slice(i + 1).trim())
+    } catch {
+      return null
+    }
+  }
+  return null
 }
 
 type CookieType = 'string' | 'number' | 'object'
@@ -11,6 +22,9 @@ type ObjectCookieArgs = { key: string; type: 'object' }
 type StringCookieArgs = { key: string; type?: 'string' }
 type ReadCookieArgs = { key: string; type?: CookieType }
 
+// Only decimal text: `Number()` would also read '', '0x1F', '0o17' and '0b101'
+const DECIMAL = /^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?\s*$/i
+
 function parseCookieValue<T>(
   cookie: string,
   key: string,
@@ -18,14 +32,14 @@ function parseCookieValue<T>(
 ): string | number | T | null {
   const raw = readCookieString(cookie, key)
   if (type === 'number') {
-    if (raw === null) return null
-    const parsed = parseFloat(raw)
-    return Number.isNaN(parsed) ? null : parsed
+    // Only a whole finite number: parseFloat would read '12abc' as 12
+    const parsed = raw !== null && DECIMAL.test(raw) ? Number(raw) : NaN
+    return Number.isFinite(parsed) ? parsed : null
   }
   if (type === 'object') {
-    if (raw === null) return null
     try {
-      return JSON.parse(raw) as T
+      // An absent cookie (null) parses as JSON null
+      return JSON.parse(raw as string) as T
     } catch {
       return null
     }
@@ -63,7 +77,8 @@ export function writeDocumentCookie(
   maxAge = COOKIE_MAX_AGE_1_YEAR
 ) {
   if (!getIsBrowser()) return
-  document.cookie = `${key}=${value};path=/;max-age=${maxAge};samesite=lax`
+  // Every reader decodes, so encode: `;` would end the value and a bare `%` would not decode
+  document.cookie = `${key}=${encodeURIComponent(value)};path=/;max-age=${maxAge};samesite=lax`
 }
 
 export function writeDocumentCookieJSON(
@@ -71,8 +86,7 @@ export function writeDocumentCookieJSON(
   value: unknown,
   maxAge = COOKIE_MAX_AGE_1_YEAR
 ) {
-  // readCookieString decodes, so encode the JSON (it contains ", {, , which are unsafe raw).
-  writeDocumentCookie(key, encodeURIComponent(JSON.stringify(value)), maxAge)
+  writeDocumentCookie(key, JSON.stringify(value), maxAge)
 }
 
 export function removeDocumentCookie(key: string) {
