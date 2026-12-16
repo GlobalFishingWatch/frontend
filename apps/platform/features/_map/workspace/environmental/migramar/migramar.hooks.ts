@@ -8,7 +8,6 @@ import type { SelectOption } from '@globalfishingwatch/ui-components'
 
 import { PATH_BASENAME } from 'data/map/config'
 import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
-import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import {
   ALL_ID,
   getEndYear,
@@ -158,40 +157,34 @@ export function useMigramarFeaturesValues(
 }
 
 /**
- * Species/indicator options and selection for a Migramar layer panel. Changes are applied to the
- * layer unless onChange is given (the filters panel keeps them until confirmed)
+ * Layer updates for a species or indicator change, for upsertDataviewInstance or the filters panel
+ * draft. An indicator missing for the new species falls back to the first one in
+ * getMigramarSelection, so a species change keeps the indicator
  */
-export function useMigramarLayerSelection(
-  dataview: UrlDataviewInstance,
-  onChange?: (dataviewInstance: UrlDataviewInstance) => void
-) {
+export const getMigramarSpeciesUpdate = (
+  dataview: Pick<UrlDataviewInstance, 'id'>,
+  option: SelectOption
+) => ({
+  id: dataview.id,
+  config: { migramarSpecies: option.id as string },
+})
+export const getMigramarIndicatorUpdate = (
+  dataview: Pick<UrlDataviewInstance, 'id'>,
+  option: SelectOption
+) => ({
+  id: dataview.id,
+  config: { migramarIndicator: option.id as string },
+})
+
+/** Species/indicator options and selection for a Migramar layer panel; read only */
+export function useMigramarLayerSelection(dataview: UrlDataviewInstance) {
   const { t, i18n } = useTranslation()
-  const { upsertDataviewInstance } = useDataviewInstancesConnect()
-  const updateDataview = onChange || upsertDataviewInstance
   const { data, loading } = useMigramarData(isMigramarDataview(dataview))
   const selection = useMemo(
     () => getMigramarSelection(data, dataview.config, i18n.language),
     [data, dataview.config, i18n.language]
   )
   const allOption: SelectOption = { id: ALL_ID, label: t((t) => t.selects.allSelected) }
-
-  const selectSpecies = useCallback(
-    (option: SelectOption) =>
-      updateDataview({
-        id: dataview.id,
-        // indicator options depend on species, so reset it to the first one
-        config: { migramarSpecies: option.id as string, migramarIndicator: undefined },
-      }),
-    [dataview.id, updateDataview]
-  )
-  const selectIndicator = useCallback(
-    (option: SelectOption) =>
-      updateDataview({
-        id: dataview.id,
-        config: { migramarIndicator: option.id as string },
-      }),
-    [dataview.id, updateDataview]
-  )
 
   // Category legend only makes sense when the selected rows have P10-P75 thresholds
   const showLevels = useMemo(
@@ -216,8 +209,6 @@ export function useMigramarLayerSelection(
       indicator: selection.indicator || allOption,
     }),
     allOption,
-    selectSpecies,
-    selectIndicator,
     loading,
     showLevels,
   }

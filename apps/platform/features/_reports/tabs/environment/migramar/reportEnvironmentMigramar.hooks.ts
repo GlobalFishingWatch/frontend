@@ -8,7 +8,9 @@ import type { SelectOption } from '@globalfishingwatch/ui-components'
 import { PATH_BASENAME } from 'data/map/config'
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
 import {
+  getMigramarIndicatorUpdate,
   getMigramarSelection,
+  getMigramarSpeciesUpdate,
   isMigramarDataview,
 } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
@@ -19,6 +21,9 @@ import type {
   MigramarModel,
   MigramarSpecies,
 } from 'routes/api/migramar/options'
+
+// Stands in for the layer when it is not in the workspace; its selection is kept in local state
+const LOCAL_MIGRAMAR_LAYER = { id: 'migramar-report' }
 
 export type RowModel = Pick<MigramarModel, 'id'> & Partial<MigramarModel>
 
@@ -79,6 +84,18 @@ export function useMigramar(areaId?: string) {
     return () => controller.abort()
   }, [areaId])
 
+  const updateLayer = (update: Partial<UrlDataviewInstance>) => {
+    if (migramarDataview) {
+      upsertDataviewInstance(update)
+    } else {
+      setLocalConfig((prev) => ({ ...prev, ...update.config }))
+    }
+  }
+  const selectSpecies = (option: SelectOption) =>
+    updateLayer(getMigramarSpeciesUpdate(migramarDataview || LOCAL_MIGRAMAR_LAYER, option))
+  const selectIndicator = (option: SelectOption) =>
+    updateLayer(getMigramarIndicatorUpdate(migramarDataview || LOCAL_MIGRAMAR_LAYER, option))
+
   const {
     speciesOptions,
     indicatorOptions,
@@ -100,7 +117,9 @@ export function useMigramar(areaId?: string) {
     (speciesId && speciesId !== config?.migramarSpecies) ||
     (indicatorId && indicatorId !== config?.migramarIndicator)
   useEffect(() => {
-    if (loading || !layerId || !isLayerOutOfSync) return
+    if (loading || !layerId || !isLayerOutOfSync) {
+      return
+    }
     upsertDataviewInstance({
       id: layerId,
       config: {
@@ -130,19 +149,6 @@ export function useMigramar(areaId?: string) {
     .map((id) => id.trim())
     .filter(Boolean)
     .map((id) => models.find((model) => model.id === id) || { id })
-
-  const updateConfig = (newConfig: UrlDataviewInstance['config']) => {
-    if (migramarDataview) {
-      upsertDataviewInstance({ id: migramarDataview.id, config: newConfig })
-    } else {
-      setLocalConfig((prev) => ({ ...prev, ...newConfig }))
-    }
-  }
-  const selectSpecies = (option: SelectOption) =>
-    // indicator options depend on species, so reset it to the first one
-    updateConfig({ migramarSpecies: option.id as string, migramarIndicator: undefined })
-  const selectIndicator = (option: SelectOption) =>
-    updateConfig({ migramarIndicator: option.id as string })
 
   return {
     speciesOptions,

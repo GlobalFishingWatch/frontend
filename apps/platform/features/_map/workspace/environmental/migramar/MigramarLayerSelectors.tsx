@@ -8,7 +8,11 @@ import { Button, IconButton, Select } from '@globalfishingwatch/ui-components'
 import { useLayerFilterState } from 'features/_map/workspace/shared/LayerFilters.hooks'
 import { getMigramarText } from 'features/_reports/tabs/environment/migramar/migramar.utils'
 
-import { useMigramarLayerSelection } from './migramar.hooks'
+import {
+  getMigramarIndicatorUpdate,
+  getMigramarSpeciesUpdate,
+  useMigramarLayerSelection,
+} from './migramar.hooks'
 
 import filterStyles from '../../shared/LayerFilters.module.css'
 import styles from './Migramar.module.css'
@@ -87,16 +91,8 @@ function MigramarLayerSelectors({
     categoryDataviews: NO_CATEGORY_DATAVIEWS,
     onConfirmCallback,
   })
-  const {
-    speciesOptions,
-    indicatorOptions,
-    species,
-    indicator,
-    indicatorData,
-    selectSpecies,
-    selectIndicator,
-    loading,
-  } = useMigramarLayerSelection(dataview, onDataviewFilterChange)
+  const { speciesOptions, indicatorOptions, species, indicator, indicatorData, loading } =
+    useMigramarLayerSelection(dataview)
 
   if (loading || !speciesOptions.length) return null
 
@@ -107,7 +103,9 @@ function MigramarLayerSelectors({
         placeholder={t((t) => t.analysis.migramar.selectSpecies)}
         options={speciesOptions}
         selected={species}
-        onSelect={selectSpecies}
+        onSelect={(option: SelectOption) =>
+          onDataviewFilterChange(getMigramarSpeciesUpdate(dataview, option))
+        }
       />
       {indicatorOptions.length > 0 && (
         <MigramarSelector
@@ -116,7 +114,9 @@ function MigramarLayerSelectors({
           placeholder={t((t) => t.analysis.migramar.selectIndicator)}
           options={indicatorOptions}
           selected={indicator}
-          onSelect={selectIndicator}
+          onSelect={(option: SelectOption) =>
+            onDataviewFilterChange(getMigramarIndicatorUpdate(dataview, option))
+          }
         />
       )}
       <div className={filterStyles.footer}>
