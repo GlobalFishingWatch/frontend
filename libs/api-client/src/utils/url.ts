@@ -1,17 +1,15 @@
+/** An `http(s)://` URL in any case, or a protocol-relative `//host` one */
 export function isUrlAbsolute(url: string) {
-  if (!url) {
-    throw new Error('Url absolute check needs a proper url')
-  }
-  return url.indexOf('http://') === 0 || url.indexOf('https://') === 0
+  return /^(https?:)?\/\//i.test(url)
 }
 
+/** The first value of `paramName` in the URL's query, `null` when absent or not a URL */
 export function getURLParameterByName(paramName: string, url: string = window.location.href) {
-  const name = paramName.replace(/[[\]]/g, '\\$&')
-  const regex = new RegExp('[?&]' + name + '(=([^&#]*)|&|#|$)'),
-    results = regex.exec(url)
-  if (!results) return null
-  if (!results[2]) return ''
-  return decodeURIComponent(results[2].replace(/\+/g, ' '))
+  try {
+    return new URL(url).searchParams.get(paramName)
+  } catch {
+    return null
+  }
 }
 
 export function removeUrlParameterByName(paramName: string) {
