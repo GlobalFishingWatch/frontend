@@ -163,9 +163,15 @@ optimization project.
   `src/layers/fourwings/fourwings.utils.ts` (`getIntervalFrames` only) and
   `src/layers/fourwings/fourwings-tile.utils.ts` (`getCellLayerFrames` only);
   `deck-loaders` `src/fourwings/helpers/running-totals.ts` and
-  `src/fourwings/lib/parse-fourwings.ts`; `api-client` `src/utils/search.ts`,
-  `src/utils/errors.ts`, `src/utils/parse.ts`, `src/utils/cookies.ts`,
-  `src/utils/token-storage.ts`, `src/utils/url.ts`, `src/utils/rate-limit.ts` and
-  `src/api-client.ts` (fetch/retry/refresh, rate-limit queue, URL building)).
+  `src/fourwings/lib/parse-fourwings.ts`; `data-transforms` `src/schema/schema.ts`;
+  `api-client` `src/utils/search.ts`, `src/utils/errors.ts`, `src/utils/parse.ts`,
+  `src/utils/cookies.ts`, `src/utils/token-storage.ts`, `src/utils/url.ts`,
+  `src/utils/rate-limit.ts` and `src/api-client.ts` (fetch/retry/refresh, rate-limit queue,
+  URL building)).
+- Every lib with an oracle file gets an `oracle-gaps` Nx target from
+  `scripts/oracle-gaps-plugin.mjs`; it checks the source files the oracles name in `owns:`
+  (`pnpm nx run-many -t oracle-gaps`; append `--diff-base=<rev>` for changed lines only). It
+  fails on any gap, unlike the bare CLI, which exits 0. `.github/workflows/oracle-gaps.yml`
+  runs it on affected PRs. A new oracle needs no config.
 
 <!-- END @tanstack/oracles -->

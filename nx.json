@@ -4,6 +4,7 @@
     "enabled": false
   },
   "plugins": [
+    "./scripts/oracle-gaps-plugin.mjs",
     "@nx/eslint/plugin",
     "@nx/js/typescript",
     {

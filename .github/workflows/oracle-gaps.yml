@@ -1,0 +1,62 @@
+name: Oracle Gap Check
+
+# The oracle tests run inside each lib's `test` target (integration-tests.yml), so a broken law
+# fails there. This job catches the other failure: a change to an oracle-owned file that no law
+# notices (a gap). scripts/oracle-gaps-plugin.mjs gives every lib with an oracle file an
+# `oracle-gaps` target that runs scripts/oracle-gaps.sh on the files its oracles own; the script
+# fails when the check reports a gap.
+# --diff-base judges only the mutants on lines this PR changed, which keeps the run short.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oracle-gaps:
+    name: Check oracle gaps
+    if: github.head_ref != 'i18n_dev' && github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      NX_NO_CLOUD: 'true'
+      CI: '1'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          # Full history for nx affected and for the merge base given to --diff-base
+          fetch-depth: 0
+          filter: tree:0
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Nx cache
+        uses: ./.github/actions/nx-cache
+        with:
+          key: nx-oracle-gaps
+
+      # One project at a time: each check already uses every core but two.
+      - name: Run affected gap checks
+        run: |
+          BASE=origin/${{ github.event.pull_request.base.ref }}
+          pnpm exec nx affected -t oracle-gaps --base=$BASE --head=HEAD --parallel=1 --output-style=static \
+            --diff-base=$(git merge-base $BASE HEAD)
+        env:
+          NX_DAEMON: 'false'
