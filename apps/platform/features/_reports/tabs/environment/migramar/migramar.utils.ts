@@ -5,6 +5,10 @@ import type { MigramarIndicator } from 'routes/api/migramar/options'
 // official dataset id when it exists
 export const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
 
+// Layer option id to not filter by species or indicator: the map areas have no colours and the
+// report graph has nothing selected
+export const ALL_ID = 'all'
+
 export const YEAR_REGEX = /^\d{4}$/
 
 // end is exclusive: a range ending on Jan 1st does not include that year

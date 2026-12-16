@@ -77,6 +77,17 @@ function ReportEnvironmentMigramar() {
     </span>
   )
 
+  let placeholderMessage: string | undefined
+  if (!loading) {
+    if (!speciesOptions.length) {
+      placeholderMessage = t((t) => t.analysis.migramar.noData)
+    } else if (!effectiveSpecies) {
+      placeholderMessage = t((t) => t.analysis.migramar.selectSpecies)
+    } else if (!effectiveIndicator) {
+      placeholderMessage = t((t) => t.analysis.migramar.selectIndicator)
+    }
+  }
+
   return (
     <div className={cx('card', styles.container)}>
       <p className={styles.summary}>
@@ -119,11 +130,11 @@ function ReportEnvironmentMigramar() {
           />
         )}
       </p>
-      {!loading && speciesOptions.length >= 1 && indicatorOptions.length >= 1 && (
+      {!loading && speciesOptions.length > 0 && (
         <div className={styles.migramarSelectors}>
           <div>
             <label>{t((t) => t.analysis.migramar.species)}</label>
-            {speciesOptions.length === 1 ? (
+            {speciesOptions.length === 1 && effectiveSpecies ? (
               <p className={styles.migramarSingleOption}>{effectiveSpecies?.label}</p>
             ) : (
               <Select
@@ -136,33 +147,35 @@ function ReportEnvironmentMigramar() {
               />
             )}
           </div>
-          <div>
-            <label>
-              {t((t) => t.analysis.migramar.indicator)}
-              {indicatorDescription && (
-                <span className={styles.migramarLabelInfo}>
-                  <IconButton
-                    icon="info"
-                    size="tiny"
-                    tooltip={indicatorDescription}
-                    tooltipPlacement="top"
-                  />
-                </span>
+          {indicatorOptions.length > 0 && (
+            <div>
+              <label>
+                {t((t) => t.analysis.migramar.indicator)}
+                {indicatorDescription && (
+                  <span className={styles.migramarLabelInfo}>
+                    <IconButton
+                      icon="info"
+                      size="tiny"
+                      tooltip={indicatorDescription}
+                      tooltipPlacement="top"
+                    />
+                  </span>
+                )}
+              </label>
+              {indicatorOptions.length === 1 && effectiveIndicator ? (
+                <p className={styles.migramarSingleOption}>{effectiveIndicator?.label}</p>
+              ) : (
+                <Select
+                  className={styles.migramarSelect}
+                  options={indicatorOptions}
+                  selectedOption={effectiveIndicator}
+                  onSelect={selectIndicator}
+                  placeholder={loading ? '…' : t((t) => t.analysis.migramar.selectIndicator)}
+                  disabled={loading}
+                />
               )}
-            </label>
-            {indicatorOptions.length === 1 ? (
-              <p className={styles.migramarSingleOption}>{effectiveIndicator?.label}</p>
-            ) : (
-              <Select
-                className={styles.migramarSelect}
-                options={indicatorOptions}
-                selectedOption={effectiveIndicator}
-                onSelect={selectIndicator}
-                placeholder={loading ? '…' : t((t) => t.analysis.migramar.selectIndicator)}
-                disabled={loading}
-              />
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
       {graphData ? (
@@ -177,10 +190,7 @@ function ReportEnvironmentMigramar() {
         </div>
       ) : (
         <ReportActivityPlaceholder showHeader={false}>
-          {!loading &&
-            speciesOptions.length === 0 &&
-            indicatorOptions.length === 0 &&
-            t((t) => t.analysis.migramar.noData)}
+          {placeholderMessage}
         </ReportActivityPlaceholder>
       )}
       {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}

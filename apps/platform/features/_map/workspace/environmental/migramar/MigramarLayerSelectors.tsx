@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next'
 
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import type { SelectOption } from '@globalfishingwatch/ui-components'
-import { IconButton, Select } from '@globalfishingwatch/ui-components'
+import { Button, IconButton, Select } from '@globalfishingwatch/ui-components'
 
+import { useLayerFilterState } from 'features/_map/workspace/shared/LayerFilters.hooks'
 import { getMigramarText } from 'features/_reports/tabs/environment/migramar/migramar.utils'
 
 import { useMigramarLayerSelection } from './migramar.hooks'
 
+import filterStyles from '../../shared/LayerFilters.module.css'
 import styles from './Migramar.module.css'
 
 type MigramarSelectorProps = {
@@ -66,8 +68,25 @@ function MigramarSelector({
   )
 }
 
-function MigramarLayerSelectors({ dataview }: { dataview: UrlDataviewInstance }) {
+const NO_CATEGORY_DATAVIEWS: UrlDataviewInstance[] = []
+
+type MigramarLayerSelectorsProps = {
+  dataview: UrlDataviewInstance
+  onConfirmCallback: () => void
+}
+
+function MigramarLayerSelectors({
+  dataview: baseDataview,
+  onConfirmCallback,
+}: MigramarLayerSelectorsProps) {
   const { t, i18n } = useTranslation()
+  // dataview has the changes not confirmed yet
+  const { dataview, onDataviewFilterChange, onConfirmFilters } = useLayerFilterState({
+    baseDataview,
+    // only used by "apply to all", not available here
+    categoryDataviews: NO_CATEGORY_DATAVIEWS,
+    onConfirmCallback,
+  })
   const {
     speciesOptions,
     indicatorOptions,
@@ -77,7 +96,7 @@ function MigramarLayerSelectors({ dataview }: { dataview: UrlDataviewInstance })
     selectSpecies,
     selectIndicator,
     loading,
-  } = useMigramarLayerSelection(dataview)
+  } = useMigramarLayerSelection(dataview, onDataviewFilterChange)
 
   if (loading || !speciesOptions.length) return null
 
@@ -100,6 +119,11 @@ function MigramarLayerSelectors({ dataview }: { dataview: UrlDataviewInstance })
           onSelect={selectIndicator}
         />
       )}
+      <div className={filterStyles.footer}>
+        <Button onClick={() => onConfirmFilters()} testId="confirm-filters-button">
+          {t((t) => t.common.confirm)}
+        </Button>
+      </div>
     </div>
   )
 }

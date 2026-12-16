@@ -2,8 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-S);
-  width: 30rem;
-  max-width: calc(100vw - 4rem);
+  padding-block: var(--space-S);
 }
 
 .selectors {
@@ -26,6 +25,10 @@
 }
 
 .select > [role='button'] {
+  /* the default 100% stops it from stretching, as the select height is auto */
+  height: auto;
+  display: flex;
+  align-items: center;
   overflow: visible;
   white-space: normal;
   text-overflow: unset;

@@ -326,7 +326,12 @@ function UserPanel({
                     onClickOutside={closeExpandedContainer}
                     component={
                       <Fragment>
-                        {showMigramarSelectors && <MigramarLayerSelectors dataview={dataview} />}
+                        {showMigramarSelectors && (
+                          <MigramarLayerSelectors
+                            dataview={dataview}
+                            onConfirmCallback={onToggleFilterOpen}
+                          />
+                        )}
                         {hasSchemaFilters && (
                           <Filters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
                         )}

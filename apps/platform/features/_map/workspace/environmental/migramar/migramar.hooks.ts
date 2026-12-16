@@ -10,6 +10,7 @@ import { PATH_BASENAME } from 'data/map/config'
 import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import {
+  ALL_ID,
   getEndYear,
   getMigramarAreaColors,
   getMigramarRowValue,
@@ -65,9 +66,13 @@ const useMigramarData = (enabled: boolean) => {
   return { data, loading: enabled && !data }
 }
 
-function getMigramarSelection(
-  data: MigramarData | undefined,
-  dataview: UrlDataviewInstance,
+/**
+ * Selection is sequential: indicator options depend on the species, so there are none until one is
+ * selected. species and indicator are undefined when "All" is selected
+ */
+export function getMigramarSelection(
+  data: Pick<MigramarData, 'rows' | 'species' | 'indicators'> | undefined,
+  config: UrlDataviewInstance['config'],
   language: string
 ) {
   const rows = (data?.rows || []).filter(hasYearData)
@@ -75,7 +80,9 @@ function getMigramarSelection(
     .filter((s) => rows.some((r) => r.species === s.id))
     .map((s) => getMigramarSpeciesOption(s, language))
   const species =
-    speciesOptions.find((s) => s.id === dataview.config?.migramarSpecies) || speciesOptions[0]
+    config?.migramarSpecies === ALL_ID
+      ? undefined
+      : speciesOptions.find((s) => s.id === config?.migramarSpecies) || speciesOptions[0]
 
   const indicatorOptions: SelectOption[] = (data?.indicators || [])
     .filter((ind) => rows.some((r) => r.indicator === ind.id && r.species === species?.id))
@@ -84,7 +91,9 @@ function getMigramarSelection(
       label: language === 'es' ? ind.label_es_long : ind.label_en_long,
     }))
   const indicator =
-    indicatorOptions.find((i) => i.id === dataview.config?.migramarIndicator) || indicatorOptions[0]
+    config?.migramarIndicator === ALL_ID
+      ? undefined
+      : indicatorOptions.find((i) => i.id === config?.migramarIndicator) || indicatorOptions[0]
   const indicatorData = data?.indicators.find((ind) => ind.id === indicator?.id)
 
   return { speciesOptions, indicatorOptions, species, indicator, indicatorData }
@@ -132,7 +141,7 @@ export function useMigramarFeaturesValues(
       if (!dataview || !area || !isMigramarDataview(dataview)) return
       const { species, indicator, indicatorData } = getMigramarSelection(
         data,
-        dataview,
+        dataview.config,
         i18n.language
       )
       if (!species || !indicator) return
@@ -148,32 +157,40 @@ export function useMigramarFeaturesValues(
   }, [enabled, data, entries, i18n.language, endYear])
 }
 
-/** Species/indicator options and selection for a Migramar layer panel */
-export function useMigramarLayerSelection(dataview: UrlDataviewInstance) {
-  const { i18n } = useTranslation()
+/**
+ * Species/indicator options and selection for a Migramar layer panel. Changes are applied to the
+ * layer unless onChange is given (the filters panel keeps them until confirmed)
+ */
+export function useMigramarLayerSelection(
+  dataview: UrlDataviewInstance,
+  onChange?: (dataviewInstance: UrlDataviewInstance) => void
+) {
+  const { t, i18n } = useTranslation()
   const { upsertDataviewInstance } = useDataviewInstancesConnect()
+  const updateDataview = onChange || upsertDataviewInstance
   const { data, loading } = useMigramarData(isMigramarDataview(dataview))
   const selection = useMemo(
-    () => getMigramarSelection(data, dataview, i18n.language),
-    [data, dataview, i18n.language]
+    () => getMigramarSelection(data, dataview.config, i18n.language),
+    [data, dataview.config, i18n.language]
   )
+  const allOption: SelectOption = { id: ALL_ID, label: t((t) => t.selects.allSelected) }
 
   const selectSpecies = useCallback(
     (option: SelectOption) =>
-      upsertDataviewInstance({
+      updateDataview({
         id: dataview.id,
         // indicator options depend on species, so reset it to the first one
         config: { migramarSpecies: option.id as string, migramarIndicator: undefined },
       }),
-    [dataview.id, upsertDataviewInstance]
+    [dataview.id, updateDataview]
   )
   const selectIndicator = useCallback(
     (option: SelectOption) =>
-      upsertDataviewInstance({
+      updateDataview({
         id: dataview.id,
         config: { migramarIndicator: option.id as string },
       }),
-    [dataview.id, upsertDataviewInstance]
+    [dataview.id, updateDataview]
   )
 
   // Category legend only makes sense when the selected rows have P10-P75 thresholds
@@ -188,10 +205,28 @@ export function useMigramarLayerSelection(dataview: UrlDataviewInstance) {
     [data, selection.species, selection.indicator]
   )
 
-  return { ...selection, selectSpecies, selectIndicator, loading, showLevels }
+  return {
+    ...selection,
+    ...(selection.speciesOptions.length > 0 && {
+      speciesOptions: [allOption, ...selection.speciesOptions],
+      species: selection.species || allOption,
+    }),
+    ...(selection.indicatorOptions.length > 0 && {
+      indicatorOptions: [allOption, ...selection.indicatorOptions],
+      indicator: selection.indicator || allOption,
+    }),
+    allOption,
+    selectSpecies,
+    selectIndicator,
+    loading,
+    showLevels,
+  }
 }
 
-/** Fills the Migramar polygons with their category colour and hides the ones without data in any year */
+/**
+ * Fills the Migramar polygons with their category colour and hides the ones without data in any
+ * year. With "All" indicators there are no colours, and with "All" species no area is hidden either
+ */
 export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(dataviews: D[]): D[] {
   const { i18n } = useTranslation()
   const { end } = useTimerangeConnect()
@@ -203,20 +238,28 @@ export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(datavi
     if (!hasMigramar || !data) return dataviews
     return dataviews.map((dataview) => {
       if (!isMigramarDataview(dataview)) return dataview
-      const { species, indicator, indicatorData } = getMigramarSelection(
+      const { speciesOptions, species, indicator, indicatorData } = getMigramarSelection(
         data,
-        dataview,
+        dataview.config,
         i18n.language
       )
-      if (!species || !indicator) return dataview
-      const featureColors = getMigramarAreaColors(data.rows, {
-        species: species.id as string,
-        indicator: indicator.id as string,
-        endYear,
-        inverse: isInverseIndicator(indicatorData),
-      })
+      if (!speciesOptions.length) return dataview
+      const featureColors =
+        species && indicator
+          ? getMigramarAreaColors(data.rows, {
+              species: species.id as string,
+              indicator: indicator.id as string,
+              endYear,
+              inverse: isInverseIndicator(indicatorData),
+            })
+          : {}
       const areasWithData = data.rows
-        .filter((r) => r.species === species.id && r.indicator === indicator.id && hasYearData(r))
+        .filter(
+          (r) =>
+            r.species === species?.id &&
+            (!indicator || r.indicator === indicator.id) &&
+            hasYearData(r)
+        )
         .map((r) => r.area)
       return {
         ...dataview,
@@ -225,7 +268,9 @@ export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(datavi
           ...dataview.config,
           featureColors,
           featureColorProperty: 'id',
-          filters: { ...dataview.config?.filters, id: areasWithData },
+          ...(species && {
+            filters: { ...dataview.config?.filters, id: areasWithData },
+          }),
         },
       }
     })
