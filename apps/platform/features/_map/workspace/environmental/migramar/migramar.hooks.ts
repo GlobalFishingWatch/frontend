@@ -191,7 +191,7 @@ export function useMigramarLayerSelection(dataview: UrlDataviewInstance) {
   return { ...selection, selectSpecies, selectIndicator, loading, showLevels }
 }
 
-/** Adds per-area category colours to Migramar dataviews so the polygons are filled */
+/** Fills the Migramar polygons with their category colour and hides the ones without a value */
 export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(dataviews: D[]): D[] {
   const { i18n } = useTranslation()
   const { end } = useTimerangeConnect()
@@ -215,10 +215,23 @@ export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(datavi
         endYear,
         inverse: isInverseIndicator(indicatorData),
       })
+      const areasWithValue = data.rows
+        .filter(
+          (r) =>
+            r.species === species.id &&
+            r.indicator === indicator.id &&
+            getMigramarRowValue(r, endYear) !== null
+        )
+        .map((r) => r.area)
       return {
         ...dataview,
         // area slug is the feature `id` property, the feature id itself is the numeric gfw_id
-        config: { ...dataview.config, featureColors, featureColorProperty: 'id' },
+        config: {
+          ...dataview.config,
+          featureColors,
+          featureColorProperty: 'id',
+          filters: { ...dataview.config?.filters, id: areasWithValue },
+        },
       }
     })
   }, [dataviews, hasMigramar, data, endYear, i18n.language])

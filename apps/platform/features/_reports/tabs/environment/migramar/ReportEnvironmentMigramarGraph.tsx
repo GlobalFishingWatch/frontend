@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSelector } from 'react-redux'
 import {
   CartesianGrid,
   Line,
@@ -7,13 +8,16 @@ import {
   ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
+  Text,
   Tooltip,
+  usePlotArea,
   XAxis,
   YAxis,
 } from 'recharts'
 
 import { IconButton } from '@globalfishingwatch/ui-components'
 
+import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
 import {
   CATEGORIES,
   getCategory,
@@ -63,6 +67,33 @@ function CustomDot(props: any) {
 }
 
 const DISPERSION_CAP_WIDTH = 4
+
+const TIME_RANGE_BAR_HEIGHT = 2
+
+// Marks the years of the current time range along the x axis
+function TimeRangeBar({
+  yearsCount,
+  x = 0,
+  y = 0,
+  width = 0,
+  height = 0,
+}: { yearsCount: number } & Partial<DOMRect>) {
+  const plotArea = usePlotArea()
+  if (!plotArea) return null
+  // extend to the midpoint with the next year, without leaving the plot
+  const halfStep = plotArea.width / Math.max(yearsCount - 1, 1) / 2
+  const left = Math.max(x - halfStep, plotArea.x)
+  const right = Math.min(x + width + halfStep, plotArea.x + plotArea.width)
+  return (
+    <rect
+      x={left}
+      y={y + height}
+      width={right - left}
+      height={TIME_RANGE_BAR_HEIGHT}
+      fill="var(--color-primary-blue)"
+    />
+  )
+}
 
 function DispersionBar({ x1, y1, y2 }: { x1?: number; y1?: number; y2?: number }) {
   if (x1 === undefined || y1 === undefined || y2 === undefined) return <g />
@@ -167,6 +198,13 @@ function ReportEnvironmentMigramarGraph({
     ? [baselineDataYears[0], baselineDataYears.at(-1)!]
     : null
 
+  const { start, end } = useSelector(selectTimeRange)
+  const startYear = new Date(start).getUTCFullYear()
+  // end is exclusive: a range ending on Jan 1st does not include that year
+  const endYear = new Date(new Date(end).getTime() - 1).getUTCFullYear()
+  const isInTimeRange = (year: number) => year >= startYear && year <= endYear
+  const timeRangeYears = data.map((p) => p.year).filter(isInTimeRange)
+
   // a data row can override the indicator's default y-axis title
   const yAxisLabel =
     getMigramarText(row, 'y_axis', i18n.language) ||
@@ -209,7 +247,26 @@ function ReportEnvironmentMigramarGraph({
             stroke="var(--color-terthiary-blue)"
             strokeOpacity={0.3}
           />
-          <XAxis dataKey="year" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+          <XAxis
+            dataKey="year"
+            tick={({ className, ...props }) =>
+              isInTimeRange(props.payload.value) ? (
+                <Text
+                  {...props}
+                  className={`${className} custom-tick-fill`}
+                  style={{ fill: 'var(--color-primary-blue)' }}
+                >
+                  {props.payload.value}
+                </Text>
+              ) : (
+                <Text {...props} className={className}>
+                  {props.payload.value}
+                </Text>
+              )
+            }
+            tickLine={false}
+            axisLine={false}
+          />
           <YAxis
             tick={{ fontSize: 11 }}
             tickFormatter={(value: number) => String(parseFloat(value.toFixed(2)))}
@@ -315,6 +372,14 @@ function ReportEnvironmentMigramarGraph({
             isAnimationActive={false}
             connectNulls={true}
           />
+          {timeRangeYears.length > 0 && (
+            <ReferenceArea
+              x1={timeRangeYears[0]}
+              x2={timeRangeYears.at(-1)}
+              ifOverflow="visible"
+              shape={<TimeRangeBar yearsCount={data.length} />}
+            />
+          )}
         </LineChart>
       </ResponsiveContainer>
       {(baselineYears || hasCategories) && (

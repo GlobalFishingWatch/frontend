@@ -117,7 +117,8 @@ export function getYearStatus(row: MigramarRow, year: number): number | null {
 
 /**
  * Category colour per area slug, from the latest year with data up to endYear.
- * Areas with no data up to then are left out (drawn outline-only).
+ * Areas with no data up to then (hidden in the map) or no category levels (drawn outline-only)
+ * are left out.
  */
 export function getMigramarAreaColors(
   rows: MigramarRow[],
