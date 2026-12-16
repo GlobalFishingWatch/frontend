@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import cx from 'classnames'
@@ -34,7 +34,6 @@ import { getFiltersInDataview } from 'features/_map/dataviews/dataviews.filters'
 import { useMapDrawConnect } from 'features/_map/map/map-draw.hooks'
 import DatasetLoginRequired from 'features/_map/workspace/shared/DatasetLoginRequired'
 import FitBounds from 'features/_map/workspace/shared/FitBounds'
-import InfoButton from 'features/_map/workspace/shared/InfoButton'
 import InfoError from 'features/_map/workspace/shared/InfoError'
 import { useLayerPanelDataviewSort } from 'features/_map/workspace/shared/layer-panel-sort.hook'
 import {
@@ -52,13 +51,6 @@ import {
   useDatasetModalOpenConnect,
 } from 'features/modals/modals.hooks'
 
-import {
-  isMigramarDataview,
-  useMigramarLayerSelection,
-} from '../environmental/migramar/migramar.hooks'
-import MigramarLayerLegend from '../environmental/migramar/MigramarLayerLegend'
-import MigramarLayerSelection from '../environmental/migramar/MigramarLayerSelection'
-import MigramarLayerSelectors from '../environmental/migramar/MigramarLayerSelectors'
 import DatasetNotFound from '../shared/DatasetNotFound'
 import DatasetSchemaField from '../shared/DatasetSchemaField'
 import ExpandedContainer from '../shared/ExpandedContainer'
@@ -73,7 +65,6 @@ import Title from '../shared/Title'
 import { useUserLayerMetadata } from './user-layer-track-panel.hooks'
 import UserLayerTrackPanel from './UserLayerTrackPanel'
 
-import migramarStyles from '../environmental/migramar/Migramar.module.css'
 import styles from 'features/_map/workspace/shared/LayerPanel.module.css'
 
 type UserPanelProps = {
@@ -129,10 +120,6 @@ function UserPanel({
 
   const { filtersAllowed } = getFiltersInDataview(dataview)
   const hasSchemaFilters = filtersAllowed.some(showSchemaFilter)
-  const isMigramar = isMigramarDataview(dataview)
-  const { speciesOptions: migramarSpeciesOptions, loading: migramarLoading } =
-    useMigramarLayerSelection(dataview)
-  const showMigramarSelectors = isMigramar && !migramarLoading && migramarSpeciesOptions.length > 0
   const hasSchemaFilterSelection = filtersAllowed.some(
     (schema) => schema.optionsSelected?.length > 0
   )
@@ -232,7 +219,7 @@ function UserPanel({
           className={styles.switch}
           dataview={dataview}
           onToggle={onToggle}
-          color={hasFeaturesColoredByField || isMigramar ? COLOR_SECONDARY_BLUE : undefined}
+          color={hasFeaturesColoredByField ? COLOR_SECONDARY_BLUE : undefined}
           testId={`context-layer-${dataview.id}`}
         />
         {ONLY_GFW_STAFF_DATAVIEW_SLUGS.includes(dataview.dataviewId as string) && (
@@ -276,31 +263,26 @@ function UserPanel({
                   onClick={onEditClick}
                 />
               )}
-              {/* Migramar polygons are coloured by category, the layer colour is not used */}
-              {!isMigramar && (
-                <LayerProperties
-                  dataview={dataview}
-                  open={propertiesOpen}
-                  disabled={hasFeaturesColoredByField}
-                  onColorClick={changeColor}
-                  onThicknessClick={changeThickness}
-                  onToggleClick={onToggleColorOpen}
-                  onClickOutside={closeExpandedContainer}
-                  colorType={
-                    dataview.config?.type === DataviewType.HeatmapStatic ||
-                    dataview.config?.type === DataviewType.HeatmapAnimated
-                      ? 'fill'
-                      : 'line'
-                  }
-                  properties={
-                    dataview?.config?.type === DataviewType.UserContext
-                      ? POLYGON_PROPERTIES
-                      : POINT_PROPERTIES
-                  }
-                />
-              )}
-              {/* TODO:Migramar, change when the layer is in environment */}
-              {isMigramar && <InfoButton dataview={dataview} />}
+              <LayerProperties
+                dataview={dataview}
+                open={propertiesOpen}
+                disabled={hasFeaturesColoredByField}
+                onColorClick={changeColor}
+                onThicknessClick={changeThickness}
+                onToggleClick={onToggleColorOpen}
+                onClickOutside={closeExpandedContainer}
+                colorType={
+                  dataview.config?.type === DataviewType.HeatmapStatic ||
+                  dataview.config?.type === DataviewType.HeatmapAnimated
+                    ? 'fill'
+                    : 'line'
+                }
+                properties={
+                  dataview?.config?.type === DataviewType.UserContext
+                    ? POLYGON_PROPERTIES
+                    : POINT_PROPERTIES
+                }
+              />
               <FitBounds
                 hasError={Boolean(error)}
                 layer={instance as UserTracksLayer}
@@ -319,23 +301,13 @@ function UserPanel({
                 }
                 dataviewId={dataview.id}
               />
-              {(hasSchemaFilters || showMigramarSelectors) &&
+              {hasSchemaFilters &&
                 !HIDDEN_DATAVIEW_FILTERS.includes(dataview.dataviewId as string) && (
                   <ExpandedContainer
                     visible={filterOpen}
                     onClickOutside={closeExpandedContainer}
                     component={
-                      <Fragment>
-                        {showMigramarSelectors && (
-                          <MigramarLayerSelectors
-                            dataview={dataview}
-                            onConfirmCallback={onToggleFilterOpen}
-                          />
-                        )}
-                        {hasSchemaFilters && (
-                          <Filters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
-                        )}
-                      </Fragment>
+                      <Filters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
                     }
                   >
                     <div className={styles.filterButtonWrapper}>
@@ -422,18 +394,6 @@ function UserPanel({
             </div>
           )}
           {hasFeaturesColoredByField && <UserLayerTrackPanel dataview={dataview} />}
-        </div>
-      )}
-      {layerActive && isMigramar && !error && !datasetError && (
-        <div
-          className={cx(styles.properties, styles.drag, {
-            [styles.dragging]: isSorting && activeIndex > -1,
-          })}
-        >
-          <div className={migramarStyles.panelBody}>
-            <MigramarLayerSelection dataview={dataview} />
-            <MigramarLayerLegend dataview={dataview} />
-          </div>
         </div>
       )}
       {layerActive && hasLegend && !error && !datasetError && (

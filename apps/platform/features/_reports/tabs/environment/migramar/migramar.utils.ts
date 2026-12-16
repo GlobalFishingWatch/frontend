@@ -1,8 +1,6 @@
 import type { MigramarRow, MigramarRowYear } from 'routes/api/migramar/$areaId'
 import type { MigramarIndicator } from 'routes/api/migramar/options'
 
-// ponytail: identified by dataset id prefix while the dataset is a user upload; swap for the
-// official dataset id when it exists
 export const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
 
 // Layer option id to not filter by species or indicator: the map areas have no colours and the
