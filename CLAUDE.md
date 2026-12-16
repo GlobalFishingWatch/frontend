@@ -163,6 +163,9 @@ optimization project.
   `src/layers/fourwings/fourwings.utils.ts` (`getIntervalFrames` only) and
   `src/layers/fourwings/fourwings-tile.utils.ts` (`getCellLayerFrames` only);
   `deck-loaders` `src/fourwings/helpers/running-totals.ts` and
-  `src/fourwings/lib/parse-fourwings.ts`).
+  `src/fourwings/lib/parse-fourwings.ts`; `api-client` `src/utils/search.ts`,
+  `src/utils/errors.ts`, `src/utils/parse.ts`, `src/utils/cookies.ts`,
+  `src/utils/token-storage.ts`, `src/utils/url.ts`, `src/utils/rate-limit.ts` and
+  `src/api-client.ts` (fetch/retry/refresh, rate-limit queue, URL building)).
 
 <!-- END @tanstack/oracles -->
