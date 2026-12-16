@@ -8,12 +8,18 @@ import { useDeckMap } from 'features/_map/map/map-context.hooks'
 // Web Mercator is only defined up to ±85.051129°; at ±90 the projection goes to infinity.
 export const MAX_MERCATOR_LATITUDE = 85.051129
 
+// Deck only defaults `undefined` camera values, so a null or string one (e.g. a workspace viewport
+// with `latitude: null`) reaches math.gl and throws "invalid latitude" on the next resize (FRONTEND-10W)
+const CAMERA_KEYS = new Set(['latitude', 'longitude', 'zoom', 'pitch', 'bearing'])
+
 export const getSafeViewState = (coordinates: Partial<ViewStateMap<MapView>>) => {
   const entries: [string, unknown][] = []
   for (const [key, value] of Object.entries(coordinates)) {
     if (value === undefined) continue
     if (typeof value !== 'number') {
-      entries.push([key, value])
+      if (!CAMERA_KEYS.has(key)) {
+        entries.push([key, value])
+      }
       continue
     }
     if (!Number.isFinite(value)) continue

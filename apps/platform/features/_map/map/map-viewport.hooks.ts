@@ -9,6 +9,7 @@ import { MAP_VIEW_ID } from '@platform/config/selectors/map'
 
 import { mapSizeAtom, viewStateAtom } from 'features/_map/map/map.atoms'
 import { useDeckMap } from 'features/_map/map/map-context.hooks'
+import { getSafeViewState } from 'features/_map/map/map-view-state.hooks'
 import { selectIsWorkspaceReady } from 'features/_map/workspace/workspace.selectors'
 import { useReplaceQueryParams } from 'router/routes.hook'
 import type { WorkspaceViewport } from 'types'
@@ -34,7 +35,7 @@ export const useMapViewStateUrlSync = () => {
       Object.entries({ longitude, latitude, zoom }).filter(([, value]) => value !== null)
     )
     if (Object.keys(urlViewport).length > 0) {
-      setViewState((prev) => ({ ...prev, ...urlViewport }))
+      setViewState((prev) => ({ ...prev, ...getSafeViewState(urlViewport) }))
     }
     setSynced(true)
     // mount-only: URL viewport is the initial deep-link, not a live source
