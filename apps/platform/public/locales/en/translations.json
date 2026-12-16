@@ -69,7 +69,7 @@
       "avp": "Observed value (AVP)",
       "baselineYears": "Baseline years",
       "category_1": "Critical (≤10%)",
-      "category_2": "Alert (11-25%)",
+      "category_2": " Alert (11-25%)",
       "category_3": "Stable (26-50%)",
       "category_4": "Good (51-75%)",
       "category_5": "Excellent (>75%)",
@@ -86,7 +86,7 @@
       "selectIndicator": "Select an indicator",
       "selectSpecies": "Select a species",
       "species": "species",
-      "title": "Species Monitoring Plan CMAR"
+      "title": "Species Monitoring Plan (ETP)"
     },
     "nauticalmiles": "nautical miles",
     "newTimeRange": "Click the button to see the vessels active in the area between <strong>{{start}}</strong> and <strong>{{end}}</strong>",
