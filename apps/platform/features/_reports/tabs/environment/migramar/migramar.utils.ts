@@ -3,6 +3,10 @@ import type { MigramarIndicator } from 'routes/api/migramar/options'
 
 export const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
 
+/** Migramar areas are analysed by themselves: their report needs no other layer */
+export const isMigramarDatasetId = (datasetIds?: string) =>
+  !!datasetIds?.split(',').some((id) => id.startsWith(MIGRAMAR_DATASET_PREFIX))
+
 // Layer option id to not filter by species or indicator: the map areas have no colours and the
 // report graph has nothing selected
 export const ALL_ID = 'all'

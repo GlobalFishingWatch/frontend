@@ -27,6 +27,7 @@ import {
   selectReportAreaStatus,
 } from 'features/_reports/report-area/area-reports.selectors'
 import { getReportCategoryFromDataview } from 'features/_reports/report-area/area-reports.utils'
+import { selectIsMigramarReport } from 'features/_reports/reports.current.selectors'
 import { selectReportCategory } from 'features/_reports/reports.selectors'
 import { ReportCategory } from 'features/_reports/reports.types'
 import ReportComputation from 'features/_reports/shared/ReportComputation'
@@ -78,9 +79,14 @@ export default function Report() {
   const timebarSelectedEnvId = useSelector(selectTimebarSelectedEnvId)
   const hasChangedSettingsOnce = useSelector(selectHasChangedSettingsOnce)
 
+  const isMigramarReport = useSelector(selectIsMigramarReport)
   const dataviewCategories = useMemo(
-    () => uniq(reportDataviews?.map((d) => getReportCategoryFromDataview(d)) || []),
-    [reportDataviews]
+    () =>
+      uniq([
+        ...(reportDataviews?.map((d) => getReportCategoryFromDataview(d)) || []),
+        ...(isMigramarReport ? [ReportCategory.Environment] : []),
+      ]),
+    [reportDataviews, isMigramarReport]
   )
 
   const filteredCategoryTabs = useMemo(() => {

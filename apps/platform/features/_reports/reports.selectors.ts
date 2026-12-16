@@ -6,6 +6,7 @@ import {
   selectActiveEventsReportSubCategories,
   selectActiveReportCategories,
 } from 'features/_map/dataviews/selectors/dataviews.reports.selectors'
+import { selectIsMigramarReport } from 'features/_reports/reports.current.selectors'
 import { selectIsVesselGroupReportLocation } from 'router/routes.selectors'
 
 import {
@@ -27,8 +28,8 @@ import type {
 import { ReportCategory } from './reports.types'
 
 export const selectReportActiveCategories = createSelector(
-  [selectActiveReportCategories, selectIsVesselGroupReportLocation],
-  (activeCategories, isVesselGroupReportLocation): ReportCategory[] => {
+  [selectActiveReportCategories, selectIsVesselGroupReportLocation, selectIsMigramarReport],
+  (activeCategories, isVesselGroupReportLocation, isMigramarReport): ReportCategory[] => {
     if (isVesselGroupReportLocation) {
       return [
         ReportCategory.VesselGroup,
@@ -45,7 +46,10 @@ export const selectReportActiveCategories = createSelector(
       ReportCategory.Others,
     ]
     return orderedCategories.flatMap((category) =>
-      activeCategories.some((a) => a === category) ? category : []
+      activeCategories.some((a) => a === category) ||
+      (isMigramarReport && category === ReportCategory.Environment)
+        ? category
+        : []
     )
   }
 )
