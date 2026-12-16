@@ -54,6 +54,11 @@
 @media print {
   .container {
     border-bottom: none;
+    min-height: auto;
+  }
+
+  .graphArea {
+    min-height: auto;
   }
 
   .titleRow {

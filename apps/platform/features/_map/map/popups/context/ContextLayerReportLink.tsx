@@ -14,7 +14,7 @@ import {
   selectReportLayersVisible,
 } from 'features/_map/dataviews/selectors/dataviews.selectors'
 import { selectSidebarOpen } from 'features/_map/workspace/selectors/app.selectors'
-import { selectWorkspace } from 'features/_map/workspace/workspace.selectors'
+import { selectMigramarLayer, selectWorkspace } from 'features/_map/workspace/workspace.selectors'
 import { cleanCurrentWorkspaceReportState } from 'features/_map/workspace/workspace.slice'
 import { DEFAULT_POINT_BUFFER_VALUE } from 'features/_reports/report-area/area-reports.config'
 import { DEFAULT_BUFFER_OPERATION, DEFAULT_BUFFER_UNIT } from 'features/_reports/reports.config'
@@ -22,7 +22,9 @@ import {
   selectReportAreaId,
   selectReportDatasetId,
 } from 'features/_reports/reports.current.selectors'
+import { ReportCategory } from 'features/_reports/reports.types'
 import { resetReportData } from 'features/_reports/tabs/activity/reports-activity.actions'
+import { isMigramarDatasetId } from 'features/_reports/tabs/environment/migramar/migramar.utils'
 import { useAppDispatch } from 'features/app/app.hooks'
 import type { QueryParams } from 'types'
 
@@ -52,10 +54,10 @@ const ContextLayerReportLink = ({
   const { t } = useTranslation()
   const dispatch = useAppDispatch()
   const reportLayersVisible = useSelector(selectReportLayersVisible)
-  const isDataviewReportAnalysable = getIsDataviewReportSupported(
-    reportLayersVisible!,
-    feature?.layerId
-  )
+  const migramarLayer = useSelector(selectMigramarLayer)
+  const isMigramarArea = !!migramarLayer && isMigramarDatasetId(feature.datasetId)
+  const isDataviewReportAnalysable =
+    isMigramarArea || getIsDataviewReportSupported(reportLayersVisible!, feature?.layerId)
   const workspace = useSelector(selectWorkspace)
   const isSidebarOpen = useSelector(selectSidebarOpen)
   const isPointFeature = (feature?.geometry as any)?.type === 'Point'
@@ -105,6 +107,7 @@ const ContextLayerReportLink = ({
   const reportLinkSearch = {
     bivariateDataviews: null,
     ...(reportCategory && { reportCategory }),
+    ...(isMigramarArea && { reportCategory: ReportCategory.Environment }),
     reportBufferUnit: isPointFeature ? DEFAULT_BUFFER_UNIT : undefined,
     reportBufferValue: isPointFeature ? DEFAULT_POINT_BUFFER_VALUE : undefined,
     reportBufferOperation: isPointFeature ? DEFAULT_BUFFER_OPERATION : undefined,

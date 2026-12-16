@@ -71,6 +71,10 @@
 }
 
 @media print {
+  .container {
+    break-before: page;
+  }
+
   .logo {
     margin-left: 0;
   }

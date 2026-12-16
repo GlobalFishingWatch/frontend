@@ -11,7 +11,6 @@ import {
   useMigramarAreaLabel,
   useMigramarFeaturesValues,
 } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
-import { COLOR_SECONDARY_BLUE } from 'features/app/app.config'
 
 import { useContextInteractions } from '../context/ContextLayers.hooks'
 import ContextTooltipRow from '../context/ContextTooltipRow'
@@ -65,8 +64,6 @@ function MigramarTooltipSection({
           <PopupSectionLayout
             key={`${dataviewId}-${index}`}
             icon="polygons"
-            // areas are coloured by category, the layer colour is not used
-            iconColor={COLOR_SECONDARY_BLUE}
             title={showFeaturesDetails ? rowTitle : undefined}
           >
             {featureByType.map((feature, index) => {

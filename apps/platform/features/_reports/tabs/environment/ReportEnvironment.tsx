@@ -13,10 +13,10 @@ import { Button, Icon } from '@globalfishingwatch/ui-components'
 import { selectReportComparisonDataviews } from 'features/_map/dataviews/selectors/dataviews.categories.selectors'
 import { selectActiveReportDataviews } from 'features/_map/dataviews/selectors/dataviews.selectors'
 import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
-import { selectMigramarLayer } from 'features/_map/workspace/workspace.selectors'
 import { isPolygonsDataviewReportSupported } from 'features/_reports/report-area/area-reports.utils'
 import { REPORT_ACTIVITY_GRAPH_DATASET_COMPARISON } from 'features/_reports/reports.config'
 import { selectReportActivityGraph } from 'features/_reports/reports.config.selectors'
+import { selectIsMigramarReport } from 'features/_reports/reports.current.selectors'
 import { categoryToDataviewMap, ReportCategory } from 'features/_reports/reports.types'
 import {
   useReportFeaturesLoading,
@@ -44,7 +44,7 @@ function ReportEnvironment() {
   const { start, end } = useTimerangeConnect()
   const loading = useReportFeaturesLoading()
   const layersTimeseriesFiltered = useReportFilteredTimeSeries()
-  const migramarLayer = useSelector(selectMigramarLayer)
+  const isMigramarReport = useSelector(selectIsMigramarReport)
   const comparisonDataviews = useSelector(selectReportComparisonDataviews)
   const environmentalDataviews = useSelector(selectActiveReportDataviews)
   const reportGraphType = useSelector(selectReportActivityGraph)
@@ -61,7 +61,9 @@ function ReportEnvironment() {
     }
   }, [dispatch])
 
-  if (!environmentalDataviews?.length && !comparisonDataviews?.length) return null
+  if (!environmentalDataviews?.length && !comparisonDataviews?.length && !isMigramarReport) {
+    return null
+  }
 
   return (
     <div className={styles.section}>
@@ -97,8 +99,7 @@ function ReportEnvironment() {
                 />
               )
             })}
-            {/* TODO:Migramar show this instead of ReportEnvironmentGraph when dataview is migramar */}
-            {migramarLayer && <ReportEnvironmentMigramar />}
+            {isMigramarReport && <ReportEnvironmentMigramar />}
           </>
         ) : (
           <Fragment>
@@ -117,7 +118,7 @@ function ReportEnvironment() {
         )}
       </div>
       {reportGraphType === 'evolution' && (
-        <div className={cx(styles.addLayerContainer)}>
+        <div className={cx(styles.addLayerContainer, 'print-hidden')}>
           <Button
             type="border-secondary"
             size="medium"

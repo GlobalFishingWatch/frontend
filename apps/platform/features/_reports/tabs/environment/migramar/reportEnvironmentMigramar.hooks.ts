@@ -7,7 +7,12 @@ import type { SelectOption } from '@globalfishingwatch/ui-components'
 
 import { PATH_BASENAME } from 'data/map/config'
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
-import { isMigramarDataview } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
+import {
+  getMigramarIndicatorUpdate,
+  getMigramarSelection,
+  getMigramarSpeciesUpdate,
+  isMigramarDataview,
+} from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import type { MigramarRow } from 'routes/api/migramar/$areaId'
 import type {
@@ -17,8 +22,10 @@ import type {
   MigramarSpecies,
 } from 'routes/api/migramar/options'
 
-import { hasYearData } from './migramar.utils'
-import { getMigramarSpeciesOption } from './migramarSpeciesOption'
+// Stands in for the layer when it is not in the workspace; its selection is kept in local state
+const LOCAL_MIGRAMAR_LAYER = { id: 'migramar-report' }
+
+export type RowModel = Pick<MigramarModel, 'id'> & Partial<MigramarModel>
 
 export function useMigramar(areaId?: string) {
   const { i18n } = useTranslation()
@@ -33,14 +40,13 @@ export function useMigramar(areaId?: string) {
   // area id whose rows are loaded; differs from areaId while the report area or its rows load
   const [loadedAreaId, setLoadedAreaId] = useState<string | undefined>()
 
-  const [selectedSpecies, setSelectedSpecies] = useState<SelectOption | undefined>()
-  const [selectedIndicator, setSelectedIndicator] = useState<SelectOption | undefined>()
+  // The selection lives in the layer config; this is only used when the layer is not in the workspace
+  const [localConfig, setLocalConfig] = useState<UrlDataviewInstance['config']>({})
 
   const { upsertDataviewInstance } = useDataviewInstancesConnect()
   const dataviews = useSelector(selectDataviewInstancesResolved) as UrlDataviewInstance[]
   const migramarDataview = dataviews?.find(isMigramarDataview)
-  const layerSpeciesId = migramarDataview?.config?.migramarSpecies
-  const layerIndicatorId = migramarDataview?.config?.migramarIndicator
+  const config = migramarDataview ? migramarDataview.config : localConfig
 
   useEffect(() => {
     const controller = new AbortController()
@@ -78,49 +84,50 @@ export function useMigramar(areaId?: string) {
     return () => controller.abort()
   }, [areaId])
 
-  const speciesOptions: SelectOption[] = useMemo(
-    () =>
-      species
-        .filter((s) => rows.some((r) => r.species === s.id && hasYearData(r)))
-        .map((s) => getMigramarSpeciesOption(s, i18n.language)),
-    [species, rows, i18n.language]
+  const updateLayer = (update: Partial<UrlDataviewInstance>) => {
+    if (migramarDataview) {
+      upsertDataviewInstance(update)
+    } else {
+      setLocalConfig((prev) => ({ ...prev, ...update.config }))
+    }
+  }
+  const selectSpecies = (option: SelectOption) =>
+    updateLayer(getMigramarSpeciesUpdate(migramarDataview || LOCAL_MIGRAMAR_LAYER, option))
+  const selectIndicator = (option: SelectOption) =>
+    updateLayer(getMigramarIndicatorUpdate(migramarDataview || LOCAL_MIGRAMAR_LAYER, option))
+
+  const {
+    speciesOptions,
+    indicatorOptions,
+    indicatorData,
+    species: effectiveSpecies,
+    indicator: effectiveIndicator,
+  } = useMemo(
+    () => getMigramarSelection({ rows, species, indicators }, config, i18n.language),
+    [rows, species, indicators, config, i18n.language]
   )
 
-  const effectiveSpecies = useMemo(
-    () =>
-      (selectedSpecies && speciesOptions.find((s) => s.id === selectedSpecies.id)) ||
-      speciesOptions.find((s) => s.id === layerSpeciesId) ||
-      speciesOptions[0],
-    [selectedSpecies, speciesOptions, layerSpeciesId]
-  )
-
-  const indicatorOptions: SelectOption[] = useMemo(
-    () =>
-      indicators
-        .filter((ind) =>
-          rows.some(
-            (r) =>
-              r.indicator === ind.id &&
-              (effectiveSpecies ? r.species === effectiveSpecies.id : true) &&
-              hasYearData(r)
-          )
-        )
-        .map((ind) => ({
-          id: ind.id,
-          label: i18n.language === 'es' ? ind.label_es_long : ind.label_en_long,
-        })),
-    [indicators, rows, i18n.language, effectiveSpecies]
-  )
-
-  const effectiveIndicator = useMemo(
-    () =>
-      (selectedIndicator && indicatorOptions.find((i) => i.id === selectedIndicator.id)) ||
-      indicatorOptions.find((i) => i.id === layerIndicatorId) ||
-      indicatorOptions[0],
-    [selectedIndicator, indicatorOptions, layerIndicatorId]
-  )
-
-  const indicatorData = indicators.find((ind) => ind.id === effectiveIndicator?.id)
+  const loading = optionsLoading || !areaId || loadedAreaId !== areaId
+  const layerId = migramarDataview?.id
+  const speciesId = effectiveSpecies?.id as string | undefined
+  const indicatorId = effectiveIndicator?.id as string | undefined
+  // The layer selection may have no data in this area, or be unset and default to another species.
+  // Save what the graph shows, or the map would hide the area of the report
+  const isLayerOutOfSync =
+    (speciesId && speciesId !== config?.migramarSpecies) ||
+    (indicatorId && indicatorId !== config?.migramarIndicator)
+  useEffect(() => {
+    if (loading || !layerId || !isLayerOutOfSync) {
+      return
+    }
+    upsertDataviewInstance({
+      id: layerId,
+      config: {
+        ...(speciesId && { migramarSpecies: speciesId }),
+        ...(indicatorId && { migramarIndicator: indicatorId }),
+      },
+    })
+  }, [loading, layerId, isLayerOutOfSync, speciesId, indicatorId, upsertDataviewInstance])
 
   const graphData = useMemo(
     () =>
@@ -135,28 +142,13 @@ export function useMigramar(areaId?: string) {
   const dispersionTypeData = dispersionTypes.find(
     (type) => type.id === graphData?.dispersion_type?.trim()
   )
-  const modelData = models.find((model) => model.id === graphData?.analysis?.trim())
-
-  const selectSpecies = (option: SelectOption) => {
-    setSelectedSpecies(option)
-    setSelectedIndicator(undefined)
-    if (migramarDataview) {
-      upsertDataviewInstance({
-        id: migramarDataview.id,
-        config: { migramarSpecies: option.id as string, migramarIndicator: undefined },
-      })
-    }
-  }
-
-  const selectIndicator = (option: SelectOption) => {
-    setSelectedIndicator(option)
-    if (migramarDataview) {
-      upsertDataviewInstance({
-        id: migramarDataview.id,
-        config: { migramarIndicator: option.id as string },
-      })
-    }
-  }
+  // A row can combine several models, e.g. `AVP & GAMM`. One missing from the models tab still shows,
+  // as the raw id
+  const rowModels: RowModel[] = (graphData?.analysis || '')
+    .split('&')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .map((id) => models.find((model) => model.id === id) || { id })
 
   return {
     speciesOptions,
@@ -168,8 +160,8 @@ export function useMigramar(areaId?: string) {
     graphData,
     indicatorData,
     dispersionTypeData,
-    modelData,
+    models: rowModels,
     migramarDataviewId: migramarDataview?.id,
-    loading: optionsLoading || !areaId || loadedAreaId !== areaId,
+    loading,
   }
 }

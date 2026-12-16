@@ -4,6 +4,12 @@
   margin-block: var(--space-S);
 }
 
+@media print {
+  .graph {
+    height: auto !important;
+  }
+}
+
 .margin {
   margin-top: var(--space-S);
 }

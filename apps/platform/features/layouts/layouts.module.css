@@ -137,6 +137,10 @@
 }
 
 @media print {
+  .platformContainer {
+    overflow: visible;
+  }
+
   :global(#__root__) .splitContainer {
     --color-primary-blue: black;
 
@@ -185,6 +189,7 @@
   .splitContainer .aside :global(.recharts-surface) {
     display: block;
     width: calc(21cm - 30px);
+    height: auto; /* keep the viewBox ratio: a fixed height letterboxes the chart */
   }
 
   .aside h2 {

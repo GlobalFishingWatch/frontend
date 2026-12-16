@@ -1,9 +1,15 @@
 import type { MigramarRow, MigramarRowYear } from 'routes/api/migramar/$areaId'
 import type { MigramarIndicator } from 'routes/api/migramar/options'
 
-// ponytail: identified by dataset id prefix while the dataset is a user upload; swap for the
-// official dataset id when it exists
 export const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
+
+/** Migramar areas are analysed by themselves: their report needs no other layer */
+export const isMigramarDatasetId = (datasetIds?: string) =>
+  !!datasetIds?.split(',').some((id) => id.startsWith(MIGRAMAR_DATASET_PREFIX))
+
+// Layer option id to not filter by species or indicator: the map areas have no colours and the
+// report graph has nothing selected
+export const ALL_ID = 'all'
 
 export const YEAR_REGEX = /^\d{4}$/
 
@@ -117,7 +123,7 @@ export function getYearStatus(row: MigramarRow, year: number): number | null {
 
 /**
  * Category colour per area slug, from the latest year with data up to endYear.
- * Areas with no data up to then are left out (drawn outline-only).
+ * Areas with no data up to then or no category levels are left out (drawn outline-only).
  */
 export function getMigramarAreaColors(
   rows: MigramarRow[],

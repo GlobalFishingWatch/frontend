@@ -1,4 +1,4 @@
-import { useMemo, useState, useTransition } from 'react'
+import { Fragment, useMemo, useState, useTransition } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import cx from 'classnames'
@@ -21,25 +21,32 @@ import { getFiltersInDataview } from 'features/_map/dataviews/dataviews.filters'
 import { isBathymetryDataview } from 'features/_map/dataviews/dataviews.utils'
 import { selectIsSingleHeatmapDataview } from 'features/_map/dataviews/selectors/dataviews.selectors'
 import { useActivityDataviewId } from 'features/_map/map/map-layers.hooks'
+import MigramarLayerLegend from 'features/_map/workspace/environmental/migramar/MigramarLayerLegend'
+import MigramarLayerSelection from 'features/_map/workspace/environmental/migramar/MigramarLayerSelection'
+import MigramarLayerSelectors from 'features/_map/workspace/environmental/migramar/MigramarLayerSelectors'
 import { selectReadOnly } from 'features/_map/workspace/selectors/app.selectors'
+import DatasetNotFound from 'features/_map/workspace/shared/DatasetNotFound'
 import DatasetSchemaField from 'features/_map/workspace/shared/DatasetSchemaField'
 import ExpandedContainer from 'features/_map/workspace/shared/ExpandedContainer'
+import InfoButton from 'features/_map/workspace/shared/InfoButton'
 import { useLayerPanelDataviewSort } from 'features/_map/workspace/shared/layer-panel-sort.hook'
 import { isHistogramDataviewSupported } from 'features/_map/workspace/shared/layer-properties.utils'
-import ActivityFilters from 'features/_map/workspace/shared/LayerFilters'
+import LayerFilters from 'features/_map/workspace/shared/LayerFilters'
+import LayerProperties from 'features/_map/workspace/shared/LayerProperties'
 import { showSchemaFilter } from 'features/_map/workspace/shared/LayerSchemaFilter.utils'
+import LayerSwitch from 'features/_map/workspace/shared/LayerSwitch'
 import MapLegend from 'features/_map/workspace/shared/MapLegend'
+import OutOfTimerangeDisclaimer from 'features/_map/workspace/shared/OutOfBoundsDisclaimer'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import { selectIsGFWUser } from 'features/_user/selectors/user.selectors'
+import { COLOR_SECONDARY_BLUE } from 'features/app/app.config'
 
-import DatasetNotFound from '../shared/DatasetNotFound'
-import InfoButton from '../shared/InfoButton'
-import LayerProperties from '../shared/LayerProperties'
-import LayerSwitch from '../shared/LayerSwitch'
-import OutOfTimerangeDisclaimer from '../shared/OutOfBoundsDisclaimer'
 import Remove from '../shared/Remove'
 import Title from '../shared/Title'
 
+import { isMigramarDataview, useMigramarLayerSelection } from './migramar/migramar.hooks'
+
+import migramarStyles from './migramar/Migramar.module.css'
 import styles from 'features/_map/workspace/shared/LayerPanel.module.css'
 
 type LayerPanelProps = {
@@ -67,6 +74,11 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
   } = useLayerPanelDataviewSort(dataview.id)
   const dataviewId = useActivityDataviewId(dataview)
   const layerError = useDeckLayerValue(dataviewId, selectDeckLayerError)
+
+  const isMigramar = isMigramarDataview(dataview)
+  const { speciesOptions: migramarSpeciesOptions, loading: migramarLoading } =
+    useMigramarLayerSelection(dataview)
+  const showMigramarSelectors = isMigramar && !migramarLoading && migramarSpeciesOptions.length > 0
 
   const datasetFields: { field: SupportedEnvDatasetFilter; label: string }[] = useMemo(
     () => [
@@ -182,6 +194,7 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
           active={layerActive}
           disabled={dataset?.status === DatasetStatus.Error}
           className={styles.switch}
+          color={isMigramar ? COLOR_SECONDARY_BLUE : undefined}
           dataview={dataview}
           onToggle={onToggle}
         />
@@ -200,12 +213,22 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
             styles.hideUntilHovered
           )}
         >
-          {layerActive && showFilters && (
+          {layerActive && (showFilters || showMigramarSelectors) && (
             <ExpandedContainer
               visible={filterOpen}
               onClickOutside={closeExpandedContainer}
               component={
-                <ActivityFilters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
+                <Fragment>
+                  {showMigramarSelectors && (
+                    <MigramarLayerSelectors
+                      dataview={dataview}
+                      onConfirmCallback={onToggleFilterOpen}
+                    />
+                  )}
+                  {showFilters && (
+                    <LayerFilters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
+                  )}
+                </Fragment>
               }
             >
               <div className={styles.filterButtonWrapper}>
@@ -222,7 +245,7 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
               </div>
             </ExpandedContainer>
           )}
-          {layerActive && !isBathymetryDataview(dataview) && (
+          {layerActive && !isBathymetryDataview(dataview) && !isMigramar && (
             <LayerProperties
               dataview={dataview}
               open={colorOpen}
@@ -295,7 +318,13 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
               )}
             </div>
           </div>
-          {layerActive && hasLegend && (
+          {isMigramar && (
+            <div className={migramarStyles.panelBody}>
+              <MigramarLayerSelection dataview={dataview} />
+              <MigramarLayerLegend dataview={dataview} />
+            </div>
+          )}
+          {hasLegend && (
             <div
               className={cx(styles.drag, {
                 [styles.dragging]: isSorting && activeIndex > -1,
