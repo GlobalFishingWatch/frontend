@@ -229,6 +229,12 @@
   color: var(--color-secondary-blue);
 }
 
+.migramarLegendNote {
+  font: var(--font-S);
+  color: var(--color-secondary-blue);
+  text-align: center;
+}
+
 .migramarLegendItem {
   display: flex;
   align-items: center;

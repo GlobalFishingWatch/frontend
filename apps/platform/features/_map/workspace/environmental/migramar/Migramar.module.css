@@ -52,6 +52,11 @@
   color: var(--color-secondary-blue);
 }
 
+.legendNote {
+  font: var(--font-XS);
+  color: var(--color-secondary-blue);
+}
+
 .legendItem {
   display: flex;
   align-items: center;

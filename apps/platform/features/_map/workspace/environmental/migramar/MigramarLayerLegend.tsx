@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
@@ -13,14 +14,17 @@ function MigramarLayerLegend({ dataview }: { dataview: UrlDataviewInstance }) {
   const { showLevels } = useMigramarLayerSelection(dataview)
   if (!showLevels) return null
   return (
-    <div className={styles.legend}>
-      {Object.entries(CATEGORIES).map(([cat, color]) => (
-        <div key={cat} className={styles.legendItem}>
-          <span className={styles.dot} style={{ background: color }} />
-          {t((t) => (t.analysis.migramar as any)[`category_${cat}`])}
-        </div>
-      ))}
-    </div>
+    <Fragment>
+      <div className={styles.legend}>
+        {Object.entries(CATEGORIES).map(([cat, color]) => (
+          <div key={cat} className={styles.legendItem}>
+            <span className={styles.dot} style={{ background: color }} />
+            {t((t) => (t.analysis.migramar as any)[`category_${cat}`])}
+          </div>
+        ))}
+      </div>
+      <p className={styles.legendNote}>{t((t) => t.analysis.migramar.mapColorsYear)}</p>
+    </Fragment>
   )
 }
 

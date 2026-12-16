@@ -23,6 +23,7 @@ import {
   CATEGORIES,
   getCategory,
   getMigramarModelSummary,
+  getMigramarRowValue,
   getMigramarText,
   getYearsFromRow,
   isInverseIndicator,
@@ -244,6 +245,8 @@ function ReportEnvironmentMigramarGraph({
     getMigramarText(indicator, 'y_axis', i18n.language)
 
   const hasCategories = data.some((p) => p.category !== null)
+  // the value the area is coloured by in the map
+  const mapValue = getMigramarRowValue(row, endYear, inverse)
   const hasModelLine = data.some((p) => p.gamm !== null)
   const modelSummary = getMigramarModelSummary(row)
   const comments = row.Comments?.trim()
@@ -432,6 +435,11 @@ function ReportEnvironmentMigramarGraph({
               </div>
             ))}
         </div>
+      )}
+      {mapValue?.category && (
+        <p className={cx(styles.migramarLegendNote, 'print-hidden')}>
+          {t((t) => t.analysis.migramar.mapColorYear, { year: mapValue.year })}
+        </p>
       )}
       {models.length > 0 && (
         <div className={styles.migramarModels}>
