@@ -8,6 +8,7 @@ import {
   DatasetTypes,
 } from '@globalfishingwatch/api-types'
 import {
+  dedupeFeaturesPropertiesKeys,
   getFilterIdClean,
   listToTrackSegments,
   pointsGeojsonToNormalizedGeojson,
@@ -112,10 +113,11 @@ const validateFeatures = (geoJSON: any, type: DatasetGeometryType) => {
   if (!validFeatures.length) {
     throw new Error(NOT_VALID_GEOJSON_FEATURES_ERROR)
   }
-  return {
+  // Rename property names that would clean to an id another name has, so no column is lost
+  return dedupeFeaturesPropertiesKeys({
     ...geoJSON,
     features: validFeatures,
-  }
+  })
 }
 
 const validatedGeoJSON = (fileText: string, type: DatasetGeometryType) => {
@@ -143,7 +145,7 @@ export async function getDatasetParsed<T extends DatasetGeometryTypesSupported>(
     let parsed: DataParsed
     if (fileType === 'Shapefile') {
       const fileData = await readBlobAs(file, 'arrayBuffer')
-      parsed = await shpToGeoJSON(fileData, type)
+      parsed = dedupeFeaturesPropertiesKeys(await shpToGeoJSON(fileData, type))
     } else if (fileType === 'CSV') {
       let fileText: string | undefined
       try {
