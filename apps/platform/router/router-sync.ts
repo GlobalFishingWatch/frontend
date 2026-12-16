@@ -11,7 +11,13 @@ import type { AppStore } from 'store'
 import type { QueryParams } from 'types'
 
 import { setLocation } from './location.slice'
-import { PAGE_TURN_ROUTES, REPORT_ROUTES, WORKSPACE_ROUTES } from './routes'
+import {
+  PAGE_TURN_ROUTES,
+  REPORT_ROUTES,
+  ROUTES_WITH_WORKSPACES,
+  VESSEL_ROUTES,
+  WORKSPACE_ROUTES,
+} from './routes'
 import { mapRoutePathToType, normalizeRoutePath } from './routes.utils'
 
 export interface NavigationState {
@@ -120,6 +126,9 @@ export function setupRouterSync(router: AnyRouter, store: AppStore) {
         const isDifferentTrackCorrection =
           search?.trackCorrectionId && !prevQuery?.trackCorrectionId
         const isPageTurn = routeType === prevLocation.type && PAGE_TURN_ROUTES.includes(routeType)
+        const isRouteWithMapState = [...ROUTES_WITH_WORKSPACES, ...VESSEL_ROUTES].includes(
+          routeType
+        )
 
         if (
           !isHistoryNavigation &&
@@ -136,7 +145,7 @@ export function setupRouterSync(router: AnyRouter, store: AppStore) {
           store.dispatch(
             setWorkspaceHistoryNavigation([...currentHistoryNavigation, newHistoryNavigation])
           )
-        } else if (!isPageTurn && lastHistoryNavigation) {
+        } else if (!isPageTurn && isRouteWithMapState && lastHistoryNavigation) {
           const updatedHistoryNavigation = currentHistoryNavigation.map(
             (navigation: LastWorkspaceVisited) => {
               const navRouteType = mapRoutePathToType(lastHistoryNavigation.to)
