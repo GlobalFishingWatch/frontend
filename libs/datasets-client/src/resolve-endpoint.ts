@@ -102,5 +102,6 @@ export const resolveEndpoint = (
     }
   })
 
-  return GFWAPI.generateUrl(decodeURI(url) as string, { absolute })
+  // Sent as URLSearchParams encoded it: decoding it back (decodeURI) turned `%25` into a raw `%`
+  return GFWAPI.generateUrl(url, { absolute })
 }

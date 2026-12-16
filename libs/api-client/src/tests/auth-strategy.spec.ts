@@ -14,7 +14,7 @@ describe('GFW_API_CLASS', () => {
 
       await client.fetch('/protected', { token: 'per-request-token' })
 
-      expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer per-request-token')
+      expect(fetchMock.mock.calls[0][1].headers.authorization).toBe('Bearer per-request-token')
       // The shared singleton's token must be untouched (no cross-request leak).
       expect(storage.getItem('GFW_API_USER_TOKEN')).toBe('stored-token')
       expect(client.token).toBe('stored-token')
@@ -63,7 +63,7 @@ describe('GFW_API_CLASS', () => {
       expect(result).toEqual({ ok: true })
       expect(refreshStrategy).toHaveBeenCalledTimes(1)
       // The retry re-reads the rotated token from storage.
-      expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer new-token')
+      expect(fetchMock.mock.calls[1][1].headers.authorization).toBe('Bearer new-token')
       // No /tokens/reload call: only the original request + the retry.
       expect(fetchMock).toHaveBeenCalledTimes(2)
     })
@@ -84,7 +84,7 @@ describe('GFW_API_CLASS', () => {
 
       const pendingAuthErrors: ((response: Response) => void)[] = []
       fetchMock.mockImplementation((url, options) => {
-        if (options.headers.Authorization === 'Bearer old-token') {
+        if (options.headers.authorization === 'Bearer old-token') {
           return new Promise((resolve) => {
             pendingAuthErrors.push(resolve)
           })
@@ -110,7 +110,7 @@ describe('GFW_API_CLASS', () => {
       // Deduped: one strategy call refreshes for both, and both retry with the new token.
       expect(refreshStrategy).toHaveBeenCalledTimes(1)
       const retried = fetchMock.mock.calls.filter(
-        ([, options]) => options.headers.Authorization === 'Bearer new-token'
+        ([, options]) => options.headers.authorization === 'Bearer new-token'
       )
       expect(retried).toHaveLength(2)
     })

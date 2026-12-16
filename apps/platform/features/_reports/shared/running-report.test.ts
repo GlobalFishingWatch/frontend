@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { GFWAPI } from '@globalfishingwatch/api-client'
+import { getIsConcurrentReportError, GFWAPI } from '@globalfishingwatch/api-client'
 
 // Imported before the slices on purpose (and kept first by the import sort): `utils/dates` and
 // `data/map/config` import each other, and the config calls `getUTCDateTime` while loading. Reaching
@@ -24,7 +24,6 @@ import { AsyncReducerStatus } from 'utils/async-slice'
 
 import {
   cancelRunningReport,
-  getIsConcurrentReportError,
   getIsReportCancelledError,
   getIsSameReportQuery,
   REPORT_CANCELLED_CODE,
