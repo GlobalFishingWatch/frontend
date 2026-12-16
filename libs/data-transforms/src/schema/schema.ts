@@ -1,5 +1,4 @@
-import { snakeCase, uniq } from 'es-toolkit'
-import { max, min } from 'es-toolkit/compat'
+import { uniq } from 'es-toolkit'
 import type { FeatureCollection } from 'geojson'
 
 import type {
@@ -9,7 +8,7 @@ import type {
   FrontendConfiguration,
 } from '@globalfishingwatch/api-types'
 
-import { parseCoords } from '../coordinates'
+import { getUTCDate } from '../dates'
 import { COORDINATES_PROPERTIES_ID } from '../segments/segments.config'
 
 import { GUESS_COLUMN_DICT } from './guess-columns'
@@ -22,15 +21,61 @@ type GetFieldFilterParams = {
 export const MAX_FILTERS_ENUM_VALUES = 100
 export const MAX_FILTERS_ENUM_VALUES_EXCEEDED = 'maximum values exceeded'
 
+// es-toolkit's word split (camelCase, acronyms, digit runs, emoji), plus runs of other numbers
+// and symbols ('₂', '$', '°'), which snakeCase drops. Whitespace and punctuation separate words
+const WORDS =
+  /\p{Lu}?\p{Ll}+|[0-9]+|\p{Lu}+(?!\p{Ll})|\p{Emoji_Presentation}|\p{Extended_Pictographic}|\p{L}+|[\p{N}\p{S}]+/gu
+
+const cleanId = (id: string): string => {
+  if (id === COORDINATES_PROPERTIES_ID) return id
+  const words = id.match(WORDS)
+  // A name with no word ('%', '#') keeps its characters, so it never becomes ''
+  return words ? words.map((w) => w.toLowerCase()).join('_') : id.replace(/\s+/g, '')
+}
+
 export function getFilterIdClean(id: string): string
 export function getFilterIdClean(id: string[]): string[]
 export function getFilterIdClean(id: string | string[]): string | string[] {
-  if (Array.isArray(id)) {
-    return id.map((d) => snakeCase(d))
-  }
   // TODO review how backend handles characters like -
   // so we can parse the same here or before uploading the dataset
-  return id === COORDINATES_PROPERTIES_ID ? id : snakeCase(id)
+  return Array.isArray(id) ? id.map(cleanId) : cleanId(id)
+}
+
+/**
+ * Renames the property names that would clean to an id an earlier name already has, so every
+ * cleaner downstream gives each name its own id. A later name gets `<id>_<n>`, the smallest n
+ * that no name of the collection has as its id (papaparse's rule for CSV headers). Names
+ * without a collision keep their raw form, and so their labels.
+ */
+export const dedupeFeaturesPropertiesKeys = <T extends FeatureCollection>(geojson: T): T => {
+  const names = uniq((geojson.features || []).flatMap((f) => Object.keys(f.properties || {})))
+  const ids = names.map(cleanId)
+  const reserved = new Set(ids)
+  const used = new Set<string>()
+  const renames = new Map<string, string>()
+  names.forEach((name, i) => {
+    let id = ids[i]
+    if (used.has(id)) {
+      const base = id
+      for (let n = 1; used.has(id) || reserved.has(id); n++) id = `${base}_${n}`
+      renames.set(name, id)
+    }
+    used.add(id)
+  })
+  if (!renames.size) return geojson
+  return {
+    ...geojson,
+    features: geojson.features.map((f) =>
+      f.properties
+        ? {
+            ...f,
+            properties: Object.fromEntries(
+              Object.entries(f.properties).map(([key, value]) => [renames.get(key) ?? key, value])
+            ),
+          }
+        : f
+    ),
+  }
 }
 
 export const normalizePropertiesKeys = (object: Record<string, any> | null) => {
@@ -44,86 +89,89 @@ export const normalizePropertiesKeys = (object: Record<string, any> | null) => {
   )
 }
 
-function getTimestampEnum(values: any[]): DatasetFilter['enum'] {
-  const valuesOrdered = values.sort((a, b) => a - b)
-  return [
-    new Date(valuesOrdered[0]).getTime(),
-    new Date(valuesOrdered[valuesOrdered.length - 1]).getTime(),
-  ]
+// null, undefined and '' are empty cells: they never decide a type or enter an enum
+const isEmptyValue = (value: unknown) => value === null || value === undefined || value === ''
+
+const NUMERIC_STRING = /^-?\d+(\.\d+)?$/
+const isNumeric = (value: unknown) =>
+  typeof value === 'number' || (typeof value === 'string' && NUMERIC_STRING.test(value))
+
+// A full date in a format getUTCDate reads (ISO, SQL, RFC 2822, dd/MM/yyyy...), never a
+// number string, which getUTCDate would read as epoch millis. Date.parse is too lenient:
+// V8 reads 'Ocean 1' or 'A-1' as dates
+const isDate = (value: unknown) =>
+  value instanceof Date ||
+  (typeof value === 'string' && isNaN(Number(value)) && !isNaN(getUTCDate(value).getTime()))
+
+const toMillis = (value: Date | string) =>
+  value instanceof Date ? value.getTime() : getUTCDate(value).getTime()
+
+const isCoordinateField = (field: string) =>
+  GUESS_COLUMN_DICT.latitude.includes(field) || GUESS_COLUMN_DICT.longitude.includes(field)
+
+// One pass, no intermediate arrays, and no Math.min(...) spread that overflows the stack on
+// large columns. NaN fails both comparisons, so it is skipped
+const bounds = <T>(values: T[], toNumber: (value: T) => number): [number, number] => {
+  let min = Infinity
+  let max = -Infinity
+  for (const value of values) {
+    const n = toNumber(value)
+    if (n < min) min = n
+    if (n > max) max = n
+  }
+  return [min, max]
+}
+
+function getFilterType(field: string, values: unknown[]): DatasetFilterType | null {
+  if (values.every((v) => typeof v === 'boolean')) {
+    return 'boolean'
+  }
+  if (values.every(isNumeric)) {
+    return isCoordinateField(field) ? 'coordinate' : 'range'
+  }
+  if (values.every(isDate)) {
+    return 'timestamp'
+  }
+  return values.some((v) => typeof v === 'string') ? 'string' : null
+}
+
+function getFilterEnum(
+  type: DatasetFilterType,
+  values: unknown[],
+  maxFilterEnumValues: number
+): DatasetFilter['enum'] {
+  switch (type) {
+    case 'range':
+    case 'coordinate': {
+      return bounds(values, Number)
+    }
+    case 'timestamp': {
+      return bounds(values as (Date | string)[], toMillis)
+    }
+    case 'boolean':
+      return [true, false]
+    default:
+      return values.length < maxFilterEnumValues
+        ? values.map((v) => String(v))
+        : [MAX_FILTERS_ENUM_VALUES_EXCEEDED]
+  }
 }
 
 export const getFieldFilter = (
   field: string,
-  values: any[],
+  rawValues: any[],
   { includeEnum, maxFilterEnumValues = MAX_FILTERS_ENUM_VALUES } = {} as GetFieldFilterParams
 ): DatasetFilter | null => {
-  // As soon as we find a string, there are no compatibility with others
-  // this is needed because there are cases where are mixed types in the same column
-  const isStringType = values.some((d) => typeof d === 'string')
-  const type = isStringType ? 'string' : (typeof values[0] as DatasetFilterType | 'object')
-  if (type === 'object') {
-    if (values[0] instanceof Date) {
-      const filter: DatasetFilter = {
-        id: field,
-        label: field,
-        type: 'timestamp',
-        enabled: false,
-      }
-      if (includeEnum && values.length > 1) {
-        filter.enum = getTimestampEnum(values)
-      }
-      return filter
-    }
+  const values = rawValues.filter((v) => !isEmptyValue(v))
+  const type = values.length ? getFilterType(field, values) : null
+  if (!type) {
     return null
   }
-
-  if (values?.length) {
-    const filterType: DatasetFilterType =
-      GUESS_COLUMN_DICT.latitude.some((t) => t === field) ||
-      GUESS_COLUMN_DICT.longitude.some((t) => t === field)
-        ? 'coordinate'
-        : type === 'number'
-          ? 'range'
-          : type === 'boolean'
-            ? 'boolean'
-            : type === 'string'
-              ? 'string'
-              : 'number'
-    const filter: DatasetFilter = {
-      id: field,
-      label: field,
-      type: filterType,
-      enabled: false,
-    }
-    if (includeEnum && values?.length > 1) {
-      if (filter.type === 'string') {
-        const isDates = values.every((d) => !isNaN(Date.parse(d)))
-        const isNumeric = values.every((d) => parseCoords(d, d))
-        if (isDates) {
-          filter.type = 'timestamp'
-          filter.enum = getTimestampEnum(values)
-        } else if (isNumeric) {
-          const numericalValues = values.filter((v) => !isNaN(Number(v)))
-          if (!numericalValues.length) return filter
-          const valuesOrdered = numericalValues.sort((a, b) => a - b)
-          filter.type = 'range'
-          filter.enum = [valuesOrdered[0], valuesOrdered[valuesOrdered.length - 1]]
-        } else {
-          const stringEnumSupported = values.length < maxFilterEnumValues
-          filter.enum = stringEnumSupported
-            ? values.map((v) => v.toString())
-            : [MAX_FILTERS_ENUM_VALUES_EXCEEDED]
-        }
-      } else if (filter.type === 'range' || filter.type === 'coordinate') {
-        const numericalValues = values.filter((v) => !isNaN(v))
-        filter.enum = [min(numericalValues), max(numericalValues)]
-      } else if (filter.type === 'boolean') {
-        filter.enum = [true, false]
-      }
-    }
-    return filter
+  const filter: DatasetFilter = { id: field, label: field, type, enabled: false }
+  if (includeEnum && values.length > 1) {
+    filter.enum = getFilterEnum(type, values, maxFilterEnumValues)
   }
-  return null
+  return filter
 }
 
 export const getDatasetFiltersClean = (filters?: DatasetFilter[]): DatasetFilter[] => {
@@ -144,6 +192,9 @@ const CONFIGURATION_KEYS_TO_CLEAN: (keyof FrontendConfiguration)[] = [
   'polygonColor',
   'lineId',
   'segmentId',
+  'latitude',
+  'longitude',
+  'valueProperties',
 ]
 export const getDatasetConfigurationClean = (
   configuration?: Dataset['configuration']
@@ -151,35 +202,33 @@ export const getDatasetConfigurationClean = (
   if (!configuration) {
     return {} as Dataset['configuration']
   }
-  const frontend = Object.entries(configuration.frontend || {}).reduce((acc, [key, value]) => {
-    const cleanValue = CONFIGURATION_KEYS_TO_CLEAN.includes(key as keyof FrontendConfiguration)
-      ? typeof value === 'string' || Array.isArray(value)
+  const frontend = Object.fromEntries(
+    Object.entries(configuration.frontend || {}).map(([key, value]) => [
+      key,
+      CONFIGURATION_KEYS_TO_CLEAN.includes(key as keyof FrontendConfiguration) &&
+      (typeof value === 'string' || Array.isArray(value))
         ? getFilterIdClean(value as string)
-        : value
-      : value
-    return { ...acc, [key]: cleanValue }
-  }, {} as FrontendConfiguration)
-  return {
-    ...(configuration || {}),
-    frontend,
-  } as Dataset['configuration']
+        : value,
+    ])
+  ) as FrontendConfiguration
+  return { ...configuration, frontend } as Dataset['configuration']
 }
 
 export const getDatasetFiltersFromGeojson = (
   geojson: FeatureCollection,
   getFieldFilterParams = {} as GetFieldFilterParams
 ): DatasetFilter[] => {
-  const fields = geojson?.features?.[0]?.properties && Object.keys(geojson.features[0].properties)
-  if (!fields?.length) {
+  const fields = uniq((geojson.features || []).flatMap((f) => Object.keys(f.properties || {})))
+  if (!fields.length) {
     return []
   }
   const filters: DatasetFilter[] = fields.flatMap((field) => {
-    const uniqDataValues = uniq(geojson.features.flatMap((d) => d.properties?.[field] || []))
+    const uniqDataValues = uniq(geojson.features.flatMap((d) => d.properties?.[field] ?? []))
     const filter = getFieldFilter(field, uniqDataValues, getFieldFilterParams)
     if (!filter) {
       return []
     }
-    const cleanField = snakeCase(field)
+    const cleanField = getFilterIdClean(field)
     return { ...filter, id: cleanField, label: filter.label || cleanField }
   })
   return filters
@@ -190,12 +239,12 @@ export const getDatasetFiltersFromList = (
   data: ListedData,
   getFieldFilterParams = {} as GetFieldFilterParams
 ): DatasetFilter[] => {
-  const fields = Object.keys(data[0])
-  if (!fields?.length) {
+  const fields = uniq(data.flatMap((d) => Object.keys(d || {})))
+  if (!fields.length) {
     return []
   }
   const filters: DatasetFilter[] = fields.flatMap((field) => {
-    const uniqDataValues = uniq(data.flatMap((d) => d[field] || []))
+    const uniqDataValues = uniq(data.flatMap((d) => d[field] ?? []))
     const filter = getFieldFilter(field, uniqDataValues, getFieldFilterParams)
     if (!filter) {
       return []
@@ -210,10 +259,7 @@ export const getDatasetFilters = (
   data: ListedData | FeatureCollection,
   getFieldFilterParams = {} as GetFieldFilterParams
 ): DatasetFilter[] => {
-  if (Array.isArray(data)) {
-    return getDatasetFiltersFromList(data, getFieldFilterParams)
-  } else if (data.type === 'FeatureCollection') {
-    return getDatasetFiltersFromGeojson(data, getFieldFilterParams)
-  }
-  return []
+  return Array.isArray(data)
+    ? getDatasetFiltersFromList(data, getFieldFilterParams)
+    : getDatasetFiltersFromGeojson(data, getFieldFilterParams)
 }
