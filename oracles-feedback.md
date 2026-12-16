@@ -8,3 +8,13 @@
 - 2026-12-15 11:53 — Authored mutants: a mutant that deletes a line needs `replace: ""`, but the loader refuses an empty `replace` ("lacks replace"). Workaround: replace with a comment line. Would help: allow an empty replace for deletions, or document the comment workaround in the mutant-gap-search card.
 - 2026-12-15 13:00 — Constructed histories over an arbitrary built with `fc.boolean().chain(...)` (records whose shape depends on a flag) are refused at run time: "built a history the arbitrary cannot take back (its `canShrinkWithoutContext` is false)". The fix was to flatten the grammar (generate every field always, let the driver and model ignore what the flag makes irrelevant). Would help: oracles-design saying up front that `chain` arbitraries cannot carry constructed histories, with the flatten pattern.
 - 2026-12-15 13:00 — `oracle-gaps` run in the background while `nx affected -t lint` ran: the gap check's temporary `.oracle-gaps-<pid>` directory inside the package made `eslint .` crash with ENOENT when the directory vanished mid-walk. Would help: put the scratch copy outside the package (OS temp), or document that lint must not run on the package during a gap check.
+
+## 2026-12-15 — data-transforms configuration cleaners oracle
+
+- `owns` built from a shared `const OWNS = [...]` passes lint and Vitest, and is only refused by
+  `oracle-gaps` ("its owns list is not a literal list"). A lint rule (or a Vitest-time error) would
+  catch it at the first run instead of after the oracle is written.
+- Two approved laws conflicted on one corner: "clean twice is a no-op" and "a taken id gets `_n`"
+  disagree for punctuation-only names (`'%'` + `_1` re-cleans to `'1'`). The design skill says to
+  record the conflict as an open question; the oracle states it as a limit and the grammar avoids
+  it. A worked example of "limit vs grammar exclusion" for such conflicts would help.
