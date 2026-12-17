@@ -41,7 +41,12 @@ function ReportEnvironmentMigramar() {
     <span>
       {t((t) => t.analysis.dataSource)}:{' '}
       {dataOwnerUrl && /^https?:\/\//.test(dataOwnerUrl) ? (
-        <a href={dataOwnerUrl} target="_blank" rel="noopener noreferrer">
+        <a
+          className={styles.migramarLink}
+          href={dataOwnerUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           {graphData.data_owner}
         </a>
       ) : (
@@ -57,7 +62,7 @@ function ReportEnvironmentMigramar() {
     <span>
       {t((t) => t.analysis.migramar.contact)}:{' '}
       {contactHref ? (
-        <a href={contactHref} target="_blank" rel="noopener noreferrer">
+        <a className={styles.migramarLink} href={contactHref}>
           {contactName}
         </a>
       ) : (

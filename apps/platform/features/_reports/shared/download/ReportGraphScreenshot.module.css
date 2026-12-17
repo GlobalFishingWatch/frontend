@@ -40,6 +40,10 @@
   display: none;
 }
 
+.image a {
+  text-decoration: none;
+}
+
 .image :global(.print-only) {
   display: block !important;
 }

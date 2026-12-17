@@ -143,6 +143,10 @@
   color: var(--color-secondary-blue);
 }
 
+.migramarLink {
+  text-decoration: underline;
+}
+
 .migramarSingleOption {
   display: flex;
   align-items: center;
