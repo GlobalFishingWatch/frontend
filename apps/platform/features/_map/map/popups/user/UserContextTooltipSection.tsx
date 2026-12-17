@@ -1,4 +1,5 @@
-import { Fragment, useMemo } from 'react'
+import { Fragment } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import { groupBy } from 'es-toolkit'
 
@@ -7,8 +8,13 @@ import type { ContextPickingObject, UserLayerPickingObject } from '@globalfishin
 
 import { getDatasetLabel } from 'features/_map/datasets/datasets.utils'
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
-import { useMigramarAreaLabel, useMigramarFeaturesValues } from 'features/migramar/migramar.hooks'
-import { isMigramarDataview } from 'features/migramar/migramar.utils'
+import { getMigramarAreaValue } from 'features/migramar/migramar.filters'
+import {
+  selectMigramarAreas,
+  selectMigramarEndYear,
+  selectMigramarSelectionByDataviewId,
+} from 'features/migramar/migramar.selectors'
+import { getMigramarAreaLabel } from 'features/migramar/migramar.utils'
 import MigramarAreaValue from 'features/migramar/MigramarAreaValue'
 
 import { useAreaRowExpansion } from '../context/area-tooltip-timeseries.hooks'
@@ -33,20 +39,11 @@ function UserContextTooltipSection({
     features.map(getContextLayerId),
     showFeaturesDetails
   )
+  const { i18n } = useTranslation()
   // Migramar areas show their indicator value instead of the activity sparkline
-  const migramarEntries = useMemo(
-    () =>
-      showFeaturesDetails
-        ? features.map((f) => ({
-            id: getContextLayerId(f),
-            dataview: dataviews.find((d) => d.id === f.dataviewId),
-            area: f.properties?.id as string | undefined,
-          }))
-        : [],
-    [showFeaturesDetails, features, dataviews]
-  )
-  const migramarValues = useMigramarFeaturesValues(migramarEntries)
-  const getMigramarAreaLabel = useMigramarAreaLabel(dataviews)
+  const migramarSelections = useSelector(selectMigramarSelectionByDataviewId)
+  const migramarAreas = useSelector(selectMigramarAreas)
+  const migramarEndYear = useSelector(selectMigramarEndYear)
   return (
     <Fragment>
       {Object.values(featuresByType).map((featureByType, index) => {
@@ -54,7 +51,8 @@ function UserContextTooltipSection({
         const dataview = dataviews.find((d) => d.id === dataviewId)
         const dataset = dataview?.datasets?.find((d) => d.id === datasetId)
         const rowTitle = dataset ? getDatasetLabel(dataset) : layerId
-        const isMigramar = isMigramarDataview(dataview)
+        const migramarSelection = migramarSelections[dataviewId]
+        const isMigramar = !!migramarSelection
         return (
           <PopupSectionLayout
             key={`${dataviewId}-${index}`}
@@ -64,11 +62,14 @@ function UserContextTooltipSection({
           >
             {featureByType.map((feature, index) => {
               const id = getContextLayerId(feature)
+              const areaId = feature.properties?.id as string | undefined
               const label =
-                (isMigramar &&
-                  getMigramarAreaLabel(feature.properties?.id as string | undefined)) ||
+                (isMigramar && getMigramarAreaLabel(migramarAreas, areaId, i18n.language)) ||
                 getUserContextLayerLabel(feature, dataset)
-              const migramarInfo = migramarValues[id]
+              const migramarInfo =
+                isMigramar && showFeaturesDetails && areaId
+                  ? getMigramarAreaValue(migramarSelection, areaId, migramarEndYear)
+                  : null
               return (
                 <ContextTooltipRow
                   id={id}

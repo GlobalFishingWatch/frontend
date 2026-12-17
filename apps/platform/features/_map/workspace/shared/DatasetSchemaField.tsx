@@ -24,6 +24,7 @@ import {
 } from 'features/_map/workspace/shared/LayerSchemaFilter.utils'
 import { selectIsGuestUser } from 'features/_user/selectors/user.selectors'
 import { useVesselGroupsOptions } from 'features/_user/vessel-groups/vessel-groups.hooks'
+import { selectMigramarData } from 'features/migramar/migramar.slice'
 import { usePorts } from 'utils/ports'
 
 import { useDataviewInstancesConnect } from '../workspace.hook'
@@ -50,6 +51,7 @@ function DatasetSchemaField({
   const { t } = useTranslation()
   const vesselGroupsOptions = useVesselGroupsOptions()
   const isGuestUser = useSelector(selectIsGuestUser)
+  const migramarData = useSelector(selectMigramarData)
   const { upsertDataviewInstance } = useDataviewInstancesConnect()
 
   usePorts(field === 'next_port_id' && !!dataview.config?.filters?.[field])
@@ -58,9 +60,13 @@ function DatasetSchemaField({
   const filterUnit = getFilterUnitInDataview(dataview, field)
   const schemaFieldSelected = getFiltersSelectedInDataview(dataview, field, {
     vesselGroups: vesselGroupsOptions,
+    migramarData,
     isGuestUser,
   })
-  const { filtersAllowed } = useMemo(() => getFiltersInDataview(dataview), [dataview])
+  const { filtersAllowed } = useMemo(
+    () => getFiltersInDataview(dataview, { migramarData }),
+    [dataview, migramarData]
+  )
   const filterConfig = filtersAllowed.find((filter) => filter.id === field)
 
   let valuesSelected = Array.isArray(schemaFieldSelected)

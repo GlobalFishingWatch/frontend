@@ -1,13 +1,18 @@
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 
-import type { MigramarIndicator, MigramarRow, MigramarRowYear } from './migramar.types'
+import type {
+  MigramarArea,
+  MigramarIndicator,
+  MigramarRow,
+  MigramarRowYear,
+} from './migramar.types'
 
 export const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
 
 // Each layer's dataset holds the polygons of one area type, the `type` column of the area tab
 const MIGRAMAR_AREA_TYPE_BY_DATASET: Record<string, string> = {
-  'public-migramar-areas-mpa': 'MPA',
-  'public-migramar-areas-study-site': 'Study Site',
+  [`${MIGRAMAR_DATASET_PREFIX}-mpa`]: 'MPA',
+  [`${MIGRAMAR_DATASET_PREFIX}-study-site`]: 'Study Site',
 }
 
 /** Area type of a Migramar layer, from its dataset id (which may carry a `:vX` version) */
@@ -90,6 +95,23 @@ export function getMigramarText(
   const es = item?.[`${field}_es`]?.trim()
   return (language === 'es' ? es || en : en || es) || undefined
 }
+
+/**
+ * Area name from the areas tab in the UI language, or undefined for ids missing from the tab
+ * (callers keep the dataset's own name then)
+ */
+export const getMigramarAreaLabel = (
+  areas: MigramarArea[],
+  areaId: string | undefined,
+  language: string
+) =>
+  areaId
+    ? getMigramarText(
+        areas.find((a) => a.id === areaId),
+        'label',
+        language
+      )
+    : undefined
 
 export const getMigramarIndicatorLabel = (indicator: MigramarIndicator, language: string) =>
   (language === 'es' ? indicator.label_es_long : indicator.label_en_long) || indicator.id

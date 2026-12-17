@@ -25,6 +25,7 @@ import { getActiveDatasetsInDataview } from 'features/_map/datasets/datasets.uti
 import i18n, { t } from 'features/i18n/i18n'
 import { formatI18nNumber } from 'features/i18n/i18nNumber.utils'
 import { getMigramarFilterOptions, isMigramarFilter } from 'features/migramar/migramar.filters'
+import type { MigramarData } from 'features/migramar/migramar.types'
 import { getFlags, getFlagsByIds } from 'utils/flags'
 import { formatInfoField, getVesselGearTypeLabel, getVesselShipTypeLabel } from 'utils/info'
 import { getPorts, getPortsByIds } from 'utils/ports'
@@ -43,6 +44,8 @@ type FilterOriginParam = VesselIdentitySourceEnum | 'all'
 export type GetFiltersInDataviewParams = {
   fieldsToInclude?: SupportedDatasetFilter[]
   vesselGroups?: MultiSelectOption[]
+  /** source of the Migramar species and indicator options, from selectMigramarData */
+  migramarData?: MigramarData | null
   compatibilityOperation?: FilterCompatibilityOperation
   filterOrigin?: FilterOriginParam
   isGuestUser?: boolean
@@ -197,6 +200,7 @@ export const getCommonFiltersInDataview = (
   filter: SupportedDatasetFilter,
   {
     vesselGroups = [],
+    migramarData,
     isGuestUser = true,
     compatibilityOperation = 'every',
     filterOrigin,
@@ -211,7 +215,7 @@ export const getCommonFiltersInDataview = (
     return getPorts(sources.length === 1 ? sources[0] : undefined)
   } else if (isMigramarFilter(filter)) {
     // indicator options depend on the selected species, so they are read from the dataview
-    return getMigramarFilterOptions(dataview, filter, i18n.language)
+    return getMigramarFilterOptions(dataview, filter, migramarData, i18n.language)
   } else if (filter === 'vessel-groups') {
     if (activeDatasets?.every((d) => getDatasetFiltersAllowed(d)?.includes(filter))) {
       if (isGuestUser) {
@@ -370,7 +374,7 @@ const getFilterOptionsSelectedInDataview = (
 export const getFiltersSelectedInDataview = (
   dataview: DataviewWithFilters,
   filter: SupportedDatasetFilter,
-  params = {} as Pick<GetFiltersInDataviewParams, 'vesselGroups' | 'isGuestUser'>
+  params = {} as Pick<GetFiltersInDataviewParams, 'vesselGroups' | 'migramarData' | 'isGuestUser'>
 ) => {
   const options = getCommonFiltersInDataview(dataview, filter, params)
   const optionsSelected = getFilterOptionsSelectedInDataview(dataview, filter, options)
@@ -424,6 +428,7 @@ export const getDataviewFilterConfig = (
   filter: SupportedDatasetFilter,
   {
     vesselGroups = [],
+    migramarData,
     compatibilityOperation = 'every',
     filterOrigin,
     isGuestUser,
@@ -431,6 +436,7 @@ export const getDataviewFilterConfig = (
 ): DataviewFilterConfig => {
   const options = getCommonFiltersInDataview(dataview, filter, {
     vesselGroups,
+    migramarData,
     compatibilityOperation,
     filterOrigin,
     isGuestUser,
@@ -473,7 +479,7 @@ export const getDataviewFilterConfig = (
 
 export const getFiltersInDataview = (
   dataview: DataviewWithFilters,
-  { vesselGroups, fieldsToInclude, isGuestUser } = {} as GetFiltersInDataviewParams
+  { vesselGroups, migramarData, fieldsToInclude, isGuestUser } = {} as GetFiltersInDataviewParams
 ): { filtersAllowed: DataviewFilterConfig[]; filtersDisabled: DataviewFilterConfig[] } => {
   let fieldsIds = uniq(
     dataview.datasets?.flatMap((dataset) => getDatasetFiltersAllowed(dataset)) || []
@@ -500,6 +506,7 @@ export const getFiltersInDataview = (
   const filtersAllowed = fieldsAllowedOrdered.map((id) => {
     return getDataviewFilterConfig(dataview, id, {
       vesselGroups,
+      migramarData,
       isGuestUser,
       compatibilityOperation: id === 'speed' || id === 'elevation' ? 'some' : 'every',
     })
@@ -507,6 +514,7 @@ export const getFiltersInDataview = (
   const filtersDisabled = fieldsDisabled.map((id) => {
     return getDataviewFilterConfig(dataview, id, {
       vesselGroups,
+      migramarData,
       isGuestUser,
       compatibilityOperation: id === 'speed' || id === 'elevation' ? 'some' : 'every',
     })

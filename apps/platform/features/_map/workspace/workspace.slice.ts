@@ -66,6 +66,7 @@ import {
 } from 'features/_user/selectors/user.selectors'
 import { logoutUserThunk } from 'features/_user/user.slice'
 import { fetchVesselGroupsThunk } from 'features/_user/vessel-groups/vessel-groups.slice'
+import { isMigramarDatasetId } from 'features/migramar/migramar.utils'
 import { REPORT, ROUTES_WITH_DEFAULT_WORKSPACE } from 'router/routes'
 import {
   selectLocationType,
@@ -420,6 +421,12 @@ export const fetchWorkspaceThunk = createAsyncThunk(
 
         if (vesselGroupsIds?.length) {
           dispatch(fetchVesselGroupsThunk({ ids: vesselGroupsIds }))
+        }
+
+        if (datasetsIds.some(isMigramarDatasetId)) {
+          // dynamic: importing the slice injects it, and only Migramar workspaces need it
+          const { fetchMigramarDataThunk } = await import('features/migramar/migramar.slice')
+          dispatch(fetchMigramarDataThunk())
         }
 
         const workspaceDatasetIds = datasetsIds.filter((id) => !isUserDatasetId(id))

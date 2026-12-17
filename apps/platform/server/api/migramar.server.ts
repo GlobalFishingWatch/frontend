@@ -1,6 +1,6 @@
 import type {
   MigramarAnalysis,
-  MigramarArea,
+  MigramarData,
   MigramarDispersionType,
   MigramarIndicator,
   MigramarModel,
@@ -12,21 +12,11 @@ import { serverEnv } from '../env.server'
 
 import { loadSpreadsheetDoc } from './utils/spreadsheets'
 
-type MigramarSheetData = {
-  rows: MigramarRow[]
-  species: MigramarSpecies[]
-  indicators: MigramarIndicator[]
-  dispersionTypes: MigramarDispersionType[]
-  areas: MigramarArea[]
-  models: MigramarModel[]
-  analyses: MigramarAnalysis[]
-}
-
 // The sheet changes rarely, and every uncached request costs several Google Sheets API reads
 const CACHE_TTL_MS = 5 * 60 * 1000
-let cache: { expiresAt: number; data: Promise<MigramarSheetData | null> } | undefined
+let cache: { expiresAt: number; data: Promise<MigramarData | null> } | undefined
 
-async function loadMigramarSheetData(): Promise<MigramarSheetData | null> {
+async function loadMigramarSheetData(): Promise<MigramarData | null> {
   const doc = await loadSpreadsheetDoc(serverEnv.MIGRAMAR_SPREADSHEET_ID)
   const dataSheet = doc.sheetsByTitle['data']
   const speciesSheet = doc.sheetsByTitle['species']
@@ -77,7 +67,7 @@ async function loadMigramarSheetData(): Promise<MigramarSheetData | null> {
   }
 }
 
-function getMigramarSheetData() {
+export function getMigramarData() {
   if (!cache || cache.expiresAt < Date.now()) {
     const data = loadMigramarSheetData()
     cache = { expiresAt: Date.now() + CACHE_TTL_MS, data }
@@ -91,17 +81,4 @@ function getMigramarSheetData() {
     )
   }
   return cache.data
-}
-
-export async function getMigramarRows(areaId?: string): Promise<MigramarRow[] | null> {
-  const data = await getMigramarSheetData()
-  if (!data) return null
-  return areaId ? data.rows.filter((row) => row.area === areaId) : data.rows
-}
-
-export async function getMigramarOptions() {
-  const data = await getMigramarSheetData()
-  if (!data) return null
-  const { rows: _rows, ...options } = data
-  return options
 }

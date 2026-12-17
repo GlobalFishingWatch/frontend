@@ -48,7 +48,7 @@ import {
 import { selectReportHotspotArea } from 'features/_reports/reports.config.selectors'
 import { hotspotGeometryAtom } from 'features/_reports/reports-hotspot.hooks'
 import { selectDebugOptions } from 'features/debug/debug.slice'
-import { useMigramarDataviewsColors } from 'features/migramar/migramar.hooks'
+import { selectMigramarLayersConfig } from 'features/migramar/migramar.selectors'
 import {
   selectIsAnyReportLocation,
   selectIsIndexLocation,
@@ -219,10 +219,19 @@ export const useMapDataviewsLayers = () => {
     workspacesListDataview,
   ])
 
-  const dataviewsWithMigramarColors = useMigramarDataviewsColors(dataviews as DataviewInstance[])
+  const migramarLayersConfig = useSelector(selectMigramarLayersConfig)
+  const dataviewsWithMigramarConfig = useMemo(
+    () =>
+      dataviews.map((dataview) =>
+        migramarLayersConfig[dataview.id]
+          ? { ...dataview, config: { ...dataview.config, ...migramarLayersConfig[dataview.id] } }
+          : dataview
+      ),
+    [dataviews, migramarLayersConfig]
+  )
 
   const layers = useDeckLayerComposer({
-    dataviews: dataviewsWithMigramarColors,
+    dataviews: dataviewsWithMigramarConfig,
     globalConfig,
   })
 

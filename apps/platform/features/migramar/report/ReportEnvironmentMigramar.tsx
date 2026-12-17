@@ -1,12 +1,10 @@
 import { Fragment, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSelector } from 'react-redux'
 import cx from 'classnames'
 
 import { IconButton, Select } from '@globalfishingwatch/ui-components'
 
 import { useSidePanel } from 'features/_map/content-panel/contentPanel.hooks'
-import { selectReportArea } from 'features/_reports/report-area/area-reports.selectors'
 import ReportGraphScreenshot from 'features/_reports/shared/download/ReportGraphScreenshot'
 import { ReportGraphSummaryArea } from 'features/_reports/shared/download/ReportGraphSummary'
 import ReportActivityPlaceholder from 'features/_reports/shared/placeholders/ReportActivityPlaceholder'
@@ -20,7 +18,6 @@ import styles from 'features/_reports/tabs/environment/ReportEnvironment.module.
 
 function ReportEnvironmentMigramar() {
   const { t, i18n } = useTranslation()
-  const reportArea = useSelector(selectReportArea)
   const {
     speciesOptions,
     indicatorOptions,
@@ -35,7 +32,7 @@ function ReportEnvironmentMigramar() {
     modelData,
     migramarDataviewId,
     loading,
-  } = useMigramar(reportArea?.properties?.id)
+  } = useMigramar()
   const graphRef = useRef<HTMLDivElement>(null)
   const { openSidePanel } = useSidePanel()
   const indicatorDescription = getMigramarText(indicatorData, 'description', i18n.language)

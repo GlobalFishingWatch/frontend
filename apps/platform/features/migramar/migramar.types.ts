@@ -56,8 +56,6 @@ export type MigramarRow = {
   y_axis_es?: string
 } & Record<MigramarRowYear, string>
 
-export type MigramarApiResponse = MigramarRow[] | { success: false; message: string }
-
 export type MigramarSpecies = {
   id: string
   label_en: string
@@ -109,13 +107,15 @@ export type MigramarModel = {
  */
 export type MigramarAnalysis = MigramarModel
 
-export type MigramarOptionsApiResponse =
-  | {
-      species: MigramarSpecies[]
-      indicators: MigramarIndicator[]
-      dispersionTypes: MigramarDispersionType[]
-      areas: MigramarArea[]
-      models: MigramarModel[]
-      analyses: MigramarAnalysis[]
-    }
-  | { success: false; message: string }
+/** Every tab the platform reads, from GET /api/migramar */
+export type MigramarData = {
+  rows: MigramarRow[]
+  species: MigramarSpecies[]
+  indicators: MigramarIndicator[]
+  dispersionTypes: MigramarDispersionType[]
+  areas: MigramarArea[]
+  models: MigramarModel[]
+  analyses: MigramarAnalysis[]
+}
+
+export type MigramarApiResponse = MigramarData | { success: false; message: string }

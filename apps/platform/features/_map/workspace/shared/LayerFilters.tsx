@@ -25,6 +25,7 @@ import { selectIsGuestUser } from 'features/_user/selectors/user.selectors'
 import { useVesselGroupsOptions } from 'features/_user/vessel-groups/vessel-groups.hooks'
 import { selectDebugOptions } from 'features/debug/debug.slice'
 import UserGuideLink from 'features/help/UserGuideLink'
+import { selectMigramarData } from 'features/migramar/migramar.slice'
 import { usePorts } from 'utils/ports'
 import { listAsSentence } from 'utils/shared'
 
@@ -51,6 +52,7 @@ function LayerFilters({
 }: LayerFiltersProps): React.ReactElement<any> {
   const { t } = useTranslation()
   const isGuestUser = useSelector(selectIsGuestUser)
+  const migramarData = useSelector(selectMigramarData)
   const categoryDataviews = useSelector(selectDataviewInstancesByCategory(baseDataview?.category))
   const vesselGroupsOptions = useVesselGroupsOptions()
 
@@ -84,6 +86,7 @@ function LayerFilters({
 
   const { filtersAllowed, filtersDisabled } = getFiltersInDataview(dataview, {
     vesselGroups: vesselGroupsOptions,
+    migramarData,
     isGuestUser,
   })
 

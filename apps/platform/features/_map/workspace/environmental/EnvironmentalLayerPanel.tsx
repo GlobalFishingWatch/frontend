@@ -37,7 +37,7 @@ import OutOfTimerangeDisclaimer from 'features/_map/workspace/shared/OutOfBounds
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import { selectIsGFWUser } from 'features/_user/selectors/user.selectors'
 import { COLOR_SECONDARY_BLUE } from 'features/app/app.config'
-import { useMigramarData } from 'features/migramar/migramar.data'
+import { selectMigramarData } from 'features/migramar/migramar.slice'
 import { isMigramarDataview } from 'features/migramar/migramar.utils'
 import MigramarLayerLegend from 'features/migramar/MigramarLayerLegend'
 
@@ -74,8 +74,8 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
   const layerError = useDeckLayerValue(dataviewId, selectDeckLayerError)
 
   const isMigramar = isMigramarDataview(dataview)
-  // the species and indicator filter options come from this data, so render again once it loads
-  useMigramarData(isMigramar)
+  // the species and indicator filter options come from the Migramar spreadsheet
+  const migramarData = useSelector(selectMigramarData)
 
   const datasetFields: { field: SupportedEnvDatasetFilter; label: string }[] = useMemo(
     () => [
@@ -163,7 +163,7 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
   const title = dataset?.name
   const showFilters =
     isHistogramDataviewSupported(dataview) ||
-    getFiltersInDataview(dataview)?.filtersAllowed?.some(showSchemaFilter)
+    getFiltersInDataview(dataview, { migramarData })?.filtersAllowed?.some(showSchemaFilter)
 
   const layerRange = getEnvironmentalDatasetRange(dataset)
   const showMinVisibleFilter =

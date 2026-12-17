@@ -5,17 +5,20 @@ import {
 } from '@globalfishingwatch/datasets-client'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 
-import { getMigramarData, type MigramarData } from './migramar.data'
+import type { MigramarData } from './migramar.types'
 import {
   getMigramarAreaType,
   getMigramarIndicatorLabel,
+  getMigramarRowValue,
   getMigramarText,
+  hasLevels,
   hasYearData,
+  isInverseIndicator,
 } from './migramar.utils'
 
 type MigramarFilters = NonNullable<UrlDataviewInstance['config']>['filters']
 
-export const isMigramarFilter = (filter: SupportedDatasetFilter) =>
+export const isMigramarFilter = (filter: SupportedDatasetFilter): filter is MigramarFilterId =>
   filter === MIGRAMAR_SPECIES_FILTER_ID || filter === MIGRAMAR_INDICATOR_FILTER_ID
 
 /** Single selection filters store their value as a one item array */
@@ -69,9 +72,10 @@ export const getLayerMigramarSelection = (
 export function getMigramarFilterOptions(
   dataview: Pick<UrlDataviewInstance, 'config' | 'datasets'>,
   filter: MigramarFilterId,
+  data: MigramarData | null | undefined,
   language: string
 ) {
-  const { speciesList, indicators } = getLayerMigramarSelection(dataview, getMigramarData())
+  const { speciesList, indicators } = getLayerMigramarSelection(dataview, data)
   if (filter === MIGRAMAR_SPECIES_FILTER_ID) {
     return speciesList.map((s) => ({
       id: s.id,
@@ -80,3 +84,25 @@ export function getMigramarFilterOptions(
   }
   return indicators.map((ind) => ({ id: ind.id, label: getMigramarIndicatorLabel(ind, language) }))
 }
+
+export type MigramarSelection = ReturnType<typeof getMigramarSelection>
+
+/** Category legend and colours only make sense when the selected rows have P10-P75 thresholds */
+export const hasMigramarSelectionLevels = ({ rows, species, indicator }: MigramarSelection) =>
+  rows.some((r) => r.species === species?.id && r.indicator === indicator?.id && hasLevels(r))
+
+/** Latest value of an area up to endYear for a layer selection; null without one */
+export function getMigramarAreaValue(
+  { rows, species, indicator }: MigramarSelection,
+  area: string,
+  endYear: number
+) {
+  if (!species || !indicator) return null
+  const row = rows.find(
+    (r) => r.area === area && r.species === species.id && r.indicator === indicator.id
+  )
+  const value = row && getMigramarRowValue(row, endYear, isInverseIndicator(indicator))
+  return value ? { species, indicator, value } : null
+}
+
+export type MigramarAreaInfo = NonNullable<ReturnType<typeof getMigramarAreaValue>>

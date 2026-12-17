@@ -19,6 +19,7 @@ import {
 import { IconButton } from '@globalfishingwatch/ui-components'
 
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
+import type { RowModel } from 'features/migramar/migramar.selectors'
 import type {
   MigramarDispersionType,
   MigramarIndicator,
@@ -36,8 +37,6 @@ import {
   OBSERVED_ANALYSIS_ID,
   parseYearCell,
 } from 'features/migramar/migramar.utils'
-
-import type { RowModel } from './reportEnvironmentMigramar.hooks'
 
 import styles from 'features/_reports/tabs/environment/ReportEnvironment.module.css'
 
