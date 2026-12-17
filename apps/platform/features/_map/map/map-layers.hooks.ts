@@ -27,7 +27,6 @@ import { useTimebarTracksGraphExtent } from 'features/_map/map/timebar-graph.hoo
 import { selectRealTimeTimerange } from 'features/_map/timebar/timebar.selectors'
 import { useTimerangeConnect } from 'features/_map/timebar/timerange.hooks'
 import { useSetFourwingsVisualizationMode } from 'features/_map/workspace/activity/activity.hooks'
-import { useMigramarDataviewsColors } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import {
   selectActivityVisualizationMode,
   selectBivariateDataviews,
@@ -49,6 +48,7 @@ import {
 import { selectReportHotspotArea } from 'features/_reports/reports.config.selectors'
 import { hotspotGeometryAtom } from 'features/_reports/reports-hotspot.hooks'
 import { selectDebugOptions } from 'features/debug/debug.slice'
+import { useMigramarDataviewsColors } from 'features/migramar/migramar.hooks'
 import {
   selectIsAnyReportLocation,
   selectIsIndexLocation,

@@ -6,17 +6,17 @@ import cx from 'classnames'
 import { IconButton, Select } from '@globalfishingwatch/ui-components'
 
 import { useSidePanel } from 'features/_map/content-panel/contentPanel.hooks'
-import { MIGRAMAR_ANALYSIS_SUBCONTENT } from 'features/_map/workspace/environmental/migramar/migramar.content'
 import { selectReportArea } from 'features/_reports/report-area/area-reports.selectors'
 import ReportGraphScreenshot from 'features/_reports/shared/download/ReportGraphScreenshot'
 import { ReportGraphSummaryArea } from 'features/_reports/shared/download/ReportGraphSummary'
 import ReportActivityPlaceholder from 'features/_reports/shared/placeholders/ReportActivityPlaceholder'
+import { MIGRAMAR_ANALYSIS_SUBCONTENT } from 'features/migramar/migramar.content'
+import { getMigramarText } from 'features/migramar/migramar.utils'
 
-import { getMigramarText } from './migramar.utils'
 import { useMigramar } from './reportEnvironmentMigramar.hooks'
 import ReportEnvironmentMigramarGraph from './ReportEnvironmentMigramarGraph'
 
-import styles from '../ReportEnvironment.module.css'
+import styles from 'features/_reports/tabs/environment/ReportEnvironment.module.css'
 
 function ReportEnvironmentMigramar() {
   const { t, i18n } = useTranslation()
@@ -134,7 +134,7 @@ function ReportEnvironmentMigramar() {
                 selectedOption={effectiveSpecies}
                 onSelect={selectSpecies}
                 placeholder={loading ? '…' : t((t) => t.analysis.migramar.selectSpecies)}
-                disabled={loading}
+                disabled={loading || !migramarDataviewId}
               />
             )}
           </div>
@@ -162,7 +162,7 @@ function ReportEnvironmentMigramar() {
                   selectedOption={effectiveIndicator}
                   onSelect={selectIndicator}
                   placeholder={loading ? '…' : t((t) => t.analysis.migramar.selectIndicator)}
-                  disabled={loading}
+                  disabled={loading || !migramarDataviewId}
                 />
               )}
             </div>

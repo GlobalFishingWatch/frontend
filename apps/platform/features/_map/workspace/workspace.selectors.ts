@@ -230,8 +230,6 @@ export const selectTimeMode = createSelector(
   (timeMode, isGFWUser) => (IS_REALTIME_ENABLED && isGFWUser ? timeMode : 'historical')
 )
 
-export const selectMigramarLayer = selectWorkspaceStateProperty('migramarLayer')
-
 export const selectIsRealTimeMode = createSelector([selectTimeMode], (timeMode) => {
   return timeMode === 'realTime'
 })

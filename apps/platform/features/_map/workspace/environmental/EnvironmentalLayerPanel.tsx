@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
 import cx from 'classnames'
@@ -21,9 +21,6 @@ import { getFiltersInDataview } from 'features/_map/dataviews/dataviews.filters'
 import { isBathymetryDataview } from 'features/_map/dataviews/dataviews.utils'
 import { selectIsSingleHeatmapDataview } from 'features/_map/dataviews/selectors/dataviews.selectors'
 import { useActivityDataviewId } from 'features/_map/map/map-layers.hooks'
-import MigramarLayerLegend from 'features/_map/workspace/environmental/migramar/MigramarLayerLegend'
-import MigramarLayerSelection from 'features/_map/workspace/environmental/migramar/MigramarLayerSelection'
-import MigramarLayerSelectors from 'features/_map/workspace/environmental/migramar/MigramarLayerSelectors'
 import { selectReadOnly } from 'features/_map/workspace/selectors/app.selectors'
 import DatasetNotFound from 'features/_map/workspace/shared/DatasetNotFound'
 import DatasetSchemaField from 'features/_map/workspace/shared/DatasetSchemaField'
@@ -40,14 +37,15 @@ import OutOfTimerangeDisclaimer from 'features/_map/workspace/shared/OutOfBounds
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import { selectIsGFWUser } from 'features/_user/selectors/user.selectors'
 import { COLOR_SECONDARY_BLUE } from 'features/app/app.config'
+import { useMigramarData } from 'features/migramar/migramar.data'
+import { isMigramarDataview } from 'features/migramar/migramar.utils'
+import MigramarLayerLegend from 'features/migramar/MigramarLayerLegend'
 
 import Remove from '../shared/Remove'
 import Title from '../shared/Title'
 
-import { isMigramarDataview, useMigramarLayerSelection } from './migramar/migramar.hooks'
-
-import migramarStyles from './migramar/Migramar.module.css'
 import styles from 'features/_map/workspace/shared/LayerPanel.module.css'
+import migramarStyles from 'features/migramar/Migramar.module.css'
 
 type LayerPanelProps = {
   dataview: UrlDataviewInstance
@@ -76,12 +74,13 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
   const layerError = useDeckLayerValue(dataviewId, selectDeckLayerError)
 
   const isMigramar = isMigramarDataview(dataview)
-  const { speciesOptions: migramarSpeciesOptions, loading: migramarLoading } =
-    useMigramarLayerSelection(dataview)
-  const showMigramarSelectors = isMigramar && !migramarLoading && migramarSpeciesOptions.length > 0
+  // the species and indicator filter options come from this data, so render again once it loads
+  useMigramarData(isMigramar)
 
   const datasetFields: { field: SupportedEnvDatasetFilter; label: string }[] = useMemo(
     () => [
+      { field: 'migramar_species', label: t((t) => t.analysis.migramar.species) },
+      { field: 'migramar_indicator', label: t((t) => t.analysis.migramar.indicator) },
       { field: 'type', label: t((t) => t.layer.type) },
       { field: 'flag', label: t((t) => t.layer.flagState) },
       { field: 'vessel_type', label: t((t) => t.vessel.vesselType) },
@@ -213,22 +212,12 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
             styles.hideUntilHovered
           )}
         >
-          {layerActive && (showFilters || showMigramarSelectors) && (
+          {layerActive && showFilters && (
             <ExpandedContainer
               visible={filterOpen}
               onClickOutside={closeExpandedContainer}
               component={
-                <Fragment>
-                  {showMigramarSelectors && (
-                    <MigramarLayerSelectors
-                      dataview={dataview}
-                      onConfirmCallback={onToggleFilterOpen}
-                    />
-                  )}
-                  {showFilters && (
-                    <LayerFilters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
-                  )}
-                </Fragment>
+                <LayerFilters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
               }
             >
               <div className={styles.filterButtonWrapper}>
@@ -320,7 +309,6 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
           </div>
           {isMigramar && (
             <div className={migramarStyles.panelBody}>
-              <MigramarLayerSelection dataview={dataview} />
               <MigramarLayerLegend dataview={dataview} />
             </div>
           )}

@@ -123,8 +123,6 @@ export interface WorkspaceState extends BaseUrlWorkspace {
    * @default false
    */
   skipColorDomainSampling?: boolean
-  // Feature flags (internal only, don't even expose to users externally)
-  migramarLayer?: boolean
 }
 
 export type AnyWorkspaceState = Partial<WorkspaceState & ReportState & VesselProfileState>

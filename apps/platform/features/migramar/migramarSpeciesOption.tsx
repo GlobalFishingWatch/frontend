@@ -1,6 +1,6 @@
 import type { SelectOption } from '@globalfishingwatch/ui-components'
 
-import type { MigramarSpecies } from 'routes/api/migramar/options'
+import type { MigramarSpecies } from './migramar.types'
 
 /** Common name in the UI language followed by the scientific name in italics */
 export function getMigramarSpeciesOption(species: MigramarSpecies, language: string): SelectOption {

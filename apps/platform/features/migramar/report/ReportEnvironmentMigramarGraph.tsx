@@ -19,6 +19,12 @@ import {
 import { IconButton } from '@globalfishingwatch/ui-components'
 
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
+import type {
+  MigramarDispersionType,
+  MigramarIndicator,
+  MigramarRow,
+  MigramarRowYear,
+} from 'features/migramar/migramar.types'
 import {
   CATEGORIES,
   getCategory,
@@ -29,13 +35,11 @@ import {
   isInverseIndicator,
   OBSERVED_ANALYSIS_ID,
   parseYearCell,
-} from 'features/_reports/tabs/environment/migramar/migramar.utils'
-import type { MigramarRow, MigramarRowYear } from 'routes/api/migramar/$areaId'
-import type { MigramarDispersionType, MigramarIndicator } from 'routes/api/migramar/options'
+} from 'features/migramar/migramar.utils'
 
 import type { RowModel } from './reportEnvironmentMigramar.hooks'
 
-import styles from '../ReportEnvironment.module.css'
+import styles from 'features/_reports/tabs/environment/ReportEnvironment.module.css'
 
 function parseBaselineYears(raw: string): number[] | null {
   const years = raw

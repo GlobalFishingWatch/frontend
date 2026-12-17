@@ -1,5 +1,6 @@
-import type { MigramarRow, MigramarRowYear } from 'routes/api/migramar/$areaId'
-import type { MigramarIndicator } from 'routes/api/migramar/options'
+import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
+
+import type { MigramarIndicator, MigramarRow, MigramarRowYear } from './migramar.types'
 
 export const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
 
@@ -19,9 +20,8 @@ export const getMigramarAreaType = (datasetIds: string[] = []) =>
 export const isMigramarDatasetId = (datasetIds?: string) =>
   !!datasetIds?.split(',').some((id) => id.startsWith(MIGRAMAR_DATASET_PREFIX))
 
-// Layer option id to not filter by species or indicator: the map areas have no colours and the
-// report graph has nothing selected
-export const ALL_ID = 'all'
+export const isMigramarDataview = (dataview?: Pick<UrlDataviewInstance, 'datasets'>) =>
+  !!dataview?.datasets?.some((d) => d.id.startsWith(MIGRAMAR_DATASET_PREFIX))
 
 // ids in the analysis tab
 export const OBSERVED_ANALYSIS_ID = 'observado'
@@ -90,6 +90,9 @@ export function getMigramarText(
   const es = item?.[`${field}_es`]?.trim()
   return (language === 'es' ? es || en : en || es) || undefined
 }
+
+export const getMigramarIndicatorLabel = (indicator: MigramarIndicator, language: string) =>
+  (language === 'es' ? indicator.label_es_long : indicator.label_en_long) || indicator.id
 
 /**
  * Rows need baseline years and P10-P75 thresholds to have category levels; without either the

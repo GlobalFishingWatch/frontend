@@ -55,6 +55,9 @@ export type SupportedEnvDatasetFilter =
   | 'genus' // species-mm
   | 'period' // species-mm
   | 'scenario' // species-mm
+  // options from the Migramar spreadsheet
+  | 'migramar_species'
+  | 'migramar_indicator'
 type SupportedContextDatasetFilter = 'removal_of' | 'vessel_id' | 'port_sources'
 type SupportedEventsDatasetFilter = 'duration' | 'encounter_type' | 'type' | 'next_port_id'
 type SupportedVesselDatasetFilter = AdvancedSearchQueryFieldKey

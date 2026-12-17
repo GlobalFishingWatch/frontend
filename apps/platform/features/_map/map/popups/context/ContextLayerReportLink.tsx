@@ -14,7 +14,7 @@ import {
   selectReportLayersVisible,
 } from 'features/_map/dataviews/selectors/dataviews.selectors'
 import { selectSidebarOpen } from 'features/_map/workspace/selectors/app.selectors'
-import { selectMigramarLayer, selectWorkspace } from 'features/_map/workspace/workspace.selectors'
+import { selectWorkspace } from 'features/_map/workspace/workspace.selectors'
 import { cleanCurrentWorkspaceReportState } from 'features/_map/workspace/workspace.slice'
 import { DEFAULT_POINT_BUFFER_VALUE } from 'features/_reports/report-area/area-reports.config'
 import { DEFAULT_BUFFER_OPERATION, DEFAULT_BUFFER_UNIT } from 'features/_reports/reports.config'
@@ -24,8 +24,8 @@ import {
 } from 'features/_reports/reports.current.selectors'
 import { ReportCategory } from 'features/_reports/reports.types'
 import { resetReportData } from 'features/_reports/tabs/activity/reports-activity.actions'
-import { isMigramarDatasetId } from 'features/_reports/tabs/environment/migramar/migramar.utils'
 import { useAppDispatch } from 'features/app/app.hooks'
+import { isMigramarDatasetId } from 'features/migramar/migramar.utils'
 import type { QueryParams } from 'types'
 
 import type { TooltipCategory } from './area-tooltip-timeseries.hooks'
@@ -54,8 +54,7 @@ const ContextLayerReportLink = ({
   const { t } = useTranslation()
   const dispatch = useAppDispatch()
   const reportLayersVisible = useSelector(selectReportLayersVisible)
-  const migramarLayer = useSelector(selectMigramarLayer)
-  const isMigramarArea = !!migramarLayer && isMigramarDatasetId(feature.datasetId)
+  const isMigramarArea = isMigramarDatasetId(feature.datasetId)
   const isDataviewReportAnalysable =
     isMigramarArea || getIsDataviewReportSupported(reportLayersVisible!, feature?.layerId)
   const workspace = useSelector(selectWorkspace)

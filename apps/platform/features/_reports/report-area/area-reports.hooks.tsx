@@ -31,7 +31,6 @@ import { getMapCoordinatesFromBounds } from 'features/_map/map/map-bounds.hooks'
 import { useDeckMap } from 'features/_map/map/map-context.hooks'
 import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
 import { useMapViewState } from 'features/_map/map/map-viewport.hooks'
-import { useMigramarAreaLabel } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { selectScreenshotMode } from 'features/_map/workspace/selectors/app.selectors'
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
 import {
@@ -73,6 +72,7 @@ import {
   selectDatasetAreaDetail,
   selectDatasetAreaStatus,
 } from 'features/data/areas/areas.slice'
+import { useMigramarAreaLabel } from 'features/migramar/migramar.hooks'
 import {
   selectIsPortReportLocation,
   selectIsVesselGroupReportLocation,

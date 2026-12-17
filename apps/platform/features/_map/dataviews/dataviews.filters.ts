@@ -16,6 +16,7 @@ import {
   getDatasetFilterItem,
   getDatasetFiltersAllowed,
   getDatasetSource,
+  MIGRAMAR_SPECIES_FILTER_ID,
 } from '@globalfishingwatch/datasets-client'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import type { MultiSelectOption } from '@globalfishingwatch/ui-components'
@@ -23,6 +24,7 @@ import type { MultiSelectOption } from '@globalfishingwatch/ui-components'
 import { getActiveDatasetsInDataview } from 'features/_map/datasets/datasets.utils'
 import i18n, { t } from 'features/i18n/i18n'
 import { formatI18nNumber } from 'features/i18n/i18nNumber.utils'
+import { getMigramarFilterOptions, isMigramarFilter } from 'features/migramar/migramar.filters'
 import { getFlags, getFlagsByIds } from 'utils/flags'
 import { formatInfoField, getVesselGearTypeLabel, getVesselShipTypeLabel } from 'utils/info'
 import { getPorts, getPortsByIds } from 'utils/ports'
@@ -110,6 +112,11 @@ const getDatasetI18nFilter = (dataset: Dataset, filter: SupportedDatasetFilter) 
 }
 
 export const getFilterLabel = (dataset: Dataset, filter: SupportedDatasetFilter) => {
+  if (isMigramarFilter(filter)) {
+    return filter === MIGRAMAR_SPECIES_FILTER_ID
+      ? t((t) => t.analysis.migramar.species)
+      : t((t) => t.analysis.migramar.indicator)
+  }
   const datasetI18n = getDatasetI18nFilter(dataset, filter)
   if (datasetI18n && datasetI18n?.label) {
     const label = datasetI18n?.label
@@ -202,6 +209,9 @@ export const getCommonFiltersInDataview = (
     // AIS events list AIS ports, VMS events VMS ports; a mixed selection lists them all
     const sources = uniq(activeDatasets?.map((d) => getDatasetSource(d.id)) || [])
     return getPorts(sources.length === 1 ? sources[0] : undefined)
+  } else if (isMigramarFilter(filter)) {
+    // indicator options depend on the selected species, so they are read from the dataview
+    return getMigramarFilterOptions(dataview, filter, i18n.language)
   } else if (filter === 'vessel-groups') {
     if (activeDatasets?.every((d) => getDatasetFiltersAllowed(d)?.includes(filter))) {
       if (isGuestUser) {

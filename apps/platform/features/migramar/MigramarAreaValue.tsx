@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
 
-import type { MigramarAreaInfo } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
-import { CATEGORIES } from 'features/_reports/tabs/environment/migramar/migramar.utils'
+import type { MigramarAreaInfo } from './migramar.hooks'
+import { CATEGORIES } from './migramar.utils'
 
-import styles from '../Popup.module.css'
+import styles from 'features/_map/map/popups/Popup.module.css'
 
 type MigramarAreaValueProps = {
   info: MigramarAreaInfo

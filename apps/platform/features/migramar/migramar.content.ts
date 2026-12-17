@@ -1,4 +1,4 @@
-import { CATEGORIES } from 'features/_reports/tabs/environment/migramar/migramar.utils'
+import { CATEGORIES } from './migramar.utils'
 
 // Long help texts for the Species Monitoring Plan (CMAR / MigraMar). Only en and es exist;
 // other languages fall back to en.

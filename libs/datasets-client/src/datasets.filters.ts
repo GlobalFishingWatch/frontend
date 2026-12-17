@@ -29,12 +29,35 @@ const PORT_SOURCES_DATASET_FILTER: DatasetFilter = {
   enabled: true,
 }
 
+const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
+export const MIGRAMAR_SPECIES_FILTER_ID = 'migramar_species'
+export const MIGRAMAR_INDICATOR_FILTER_ID = 'migramar_indicator'
+
+export type MigramarFilterId =
+  typeof MIGRAMAR_INDICATOR_FILTER_ID | typeof MIGRAMAR_SPECIES_FILTER_ID
+// Their options come from the Migramar spreadsheet at runtime, so the API config cannot list them
+const MIGRAMAR_DATASET_FILTERS: DatasetFilter[] = [
+  MIGRAMAR_SPECIES_FILTER_ID,
+  MIGRAMAR_INDICATOR_FILTER_ID,
+].map((id): DatasetFilter => ({
+  id,
+  label: id,
+  type: 'string',
+  singleSelection: true,
+  enabled: true,
+}))
+
 // Dataset filters plus the virtual ones the app adds on top of the API config
 const getDatasetFilters = (dataset: Pick<Dataset, 'id' | 'filters'>): DatasetFilter[] => {
   const filters = getFlattenDatasetFilters(dataset?.filters)
-  return dataset?.id?.split(':')[0] === PORTS_DATASET_ID
-    ? [...filters, PORT_SOURCES_DATASET_FILTER]
-    : filters
+  const id = dataset?.id?.split(':')[0]
+  if (id === PORTS_DATASET_ID) {
+    return [...filters, PORT_SOURCES_DATASET_FILTER]
+  }
+  if (id?.startsWith(MIGRAMAR_DATASET_PREFIX)) {
+    return [...MIGRAMAR_DATASET_FILTERS, ...filters]
+  }
+  return filters
 }
 
 export const getDatasetFiltersAllowed = (dataset: Dataset) => {

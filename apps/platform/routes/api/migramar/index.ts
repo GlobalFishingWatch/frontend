@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import type { MigramarApiResponse } from './$areaId'
+import type { MigramarApiResponse } from 'features/migramar/migramar.types'
 
 export const Route = createFileRoute('/api/migramar/')({
   server: {

@@ -29,7 +29,6 @@ import { selectViewport } from 'features/_map/workspace/selectors/app.viewport.s
 import {
   selectCollapsedSections,
   selectDaysFromLatest,
-  selectMigramarLayer,
   selectTimeMode,
   selectWorkspace,
 } from 'features/_map/workspace/workspace.selectors'
@@ -201,7 +200,6 @@ const selectWorkspaceAppState = createSelector(
     selectCollapsedSections,
     selectTimeMode,
     selectWorkspaceReportState,
-    selectMigramarLayer,
   ],
   (
     activityCategory,
@@ -222,8 +220,7 @@ const selectWorkspaceAppState = createSelector(
     vesselGroupsVisualizationMode,
     collapsedSections,
     timeMode,
-    reportState,
-    migramarLayer
+    reportState
   ): Complete<Omit<WorkspaceState, NonPersistedWorkspaceStateKey>> & Complete<ReportState> => {
     return {
       activityCategory,
@@ -244,7 +241,6 @@ const selectWorkspaceAppState = createSelector(
       environmentVisualizationMode,
       vesselGroupsVisualizationMode,
       daysFromLatest,
-      migramarLayer,
       ...reportState,
     }
   }

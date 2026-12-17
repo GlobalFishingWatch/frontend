@@ -1,12 +1,12 @@
-import type { MigramarRow } from 'routes/api/migramar/$areaId'
 import type {
   MigramarAnalysis,
   MigramarArea,
   MigramarDispersionType,
   MigramarIndicator,
   MigramarModel,
+  MigramarRow,
   MigramarSpecies,
-} from 'routes/api/migramar/options'
+} from 'features/migramar/migramar.types'
 
 import { serverEnv } from '../env.server'
 

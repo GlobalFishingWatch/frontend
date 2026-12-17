@@ -1,8 +1,7 @@
 import { createSelector } from '@reduxjs/toolkit'
 
-import { selectMigramarLayer } from 'features/_map/workspace/workspace.selectors'
 import { ENTIRE_WORLD_REPORT_AREA_ID } from 'features/_reports/report-area/area-reports.config'
-import { isMigramarDatasetId } from 'features/_reports/tabs/environment/migramar/migramar.utils'
+import { isMigramarDatasetId } from 'features/migramar/migramar.utils'
 import {
   selectIsVesselGroupReportLocation,
   selectLocationAreaId,
@@ -31,10 +30,8 @@ export const selectReportDatasetId = createSelector(
   }
 )
 
-/** Only workspaces with the migramarLayer flag in their state get the Migramar report */
-export const selectIsMigramarReport = createSelector(
-  [selectMigramarLayer, selectReportDatasetId],
-  (migramarLayer, datasetId) => !!migramarLayer && isMigramarDatasetId(datasetId)
+export const selectIsMigramarReport = createSelector([selectReportDatasetId], (datasetId) =>
+  isMigramarDatasetId(datasetId)
 )
 
 export const selectReportAreaId = createSelector(

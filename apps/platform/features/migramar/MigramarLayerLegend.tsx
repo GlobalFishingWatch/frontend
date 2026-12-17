@@ -3,15 +3,14 @@ import { useTranslation } from 'react-i18next'
 
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 
-import { CATEGORIES } from 'features/_reports/tabs/environment/migramar/migramar.utils'
-
-import { useMigramarLayerSelection } from './migramar.hooks'
+import { useMigramarShowLevels } from './migramar.hooks'
+import { CATEGORIES } from './migramar.utils'
 
 import styles from './Migramar.module.css'
 
 function MigramarLayerLegend({ dataview }: { dataview: UrlDataviewInstance }) {
   const { t } = useTranslation()
-  const { showLevels } = useMigramarLayerSelection(dataview)
+  const showLevels = useMigramarShowLevels(dataview)
   if (!showLevels) return null
   return (
     <Fragment>
