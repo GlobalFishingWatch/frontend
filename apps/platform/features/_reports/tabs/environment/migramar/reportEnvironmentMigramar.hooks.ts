@@ -111,7 +111,7 @@ export function useMigramar(areaId?: string) {
   const layerId = migramarDataview?.id
   const speciesId = effectiveSpecies?.id as string | undefined
   const indicatorId = effectiveIndicator?.id as string | undefined
-  // The layer selection may have no data in this area, or be unset and default to another species.
+  // The layer selection may have no data in this area and fall back to another species.
   // Save what the graph shows, or the map would hide the area of the report
   const isLayerOutOfSync =
     (speciesId && speciesId !== config?.migramarSpecies) ||

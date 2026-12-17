@@ -121,6 +121,7 @@ export const selectActiveReportDataviews = createDeepEqualSelector(
     selectVGReportActivityDataviews,
     selectIsVesselGroupReportLocation,
     selectOthersActiveReportDataviews,
+    selectReportDatasetId,
   ],
   (
     reportCategory,
@@ -131,7 +132,8 @@ export const selectActiveReportDataviews = createDeepEqualSelector(
     eventsDataviews = EMPTY_ARRAY,
     vesselGroupDataviews = EMPTY_ARRAY,
     isVesselGroupReportLocation,
-    othersActiveReportDataviews
+    othersActiveReportDataviews,
+    reportDatasetId
   ) => {
     let dataviews: UrlDataviewInstance<DataviewType>[]
     switch (reportCategory) {
@@ -151,7 +153,11 @@ export const selectActiveReportDataviews = createDeepEqualSelector(
         dataviews = othersActiveReportDataviews
         break
       default:
-        dataviews = environmentalDataviews.filter(isSupportedReportDataview)
+        dataviews = environmentalDataviews.filter(
+          (d) =>
+            isSupportedReportDataview(d) &&
+            !d.datasets?.some((ds) => reportDatasetId?.split(',').includes(ds.id))
+        )
         break
     }
     return dataviews

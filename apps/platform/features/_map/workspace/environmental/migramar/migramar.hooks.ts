@@ -67,7 +67,8 @@ const useMigramarData = (enabled: boolean) => {
 
 /**
  * Selection is sequential: indicator options depend on the species, so there are none until one is
- * selected. species and indicator are undefined when "All" is selected
+ * selected. species and indicator are undefined when "All" is selected or unset; an id with no
+ * options (e.g. an indicator the new species lacks) falls back to the first option
  */
 export function getMigramarSelection(
   data: Pick<MigramarData, 'rows' | 'species' | 'indicators'> | undefined,
@@ -79,9 +80,9 @@ export function getMigramarSelection(
     .filter((s) => rows.some((r) => r.species === s.id))
     .map((s) => getMigramarSpeciesOption(s, language))
   const species =
-    config?.migramarSpecies === ALL_ID
+    !config?.migramarSpecies || config.migramarSpecies === ALL_ID
       ? undefined
-      : speciesOptions.find((s) => s.id === config?.migramarSpecies) || speciesOptions[0]
+      : speciesOptions.find((s) => s.id === config.migramarSpecies) || speciesOptions[0]
 
   const indicatorOptions: SelectOption[] = (data?.indicators || [])
     .filter((ind) => rows.some((r) => r.indicator === ind.id && r.species === species?.id))
@@ -90,9 +91,9 @@ export function getMigramarSelection(
       label: language === 'es' ? ind.label_es_long : ind.label_en_long,
     }))
   const indicator =
-    config?.migramarIndicator === ALL_ID
+    !config?.migramarIndicator || config.migramarIndicator === ALL_ID
       ? undefined
-      : indicatorOptions.find((i) => i.id === config?.migramarIndicator) || indicatorOptions[0]
+      : indicatorOptions.find((i) => i.id === config.migramarIndicator) || indicatorOptions[0]
   const indicatorData = data?.indicators.find((ind) => ind.id === indicator?.id)
 
   return { speciesOptions, indicatorOptions, species, indicator, indicatorData }
