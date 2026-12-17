@@ -14,8 +14,10 @@ import {
   isMigramarDataview,
 } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
+import { PREDICTED_ANALYSIS_ID } from 'features/_reports/tabs/environment/migramar/migramar.utils'
 import type { MigramarRow } from 'routes/api/migramar/$areaId'
 import type {
+  MigramarAnalysis,
   MigramarDispersionType,
   MigramarIndicator,
   MigramarModel,
@@ -25,7 +27,7 @@ import type {
 // Stands in for the layer when it is not in the workspace; its selection is kept in local state
 const LOCAL_MIGRAMAR_LAYER = { id: 'migramar-report' }
 
-export type RowModel = Pick<MigramarModel, 'id'> & Partial<MigramarModel>
+export type RowModel = Pick<MigramarAnalysis, 'id'> & Partial<MigramarAnalysis>
 
 export function useMigramar(areaId?: string) {
   const { i18n } = useTranslation()
@@ -34,6 +36,7 @@ export function useMigramar(areaId?: string) {
   const [indicators, setIndicators] = useState<MigramarIndicator[]>([])
   const [dispersionTypes, setDispersionTypes] = useState<MigramarDispersionType[]>([])
   const [models, setModels] = useState<MigramarModel[]>([])
+  const [analyses, setAnalyses] = useState<MigramarAnalysis[]>([])
   const [optionsLoading, setOptionsLoading] = useState(true)
 
   const [rows, setRows] = useState<MigramarRow[]>([])
@@ -57,6 +60,7 @@ export function useMigramar(areaId?: string) {
         setIndicators(data.indicators || [])
         setDispersionTypes(data.dispersionTypes || [])
         setModels(data.models || [])
+        setAnalyses(data.analyses || [])
       })
       .catch(() => {})
       .finally(() => {
@@ -142,13 +146,28 @@ export function useMigramar(areaId?: string) {
   const dispersionTypeData = dispersionTypes.find(
     (type) => type.id === graphData?.dispersion_type?.trim()
   )
-  // A row can combine several models, e.g. `AVP & GAMM`. One missing from the models tab still shows,
-  // as the raw id
+  const modelId = graphData?.model?.trim()
+  const modelData: RowModel | undefined = modelId
+    ? models.find((model) => model.id === modelId) || { id: modelId }
+    : undefined
+  // A row can combine several analyses, e.g. `observado&predicho_por_modelo`. One missing from the
+  // analysis tab still shows, as the raw id. The predicted one names its model, e.g. (GAMM)
   const rowModels: RowModel[] = (graphData?.analysis || '')
     .split('&')
     .map((id) => id.trim())
     .filter(Boolean)
-    .map((id) => models.find((model) => model.id === id) || { id })
+    .map((id) => {
+      const analysis: RowModel = analyses.find((a) => a.id === id) || { id }
+      if (id !== PREDICTED_ANALYSIS_ID || !modelData) return analysis
+      const suffix = (lang: 'en' | 'es') => modelData[`label_${lang}`] || modelData.id
+      return {
+        ...analysis,
+        label_en: `${analysis.label_en || id} (${suffix('en')})`,
+        label_es: `${analysis.label_es || id} (${suffix('es')})`,
+        description_en: modelData.description_en,
+        description_es: modelData.description_es,
+      }
+    })
 
   return {
     speciesOptions,
@@ -161,6 +180,7 @@ export function useMigramar(areaId?: string) {
     indicatorData,
     dispersionTypeData,
     models: rowModels,
+    modelData,
     migramarDataviewId: migramarDataview?.id,
     loading,
   }

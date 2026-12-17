@@ -12,6 +12,7 @@ import {
   ALL_ID,
   getEndYear,
   getMigramarAreaColors,
+  getMigramarAreaType,
   getMigramarRowValue,
   getMigramarText,
   hasLevels,
@@ -60,6 +61,9 @@ const noMigramarDataAtom = atom<MigramarData | undefined>(undefined)
 export const isMigramarDataview = (dataview?: UrlDataviewInstance) =>
   !!dataview?.datasets?.some((d) => d.id.startsWith(MIGRAMAR_DATASET_PREFIX))
 
+const getLayerAreaType = (dataview: UrlDataviewInstance) =>
+  getMigramarAreaType(dataview.datasets?.map((d) => d.id))
+
 const useMigramarData = (enabled: boolean) => {
   const data = useAtomValue(enabled ? migramarDataUnwrappedAtom : noMigramarDataAtom)
   return { data, loading: enabled && !data }
@@ -68,14 +72,24 @@ const useMigramarData = (enabled: boolean) => {
 /**
  * Selection is sequential: indicator options depend on the species, so there are none until one is
  * selected. species and indicator are undefined when "All" is selected or unset; an id with no
- * options (e.g. an indicator the new species lacks) falls back to the first option
+ * options (e.g. an indicator the new species lacks) falls back to the first option.
+ * With an areaType, only rows of areas of that type count, so each map layer lists what it can show
  */
 export function getMigramarSelection(
-  data: Pick<MigramarData, 'rows' | 'species' | 'indicators'> | undefined,
+  data:
+    | (Pick<MigramarData, 'rows' | 'species' | 'indicators'> & Partial<Pick<MigramarData, 'areas'>>)
+    | undefined,
   config: UrlDataviewInstance['config'],
-  language: string
+  language: string,
+  areaType?: string
 ) {
-  const rows = (data?.rows || []).filter(hasYearData)
+  const areaIdsOfType =
+    areaType && data?.areas
+      ? new Set(data.areas.filter((a) => a.type === areaType).map((a) => a.id))
+      : undefined
+  const rows = (data?.rows || []).filter(
+    (r) => hasYearData(r) && (!areaIdsOfType || areaIdsOfType.has(r.area))
+  )
   const speciesOptions: SelectOption[] = (data?.species || [])
     .filter((s) => rows.some((r) => r.species === s.id))
     .map((s) => getMigramarSpeciesOption(s, language))
@@ -142,7 +156,8 @@ export function useMigramarFeaturesValues(
       const { species, indicator, indicatorData } = getMigramarSelection(
         data,
         dataview.config,
-        i18n.language
+        i18n.language,
+        getLayerAreaType(dataview)
       )
       if (!species || !indicator) return
       const row = data.rows.find(
@@ -182,8 +197,14 @@ export function useMigramarLayerSelection(dataview: UrlDataviewInstance) {
   const { t, i18n } = useTranslation()
   const { data, loading } = useMigramarData(isMigramarDataview(dataview))
   const selection = useMemo(
-    () => getMigramarSelection(data, dataview.config, i18n.language),
-    [data, dataview.config, i18n.language]
+    () =>
+      getMigramarSelection(
+        data,
+        dataview.config,
+        i18n.language,
+        getMigramarAreaType(dataview.datasets?.map((d) => d.id))
+      ),
+    [data, dataview.config, dataview.datasets, i18n.language]
   )
   const allOption: SelectOption = { id: ALL_ID, label: t((t) => t.selects.allSelected) }
 
@@ -233,7 +254,8 @@ export function useMigramarDataviewsColors<D extends UrlDataviewInstance>(datavi
       const { speciesOptions, species, indicator, indicatorData } = getMigramarSelection(
         data,
         dataview.config,
-        i18n.language
+        i18n.language,
+        getLayerAreaType(dataview)
       )
       if (!speciesOptions.length) return dataview
       const featureColors =

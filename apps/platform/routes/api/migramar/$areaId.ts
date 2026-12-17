@@ -33,25 +33,27 @@ export type MigramarRow = {
   species: string
   indicator: string
   area: string
-  scenario: string
+  /** analysis ids joined with `&`, e.g. `observado&predicho_por_modelo` */
   analysis: string
+  /** model id when the analysis includes predicho_por_modelo */
+  model?: string
+  dispersion_type?: string
   baseline_years: string
-  baseline_value: string
   P10: string
   P25: string
   P50: string
   P75: string
-  significance_p: string
-  Estimated_initial_value: string
-  Estimated_final_value: string
-  Net_percent_range: string
+  /** a number, or text like `<0.001` */
+  significance_p_model: string
+  estimated_initial_value: string
+  estimated_final_value: string
+  net_change_percent: string
   data_owner: string
   data_owner_website?: string
-  contact_website?: string
   contact_name?: string
   contact_email?: string
-  Comments?: string
-  dispersion_type?: string
+  description?: string
+  downloadable?: string
   y_axis_en?: string
   y_axis_es?: string
 } & Record<MigramarRowYear, string>

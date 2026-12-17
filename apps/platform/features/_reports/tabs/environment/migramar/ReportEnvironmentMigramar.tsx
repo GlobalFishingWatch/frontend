@@ -32,6 +32,7 @@ function ReportEnvironmentMigramar() {
     indicatorData,
     dispersionTypeData,
     models,
+    modelData,
     migramarDataviewId,
     loading,
   } = useMigramar(reportArea?.properties?.id)
@@ -53,14 +54,8 @@ function ReportEnvironmentMigramar() {
   )
 
   const contactName = graphData?.contact_name?.trim()
-  const contactWebsite = graphData?.contact_website?.trim()
   const contactEmail = graphData?.contact_email?.trim()
-  const contactHref =
-    contactWebsite && /^https?:\/\//.test(contactWebsite)
-      ? contactWebsite
-      : contactEmail
-        ? `mailto:${contactEmail}`
-        : undefined
+  const contactHref = contactEmail ? `mailto:${contactEmail}` : undefined
   const contact = contactName && (
     <span>
       {t((t) => t.analysis.migramar.contact)}:{' '}
@@ -181,6 +176,7 @@ function ReportEnvironmentMigramar() {
             indicator={indicatorData}
             dispersionType={dispersionTypeData}
             models={models}
+            model={modelData}
           />
           {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}
         </div>

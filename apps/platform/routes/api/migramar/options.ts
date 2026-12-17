@@ -32,16 +32,24 @@ export type MigramarArea = {
   id: string
   label_en: string
   label_es: string
+  /** `MPA` or `Study Site`: which map layer has the polygon */
+  type?: string
 }
 
-/** Analysis model of a data row, keyed by the data tab's `analysis` column */
+/** Statistical model of a data row (gamm, glm…), keyed by the data tab's `model` column */
 export type MigramarModel = {
   id: string
-  name_en: string
-  name_es: string
+  label_en: string
+  label_es: string
   description_en?: string
   description_es?: string
 }
+
+/**
+ * Analysis of a data row (observado, predicho_por_modelo, no_analisis), keyed by the data tab's
+ * `analysis` column, which joins several with `&`
+ */
+export type MigramarAnalysis = MigramarModel
 
 export type MigramarOptionsApiResponse =
   | {
@@ -50,6 +58,7 @@ export type MigramarOptionsApiResponse =
       dispersionTypes: MigramarDispersionType[]
       areas: MigramarArea[]
       models: MigramarModel[]
+      analyses: MigramarAnalysis[]
     }
   | { success: false; message: string }
 

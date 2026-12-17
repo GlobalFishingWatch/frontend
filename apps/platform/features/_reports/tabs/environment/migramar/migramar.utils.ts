@@ -3,6 +3,18 @@ import type { MigramarIndicator } from 'routes/api/migramar/options'
 
 export const MIGRAMAR_DATASET_PREFIX = 'public-migramar-areas'
 
+// Each layer's dataset holds the polygons of one area type, the `type` column of the area tab
+const MIGRAMAR_AREA_TYPE_BY_DATASET: Record<string, string> = {
+  'public-migramar-areas-mpa': 'MPA',
+  'public-migramar-areas-study-site': 'Study Site',
+}
+
+/** Area type of a Migramar layer, from its dataset id (which may carry a `:vX` version) */
+export const getMigramarAreaType = (datasetIds: string[] = []) =>
+  Object.entries(MIGRAMAR_AREA_TYPE_BY_DATASET).find(([prefix]) =>
+    datasetIds.some((id) => id.startsWith(prefix))
+  )?.[1]
+
 /** Migramar areas are analysed by themselves: their report needs no other layer */
 export const isMigramarDatasetId = (datasetIds?: string) =>
   !!datasetIds?.split(',').some((id) => id.startsWith(MIGRAMAR_DATASET_PREFIX))
@@ -10,6 +22,10 @@ export const isMigramarDatasetId = (datasetIds?: string) =>
 // Layer option id to not filter by species or indicator: the map areas have no colours and the
 // report graph has nothing selected
 export const ALL_ID = 'all'
+
+// ids in the analysis tab
+export const OBSERVED_ANALYSIS_ID = 'observado'
+export const PREDICTED_ANALYSIS_ID = 'predicho_por_modelo'
 
 export const YEAR_REGEX = /^\d{4}$/
 
@@ -26,7 +42,8 @@ export const CATEGORIES: Record<number, string> = {
 
 export type MigramarYearCell = {
   value: number | null
-  dispersion: number | null
+  /** one number (e.g. a standard deviation, drawn as value ± d) or an explicit `lower|upper` range */
+  dispersion: number | [number, number] | null
   model: number | null
 }
 
@@ -36,10 +53,24 @@ const parseSlot = (slot?: string): number | null => {
   return isNaN(value) ? null : value
 }
 
-/** A year cell is `value;dispersion;model`, with NA for an empty slot (`NA;NA;NA` = no data) */
+const parseDispersionSlot = (slot?: string): MigramarYearCell['dispersion'] => {
+  if (!slot?.includes('|')) return parseSlot(slot)
+  // a range such as a 95% CI or an IQR is written `lower|upper`
+  const [low, high] = slot.split('|').map(parseSlot)
+  return low !== null && high !== null ? [low, high] : null
+}
+
+/**
+ * A year cell is `value;dispersion;model`, with NA for an empty slot (`NA;NA;NA` = no data).
+ * The dispersion slot is one number or a `lower|upper` range.
+ */
 export function parseYearCell(raw?: string): MigramarYearCell {
   const [value, dispersion, model] = (raw ?? '').split(';')
-  return { value: parseSlot(value), dispersion: parseSlot(dispersion), model: parseSlot(model) }
+  return {
+    value: parseSlot(value),
+    dispersion: parseDispersionSlot(dispersion),
+    model: parseSlot(model),
+  }
 }
 
 export function hasYearData(row: MigramarRow): boolean {
@@ -94,15 +125,20 @@ const parseNumber = (raw?: string): number | null => {
  * has a minus sign for a fall and no sign for a rise. null when the row has no value.
  */
 export function getMigramarModelSummary(row: MigramarRow): MigramarModelSummary | null {
-  const p = parseNumber(row.significance_p)
-  const initial = parseNumber(row.Estimated_initial_value)
-  const final = parseNumber(row.Estimated_final_value)
-  const net = parseNumber(row.Net_percent_range)
-  if (p === null && initial === null && final === null && net === null) return null
+  const pRaw = row.significance_p_model?.trim()
+  const p = parseNumber(pRaw)
+  const initial = parseNumber(row.estimated_initial_value)
+  const final = parseNumber(row.estimated_final_value)
+  const net = parseNumber(row.net_change_percent)
+  // the sheet writes a tiny p-value as text, `<0.001`, which parseFloat reads as NaN
+  const pText = pRaw?.startsWith('<') ? pRaw : null
+  if (p === null && pText === null && initial === null && final === null && net === null) {
+    return null
+  }
   // round first so a tiny fall does not show as -0.00%
   const netRounded = net === null ? null : Number(net.toFixed(2)) || 0
   return {
-    pValue: p === null ? null : p < 0.001 ? '<0.001' : String(Number(Math.min(p, 1).toFixed(3))),
+    pValue: p === null ? pText : p < 0.001 ? '<0.001' : String(Number(Math.min(p, 1).toFixed(3))),
     estimatedInitial: initial === null ? null : initial.toFixed(2),
     estimatedFinal: final === null ? null : final.toFixed(2),
     netChange: netRounded === null ? null : `${netRounded.toFixed(2)}%`,
