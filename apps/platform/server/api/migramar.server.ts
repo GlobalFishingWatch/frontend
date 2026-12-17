@@ -1,50 +1,51 @@
-import type { MigramarRow } from 'routes/api/migramar/$areaId'
 import type {
-  MigramarArea,
+  MigramarAnalysis,
+  MigramarData,
   MigramarDispersionType,
   MigramarIndicator,
   MigramarModel,
+  MigramarRow,
   MigramarSpecies,
-} from 'routes/api/migramar/options'
+} from 'features/migramar/migramar.types'
 
 import { serverEnv } from '../env.server'
 
 import { loadSpreadsheetDoc } from './utils/spreadsheets'
 
-type MigramarSheetData = {
-  rows: MigramarRow[]
-  species: MigramarSpecies[]
-  indicators: MigramarIndicator[]
-  dispersionTypes: MigramarDispersionType[]
-  areas: MigramarArea[]
-  models: MigramarModel[]
-}
-
 // The sheet changes rarely, and every uncached request costs several Google Sheets API reads
 const CACHE_TTL_MS = 5 * 60 * 1000
-let cache: { expiresAt: number; data: Promise<MigramarSheetData | null> } | undefined
+let cache: { expiresAt: number; data: Promise<MigramarData | null> } | undefined
 
-async function loadMigramarSheetData(): Promise<MigramarSheetData | null> {
+async function loadMigramarSheetData(): Promise<MigramarData | null> {
   const doc = await loadSpreadsheetDoc(serverEnv.MIGRAMAR_SPREADSHEET_ID)
   const dataSheet = doc.sheetsByTitle['data']
   const speciesSheet = doc.sheetsByTitle['species']
-  const indicatorsSheet = doc.sheetsByTitle['indicators']
-  const dispersionTypesSheet = doc.sheetsByTitle['dispersion_types']
-  const areasSheet = doc.sheetsByTitle['areas']
-  const modelsSheet = doc.sheetsByTitle['models']
+  const indicatorsSheet = doc.sheetsByTitle['indicator']
+  const dispersionTypesSheet = doc.sheetsByTitle['dispersion_type']
+  const areasSheet = doc.sheetsByTitle['area']
+  const modelsSheet = doc.sheetsByTitle['model']
+  const analysesSheet = doc.sheetsByTitle['analysis']
   if (!dataSheet || !speciesSheet || !indicatorsSheet) {
     return null
   }
   // optional tabs: without them labels fall back to raw ids
-  const [dataRows, speciesRows, indicatorsRows, dispersionTypesRows, areasRows, modelsRows] =
-    await Promise.all([
-      dataSheet.getRows(),
-      speciesSheet.getRows(),
-      indicatorsSheet.getRows(),
-      dispersionTypesSheet ? dispersionTypesSheet.getRows() : [],
-      areasSheet ? areasSheet.getRows() : [],
-      modelsSheet ? modelsSheet.getRows() : [],
-    ])
+  const [
+    dataRows,
+    speciesRows,
+    indicatorsRows,
+    dispersionTypesRows,
+    areasRows,
+    modelsRows,
+    analysesRows,
+  ] = await Promise.all([
+    dataSheet.getRows(),
+    speciesSheet.getRows(),
+    indicatorsSheet.getRows(),
+    dispersionTypesSheet ? dispersionTypesSheet.getRows() : [],
+    areasSheet ? areasSheet.getRows() : [],
+    modelsSheet ? modelsSheet.getRows() : [],
+    analysesSheet ? analysesSheet.getRows() : [],
+  ])
   return {
     rows: dataRows.map((row) => row.toObject() as MigramarRow),
     species: speciesRows
@@ -54,17 +55,19 @@ async function loadMigramarSheetData(): Promise<MigramarSheetData | null> {
       .map((row) => row.toObject() as MigramarIndicator)
       .sort((a, b) => a.label_en_long.localeCompare(b.label_en_long)),
     dispersionTypes: dispersionTypesRows.map((row) => row.toObject() as MigramarDispersionType),
-    // only the labels: the tab also holds internal links (Drive folders)
+    // the tab also holds subtype and country, which nothing reads
     areas: areasRows.map((row) => ({
       id: row.get('id'),
       label_en: row.get('label_en'),
       label_es: row.get('label_es'),
+      type: row.get('type')?.trim(),
     })),
     models: modelsRows.map((row) => row.toObject() as MigramarModel),
+    analyses: analysesRows.map((row) => row.toObject() as MigramarAnalysis),
   }
 }
 
-function getMigramarSheetData() {
+export function getMigramarData() {
   if (!cache || cache.expiresAt < Date.now()) {
     const data = loadMigramarSheetData()
     cache = { expiresAt: Date.now() + CACHE_TTL_MS, data }
@@ -78,17 +81,4 @@ function getMigramarSheetData() {
     )
   }
   return cache.data
-}
-
-export async function getMigramarRows(areaId?: string): Promise<MigramarRow[] | null> {
-  const data = await getMigramarSheetData()
-  if (!data) return null
-  return areaId ? data.rows.filter((row) => row.area === areaId) : data.rows
-}
-
-export async function getMigramarOptions() {
-  const data = await getMigramarSheetData()
-  if (!data) return null
-  const { rows: _rows, ...options } = data
-  return options
 }

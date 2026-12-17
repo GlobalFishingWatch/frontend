@@ -28,7 +28,8 @@ export const getPlaceholderBySelections = ({
   const placeholder =
     isSelectionArray && selection.length > 1
       ? `${selection.length} ${t((t) => t.selects.selected)}`
-      : optionSelected?.[0]?.label
+      : ((optionSelected?.[0] as { labelString?: string } | undefined)?.labelString ??
+        optionSelected?.[0]?.label)
 
   if (typeof placeholder === 'string') {
     return placeholder

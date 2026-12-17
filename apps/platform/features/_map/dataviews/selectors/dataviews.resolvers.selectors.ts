@@ -34,8 +34,10 @@ import { selectTrackCorrectionVesselDataviewId } from 'features/_vessels/track-c
 import { selectCurrentVesselEvent } from 'features/_vessels/vessel/selectors/vessel.selectors'
 import { selectLonglineSetsOnMap } from 'features/_vessels/vessel/vessel.config.selectors'
 import { getVesselProperty } from 'features/_vessels/vessel/vessel.utils'
+import { COLOR_SECONDARY_BLUE } from 'features/app/app.config'
 import { selectTrackThinningConfig } from 'features/data/resources/resources.selectors.thinning'
 import { FAKE_VESSEL_NAME, selectDebugOptions } from 'features/debug/debug.slice'
+import { isMigramarDataview } from 'features/migramar/migramar.utils'
 import {
   selectIsAnyVesselLocation,
   selectTrackCorrectionId,
@@ -155,6 +157,9 @@ export const selectAllDataviewInstancesResolved = createSelector(
                 }),
             },
           }
+        }
+        if (isMigramarDataview(dataview)) {
+          return { ...dataview, config: { ...dataview.config, color: COLOR_SECONDARY_BLUE } }
         }
         if (dataview.slug === BASEMAP_LABELS_DATAVIEW_SLUG && language) {
           return {

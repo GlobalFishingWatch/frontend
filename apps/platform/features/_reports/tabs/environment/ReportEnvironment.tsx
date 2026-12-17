@@ -26,12 +26,12 @@ import ReportActivityEvolution from 'features/_reports/tabs/activity/ReportActiv
 import ReportPolygonsGraph from 'features/_reports/tabs/others/ReportPolygonsGraph'
 import { TrackCategory } from 'features/app/analytics.hooks'
 import { useAppDispatch } from 'features/app/app.hooks'
+import ReportEnvironmentMigramar from 'features/migramar/report/ReportEnvironmentMigramar'
 import { setModalOpen } from 'features/modals/modals.slice'
 
 import ReportActivityDatasetComparison from '../activity/ReportActivityDatasetComparison'
 import ReportActivityDatasetComparisonGraph from '../activity/ReportActivityDatasetComparisonGraph'
 
-import ReportEnvironmentMigramar from './migramar/ReportEnvironmentMigramar'
 import ReportEnvironmentGraph from './ReportEnvironmentGraph'
 import ReportEnvironmentGraphSelector from './ReportEnvironmentGraphSelector'
 

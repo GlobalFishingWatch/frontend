@@ -1,26 +1,23 @@
 import { Fragment, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSelector } from 'react-redux'
 import cx from 'classnames'
 
 import { IconButton, Select } from '@globalfishingwatch/ui-components'
 
 import { useSidePanel } from 'features/_map/content-panel/contentPanel.hooks'
-import { MIGRAMAR_ANALYSIS_SUBCONTENT } from 'features/_map/workspace/environmental/migramar/migramar.content'
-import { selectReportArea } from 'features/_reports/report-area/area-reports.selectors'
 import ReportGraphScreenshot from 'features/_reports/shared/download/ReportGraphScreenshot'
 import { ReportGraphSummaryArea } from 'features/_reports/shared/download/ReportGraphSummary'
 import ReportActivityPlaceholder from 'features/_reports/shared/placeholders/ReportActivityPlaceholder'
+import { MIGRAMAR_ANALYSIS_SUBCONTENT } from 'features/migramar/migramar.content'
+import { getMigramarText } from 'features/migramar/migramar.utils'
 
-import { getMigramarText } from './migramar.utils'
 import { useMigramar } from './reportEnvironmentMigramar.hooks'
 import ReportEnvironmentMigramarGraph from './ReportEnvironmentMigramarGraph'
 
-import styles from '../ReportEnvironment.module.css'
+import styles from 'features/_reports/tabs/environment/ReportEnvironment.module.css'
 
 function ReportEnvironmentMigramar() {
   const { t, i18n } = useTranslation()
-  const reportArea = useSelector(selectReportArea)
   const {
     speciesOptions,
     indicatorOptions,
@@ -32,9 +29,10 @@ function ReportEnvironmentMigramar() {
     indicatorData,
     dispersionTypeData,
     models,
+    modelData,
     migramarDataviewId,
     loading,
-  } = useMigramar(reportArea?.properties?.id)
+  } = useMigramar()
   const graphRef = useRef<HTMLDivElement>(null)
   const { openSidePanel } = useSidePanel()
   const indicatorDescription = getMigramarText(indicatorData, 'description', i18n.language)
@@ -53,14 +51,8 @@ function ReportEnvironmentMigramar() {
   )
 
   const contactName = graphData?.contact_name?.trim()
-  const contactWebsite = graphData?.contact_website?.trim()
   const contactEmail = graphData?.contact_email?.trim()
-  const contactHref =
-    contactWebsite && /^https?:\/\//.test(contactWebsite)
-      ? contactWebsite
-      : contactEmail
-        ? `mailto:${contactEmail}`
-        : undefined
+  const contactHref = contactEmail ? `mailto:${contactEmail}` : undefined
   const contact = contactName && (
     <span>
       {t((t) => t.analysis.migramar.contact)}:{' '}
@@ -139,7 +131,7 @@ function ReportEnvironmentMigramar() {
                 selectedOption={effectiveSpecies}
                 onSelect={selectSpecies}
                 placeholder={loading ? '…' : t((t) => t.analysis.migramar.selectSpecies)}
-                disabled={loading}
+                disabled={loading || !migramarDataviewId}
               />
             )}
           </div>
@@ -167,7 +159,7 @@ function ReportEnvironmentMigramar() {
                   selectedOption={effectiveIndicator}
                   onSelect={selectIndicator}
                   placeholder={loading ? '…' : t((t) => t.analysis.migramar.selectIndicator)}
-                  disabled={loading}
+                  disabled={loading || !migramarDataviewId}
                 />
               )}
             </div>
@@ -181,11 +173,12 @@ function ReportEnvironmentMigramar() {
             indicator={indicatorData}
             dispersionType={dispersionTypeData}
             models={models}
+            model={modelData}
           />
           {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}
         </div>
       ) : (
-        <ReportActivityPlaceholder showHeader={false}>
+        <ReportActivityPlaceholder showHeader={false} loading={loading} animate={loading}>
           {placeholderMessage}
         </ReportActivityPlaceholder>
       )}

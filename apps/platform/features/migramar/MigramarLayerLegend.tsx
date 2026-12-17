@@ -1,18 +1,21 @@
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSelector } from 'react-redux'
 
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 
-import { CATEGORIES } from 'features/_reports/tabs/environment/migramar/migramar.utils'
-
-import { useMigramarLayerSelection } from './migramar.hooks'
+import { hasMigramarSelectionLevels } from './migramar.filters'
+import { selectMigramarSelectionByDataviewId } from './migramar.selectors'
+import { CATEGORIES } from './migramar.utils'
 
 import styles from './Migramar.module.css'
 
 function MigramarLayerLegend({ dataview }: { dataview: UrlDataviewInstance }) {
   const { t } = useTranslation()
-  const { showLevels } = useMigramarLayerSelection(dataview)
-  if (!showLevels) return null
+  const selection = useSelector(selectMigramarSelectionByDataviewId)[dataview.id]
+  if (!selection || !hasMigramarSelectionLevels(selection)) {
+    return null
+  }
   return (
     <Fragment>
       <div className={styles.legend}>

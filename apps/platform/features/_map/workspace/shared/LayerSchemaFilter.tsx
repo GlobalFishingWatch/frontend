@@ -3,7 +3,11 @@ import cx from 'classnames'
 
 import type { FilterOperator } from '@globalfishingwatch/api-types'
 import { EXCLUDE_FILTER_ID, INCLUDE_FILTER_ID } from '@globalfishingwatch/api-types'
-import type { SupportedDatasetFilter } from '@globalfishingwatch/datasets-client'
+import {
+  MIGRAMAR_INDICATOR_FILTER_ID,
+  MIGRAMAR_SPECIES_FILTER_ID,
+  type SupportedDatasetFilter,
+} from '@globalfishingwatch/datasets-client'
 import { getOperationLabel } from '@globalfishingwatch/dataviews-client'
 import { BATHYMETRY_DEPTH_GROUPS } from '@globalfishingwatch/deck-layers/config'
 import type {
@@ -184,7 +188,14 @@ const getRangeBySchema = (schemaFilter: DataviewFilterConfig): number[] => {
   return values
 }
 
-const UNSORTED_FILTERS: SupportedDatasetFilter[] = ['speed', 'elevation', 'vessel-groups', 'depth']
+const UNSORTED_FILTERS: SupportedDatasetFilter[] = [
+  'speed',
+  'elevation',
+  'vessel-groups',
+  'depth',
+  MIGRAMAR_SPECIES_FILTER_ID,
+  MIGRAMAR_INDICATOR_FILTER_ID,
+]
 
 const getDepthOptionsWithHeaders = (options: MultiSelectOption[]): MultiSelectOption[] => {
   const isGroup = (option: MultiSelectOption) => Object.hasOwn(BATHYMETRY_DEPTH_GROUPS, option.id)
