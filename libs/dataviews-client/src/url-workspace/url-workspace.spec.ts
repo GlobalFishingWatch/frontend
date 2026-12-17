@@ -50,7 +50,7 @@ describe('url-workspace', () => {
       const queryString = 'tk[0]=common-value&param1=~0&param2=~0'
       const result = parseWorkspace(queryString) as any
 
-      expect(result.tk).toEqual(['common-value'])
+      expect(result.tk).toBeUndefined()
       expect(result.param1).toBe('common-value')
       expect(result.param2).toBe('common-value')
     })
@@ -59,7 +59,7 @@ describe('url-workspace', () => {
       const queryString = 'tk[0]=abc123&param1=vessel-~0&param2=~0'
       const result = parseWorkspace(queryString) as any
 
-      expect(result.tk).toEqual(['abc123'])
+      expect(result.tk).toBeUndefined()
       expect(result.param1).toBe('vessel-abc123')
       expect(result.param2).toBe('abc123')
     })
@@ -88,14 +88,10 @@ describe('url-workspace', () => {
       })
     })
 
-    test('should remove legacy analysis parameter', () => {
-      const queryString = 'analysis=old&latitude=40.7128'
-      const result = parseWorkspace(queryString)
+    test('should keep an analysis parameter as written', () => {
+      const result = parseWorkspace('analysis=old&latitude=40.7128')
 
-      expect(result).toEqual({
-        latitude: 40.7128,
-      })
-      expect((result as any).analysis).toBeUndefined()
+      expect(result).toEqual({ analysis: 'old', latitude: 40.7128 })
     })
 
     test('should handle empty query string', () => {
@@ -161,11 +157,9 @@ describe('url-workspace', () => {
       ])
     })
 
-    test('should handle mapDrawing transformation', () => {
-      const queryString = 'mapDrawing=true'
-      const result = parseWorkspace(queryString)
-
-      expect((result as any).mapDrawing).toBe('polygons')
+    test('should keep mapDrawing as written', () => {
+      expect((parseWorkspace('mapDrawing=true') as any).mapDrawing).toBe(true)
+      expect((parseWorkspace('mapDrawing=points') as any).mapDrawing).toBe('points')
     })
 
     test('should handle reportTimeComparison transformation', () => {
@@ -212,13 +206,15 @@ describe('url-workspace', () => {
 
     test('should tokenize repeated values', () => {
       const workspace: any = {
-        param1: 'common-value',
-        param2: 'common-value',
+        param1: 'public-global-fishing-effort:v3.0',
+        param2: 'public-global-fishing-effort:v3.0',
         param3: 'different-value',
       }
       const result = stringifyWorkspace(workspace)
 
-      expect(result).toContain(encodeParams('tk[0]=common-value'))
+      expect(result).toContain(
+        `${encodeParams('tk[0]')}=${encodeURIComponent('public-global-fishing-effort:v3.0')}`
+      )
       expect(result).toContain('~0')
     })
 
@@ -267,7 +263,7 @@ describe('url-workspace', () => {
       }
       const result = stringifyWorkspace(workspace)
 
-      // Short values (<= 5 chars) should not be tokenized
+      // Values shorter than a dataset id (< 20 chars) are not tokenized
       expect(result).toContain('abc')
       expect(result).not.toContain('~0')
     })
