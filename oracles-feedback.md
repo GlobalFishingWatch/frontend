@@ -29,3 +29,8 @@ received "context"`. Cause: `oracle-gaps/capture-setup.mjs` (~lines 1350-1385) r
   which throws on any non-destructured name. Nothing in the spec or its fixtures is involved (our
   fixtures' `async ({}, use)` parse fine). Fix in the package: destructure in those hooks, e.g.
   `beforeEach(({ onTestFinished, task }) => ...)`. No fix on the consumer side short of dropping `test.extend` from every spec.
+
+## 2026-12-17 — dataviews-client explore
+
+- 08:20 — Probing. `node node_modules/.bin/jiti probe.ts` fails (`SyntaxError: Invalid or unexpected token`): pnpm's `.bin/jiti` is a shell shim, not JS. Ran the shim directly, with `NODE_PATH=<root>/node_modules`, and from inside the lib with `NODE_OPTIONS=--conditions=development` so workspace deps resolve to `src`. `references/problems.md` could mention pnpm shims and running the probe from inside the package.
+- 08:30 — The developer asked for oracles on three spots at once. The explore skill assumes one spot per session (present spots, "recommend one, and stop"). I guessed: probe all three, propose three potential oracles in one message, and build them one after another. A line on handling several spots in one session would help.

@@ -106,7 +106,8 @@ export const ENDPOINTS_BY_TYPE = {
 function replacePathVersion<T extends Endpoint>(endpoint: T, version = API_VERSION): T {
   return {
     ...endpoint,
-    pathTemplate: endpoint.pathTemplate.replace('{{apiVersion}}', version),
+    // A replacer function: a replacement string would read `$&` in the version as a pattern
+    pathTemplate: endpoint.pathTemplate.replace('{{apiVersion}}', () => version),
   }
 }
 
@@ -130,8 +131,12 @@ export const getEndpoints = ({ version = API_VERSION }: GetEndpointParams) => {
 type GetEndpointsByDataset = GetEndpointParams & {
   type: DatasetTypes
 }
+// An unknown type has no endpoints. hasOwnProperty, not `in`: 'toString' is no type
+const endpointsOf = (type: DatasetTypes): readonly Endpoint[] =>
+  Object.prototype.hasOwnProperty.call(ENDPOINTS_BY_TYPE, type) ? ENDPOINTS_BY_TYPE[type] : []
+
 export const getEndpointsByDatasetType = ({ type, version }: GetEndpointsByDataset) => {
-  return replaceEndpointsVersion(ENDPOINTS_BY_TYPE[type], version)
+  return replaceEndpointsVersion(endpointsOf(type), version)
 }
 
 type GetEndpointByType = GetEndpointsByDataset & {
@@ -145,8 +150,7 @@ export function getEndpointByType<Type extends DatasetTypes, Id extends Endpoint
   version?: string
 }): InferEndpoint<Type, Id>
 export function getEndpointByType({ type, endpoint, version }: GetEndpointByType) {
-  const endpoints = ENDPOINTS_BY_TYPE[type]
-  const endpointFound = endpoints.find((e) => e.id === endpoint)
+  const endpointFound = endpointsOf(type).find((e) => e.id === endpoint)
   if (!endpointFound) {
     throw new Error(`Endpoint ${endpoint} not found in ${type}`)
   }
