@@ -193,6 +193,8 @@ const getCommonFilterTypeInDataview = (
 type DataviewFilterSelection = {
   id: string
   label: any
+  /** plain text for tags and placeholders when label is JSX */
+  labelString?: string
 }
 
 export const getCommonFiltersInDataview = (
@@ -385,7 +387,11 @@ export const getFilterOperationInDataview = (
   dataview: DataviewWithFilters,
   filter: SupportedDatasetFilter
 ) => {
-  if (filter === 'neural_vessel_type' || dataview.category === DataviewCategory.Context) {
+  if (
+    isMigramarFilter(filter) ||
+    filter === 'neural_vessel_type' ||
+    dataview.category === DataviewCategory.Context
+  ) {
     return
   }
   return dataview.config?.filterOperators?.[filter] || INCLUDE_FILTER_ID

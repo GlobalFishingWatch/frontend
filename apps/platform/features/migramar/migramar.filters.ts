@@ -10,11 +10,11 @@ import {
   getMigramarAreaType,
   getMigramarIndicatorLabel,
   getMigramarRowValue,
-  getMigramarText,
   hasLevels,
   hasYearData,
   isInverseIndicator,
 } from './migramar.utils'
+import { getMigramarSpeciesOption } from './migramarSpeciesOption'
 
 type MigramarFilters = NonNullable<UrlDataviewInstance['config']>['filters']
 
@@ -77,12 +77,13 @@ export function getMigramarFilterOptions(
 ) {
   const { speciesList, indicators } = getLayerMigramarSelection(dataview, data)
   if (filter === MIGRAMAR_SPECIES_FILTER_ID) {
-    return speciesList.map((s) => ({
-      id: s.id,
-      label: getMigramarText(s, 'label', language) || s.id,
-    }))
+    return speciesList
+      .map((s) => getMigramarSpeciesOption(s, language))
+      .sort((a, b) => a.labelString.localeCompare(b.labelString))
   }
-  return indicators.map((ind) => ({ id: ind.id, label: getMigramarIndicatorLabel(ind, language) }))
+  return indicators
+    .map((ind) => ({ id: ind.id, label: getMigramarIndicatorLabel(ind, language) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
 }
 
 export type MigramarSelection = ReturnType<typeof getMigramarSelection>

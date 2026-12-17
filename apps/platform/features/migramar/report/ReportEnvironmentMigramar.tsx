@@ -178,7 +178,7 @@ function ReportEnvironmentMigramar() {
           {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}
         </div>
       ) : (
-        <ReportActivityPlaceholder showHeader={false}>
+        <ReportActivityPlaceholder showHeader={false} loading={loading} animate={loading}>
           {placeholderMessage}
         </ReportActivityPlaceholder>
       )}

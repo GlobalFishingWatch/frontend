@@ -172,7 +172,10 @@ function DatasetSchemaField({
             {filterOperation === EXCLUDE_FILTER_ID && ` (${t((t) => t.common.excluded)})`}
           </label>
           <TagList
-            tags={valuesSelected}
+            tags={valuesSelected.map((value: TagItem & { labelString?: string }) => ({
+              ...value,
+              label: value.labelString ?? value.label,
+            }))}
             color={dataview.config?.color}
             className={styles.tagList}
             onRemove={onRemoveFilterClick}

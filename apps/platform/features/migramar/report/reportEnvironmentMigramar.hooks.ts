@@ -10,6 +10,7 @@ import type { SelectOption } from '@globalfishingwatch/ui-components'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import { getMigramarSelection } from 'features/migramar/migramar.filters'
 import {
+  selectReportMigramarAreaId,
   selectReportMigramarDataview,
   selectReportMigramarGraph,
   selectReportMigramarSelection,
@@ -27,6 +28,7 @@ export function useMigramar() {
   const status = useSelector(selectMigramarStatus)
   const data = useSelector(selectMigramarData)
   const dataview = useSelector(selectReportMigramarDataview)
+  const areaId = useSelector(selectReportMigramarAreaId)
   const selection = useSelector(selectReportMigramarSelection)
   const { row, dispersionType, model, analyses } = useSelector(selectReportMigramarGraph)
   const { speciesList, indicators, species, indicator } = selection
@@ -70,6 +72,7 @@ export function useMigramar() {
     models: analyses,
     modelData: model,
     migramarDataviewId: dataview?.id,
-    loading: status === AsyncReducerStatus.Idle || status === AsyncReducerStatus.Loading,
+    // the report area loads apart from the spreadsheet; without it every area looks empty
+    loading: !areaId || status === AsyncReducerStatus.Idle || status === AsyncReducerStatus.Loading,
   }
 }

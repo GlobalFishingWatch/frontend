@@ -106,7 +106,7 @@ export const selectReportMigramarDataview = createSelector(
 )
 
 // the area slug (`id` property) keys the data tab rows, not the numeric report area id
-const selectReportMigramarAreaId = createSelector(
+export const selectReportMigramarAreaId = createSelector(
   [selectReportArea],
   (reportArea) => reportArea?.properties?.id as string | undefined
 )

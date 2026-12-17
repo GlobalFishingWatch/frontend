@@ -36,7 +36,6 @@ import MapLegend from 'features/_map/workspace/shared/MapLegend'
 import OutOfTimerangeDisclaimer from 'features/_map/workspace/shared/OutOfBoundsDisclaimer'
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import { selectIsGFWUser } from 'features/_user/selectors/user.selectors'
-import { COLOR_SECONDARY_BLUE } from 'features/app/app.config'
 import { selectMigramarData } from 'features/migramar/migramar.slice'
 import { isMigramarDataview } from 'features/migramar/migramar.utils'
 import MigramarLayerLegend from 'features/migramar/MigramarLayerLegend'
@@ -193,7 +192,6 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
           active={layerActive}
           disabled={dataset?.status === DatasetStatus.Error}
           className={styles.switch}
-          color={isMigramar ? COLOR_SECONDARY_BLUE : undefined}
           dataview={dataview}
           onToggle={onToggle}
         />
