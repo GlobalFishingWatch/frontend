@@ -31,7 +31,7 @@ import { UserBaseLayer } from './UserBaseLayer'
 type _UserContextLayerProps = TileLayerProps & UserPolygonsLayerProps
 
 const FEATURE_COLORS_OPACITY = 0.7
-const FEATURE_COLORS_NO_DATA_LINE: Color = [255, 255, 255, 102] // white at 40%
+const FEATURE_COLORS_NO_DATA_LINE: Color = [255, 255, 255, 255]
 const featuresWithColorCache = new WeakMap<object, { hash: string; data: unknown }>()
 
 type UserPolygonsLayerState = UserBaseLayerState & {

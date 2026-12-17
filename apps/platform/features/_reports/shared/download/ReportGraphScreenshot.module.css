@@ -36,6 +36,18 @@
   background-color: var(--color-white);
 }
 
+.image :global(.print-hidden) {
+  display: none;
+}
+
+.image a {
+  text-decoration: none;
+}
+
+.image :global(.print-only) {
+  display: block !important;
+}
+
 .previewFooter {
   margin-top: var(--space-M);
   display: flex;

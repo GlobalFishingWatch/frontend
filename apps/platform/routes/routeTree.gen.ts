@@ -23,8 +23,6 @@ import { Route as PlatformContentUserRouteImport } from './_platform/_content/us
 import { Route as PlatformContentVesselSearchRouteImport } from './_platform/_content/vessel-search'
 import { Route as PlatformMapMapRouteImport } from './_platform/_map/map'
 import { Route as ApiMigramarIndexRouteImport } from './api/migramar/index'
-import { Route as ApiMigramarAreaIdRouteImport } from './api/migramar/$areaId'
-import { Route as ApiMigramarOptionsRouteImport } from './api/migramar/options'
 import { Route as ApiOceanAreasIndexRouteImport } from './api/ocean-areas/index'
 import { Route as ApiOceanAreasNameRouteImport } from './api/ocean-areas/name'
 import { Route as ApiOceanAreasSearchRouteImport } from './api/ocean-areas/search'
@@ -120,16 +118,6 @@ const PlatformMapMapRoute = PlatformMapMapRouteImport.update({
 const ApiMigramarIndexRoute = ApiMigramarIndexRouteImport.update({
   id: '/api/migramar/',
   path: '/api/migramar/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiMigramarAreaIdRoute = ApiMigramarAreaIdRouteImport.update({
-  id: '/api/migramar/$areaId',
-  path: '/api/migramar/$areaId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiMigramarOptionsRoute = ApiMigramarOptionsRouteImport.update({
-  id: '/api/migramar/options',
-  path: '/api/migramar/options',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOceanAreasIndexRoute = ApiOceanAreasIndexRouteImport.update({
@@ -312,8 +300,6 @@ export interface FileRoutesByFullPath {
   '/user': typeof PlatformContentUserRoute
   '/vessel-search': typeof PlatformContentVesselSearchRoute
   '/map': typeof PlatformMapMapRouteWithChildren
-  '/api/migramar/$areaId': typeof ApiMigramarAreaIdRoute
-  '/api/migramar/options': typeof ApiMigramarOptionsRoute
   '/api/ocean-areas/name': typeof ApiOceanAreasNameRoute
   '/api/ocean-areas/search': typeof ApiOceanAreasSearchRoute
   '/api/migramar/': typeof ApiMigramarIndexRoute
@@ -354,8 +340,6 @@ export interface FileRoutesByTo {
   '/ports': typeof PlatformContentPortsRoute
   '/user': typeof PlatformContentUserRoute
   '/vessel-search': typeof PlatformContentVesselSearchRoute
-  '/api/migramar/$areaId': typeof ApiMigramarAreaIdRoute
-  '/api/migramar/options': typeof ApiMigramarOptionsRoute
   '/api/ocean-areas/name': typeof ApiOceanAreasNameRoute
   '/api/ocean-areas/search': typeof ApiOceanAreasSearchRoute
   '/api/migramar': typeof ApiMigramarIndexRoute
@@ -399,8 +383,6 @@ export interface FileRoutesById {
   '/_platform/_content/user': typeof PlatformContentUserRoute
   '/_platform/_content/vessel-search': typeof PlatformContentVesselSearchRoute
   '/_platform/_map/map': typeof PlatformMapMapRouteWithChildren
-  '/api/migramar/$areaId': typeof ApiMigramarAreaIdRoute
-  '/api/migramar/options': typeof ApiMigramarOptionsRoute
   '/api/ocean-areas/name': typeof ApiOceanAreasNameRoute
   '/api/ocean-areas/search': typeof ApiOceanAreasSearchRoute
   '/api/migramar/': typeof ApiMigramarIndexRoute
@@ -444,8 +426,6 @@ export interface FileRouteTypes {
     | '/user'
     | '/vessel-search'
     | '/map'
-    | '/api/migramar/$areaId'
-    | '/api/migramar/options'
     | '/api/ocean-areas/name'
     | '/api/ocean-areas/search'
     | '/api/migramar/'
@@ -486,8 +466,6 @@ export interface FileRouteTypes {
     | '/ports'
     | '/user'
     | '/vessel-search'
-    | '/api/migramar/$areaId'
-    | '/api/migramar/options'
     | '/api/ocean-areas/name'
     | '/api/ocean-areas/search'
     | '/api/migramar'
@@ -530,8 +508,6 @@ export interface FileRouteTypes {
     | '/_platform/_content/user'
     | '/_platform/_content/vessel-search'
     | '/_platform/_map/map'
-    | '/api/migramar/$areaId'
-    | '/api/migramar/options'
     | '/api/ocean-areas/name'
     | '/api/ocean-areas/search'
     | '/api/migramar/'
@@ -570,8 +546,6 @@ export interface RootRouteChildren {
   ApiCorrectionsRoute: typeof ApiCorrectionsRoute
   ApiDownloadSurveyRoute: typeof ApiDownloadSurveyRoute
   ApiFeedbackRoute: typeof ApiFeedbackRoute
-  ApiMigramarAreaIdRoute: typeof ApiMigramarAreaIdRoute
-  ApiMigramarOptionsRoute: typeof ApiMigramarOptionsRoute
   ApiOceanAreasNameRoute: typeof ApiOceanAreasNameRoute
   ApiOceanAreasSearchRoute: typeof ApiOceanAreasSearchRoute
   ApiMigramarIndexRoute: typeof ApiMigramarIndexRoute
@@ -678,20 +652,6 @@ declare module '@tanstack/react-router' {
       path: '/api/migramar'
       fullPath: '/api/migramar/'
       preLoaderRoute: typeof ApiMigramarIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/migramar/$areaId': {
-      id: '/api/migramar/$areaId'
-      path: '/api/migramar/$areaId'
-      fullPath: '/api/migramar/$areaId'
-      preLoaderRoute: typeof ApiMigramarAreaIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/migramar/options': {
-      id: '/api/migramar/options'
-      path: '/api/migramar/options'
-      fullPath: '/api/migramar/options'
-      preLoaderRoute: typeof ApiMigramarOptionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ocean-areas/': {
@@ -1036,8 +996,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCorrectionsRoute: ApiCorrectionsRoute,
   ApiDownloadSurveyRoute: ApiDownloadSurveyRoute,
   ApiFeedbackRoute: ApiFeedbackRoute,
-  ApiMigramarAreaIdRoute: ApiMigramarAreaIdRoute,
-  ApiMigramarOptionsRoute: ApiMigramarOptionsRoute,
   ApiOceanAreasNameRoute: ApiOceanAreasNameRoute,
   ApiOceanAreasSearchRoute: ApiOceanAreasSearchRoute,
   ApiMigramarIndexRoute: ApiMigramarIndexRoute,

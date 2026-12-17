@@ -49,7 +49,7 @@ export const PORT_VISIT_REPORT_EVENTS_CSV_CONFIG = [
 ]
 
 export const parseReportEventsToCSV = (events: ApiEvent[], eventType?: EventType) => {
-  const type = eventType || events[0].type
+  const type = eventType || events[0]?.type
   const config =
     type === EventTypes.Encounter
       ? ENCOUNTER_REPORT_EVENTS_CSV_CONFIG

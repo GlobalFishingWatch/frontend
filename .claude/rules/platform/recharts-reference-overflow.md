@@ -5,7 +5,7 @@ paths:
   - apps/platform/features/_reports/tabs/activity/ReportActivityBeforeAfterGraph.tsx
   - apps/platform/features/_reports/tabs/activity/ReportActivityPeriodComparisonGraph.tsx
   - apps/platform/features/_reports/tabs/activity/ReportActivityEvolution.tsx
-  - apps/platform/features/_reports/tabs/environment/migramar/ReportEnvironmentMigramarGraph.tsx
+  - apps/platform/features/migramar/report/ReportEnvironmentMigramarGraph.tsx
 ---
 
 # recharts reference elements vanish at the plot edge with `ifOverflow="discard"`

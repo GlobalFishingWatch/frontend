@@ -3,6 +3,7 @@ import { debounce, isEqual, uniq } from 'es-toolkit'
 import { atom, useAtom, useSetAtom } from 'jotai'
 
 import { DataviewCategory, type DataviewInstance } from '@globalfishingwatch/api-types'
+import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import type { AnyDeckLayer } from '@globalfishingwatch/deck-layers'
 import { TilesBoundariesLayer } from '@globalfishingwatch/deck-layers'
 import { useMemoCompare } from '@globalfishingwatch/react-hooks'
@@ -21,7 +22,8 @@ type ResolvedDeckLayer = {
 type CachedDeckLayer = { LayerClass: unknown; props: unknown; instance: AnyDeckLayer }
 
 type DeckLayersParams = {
-  dataviews: DataviewInstance[]
+  // the same inputs getDataviewsResolved takes: app dataviews come from the url
+  dataviews: (UrlDataviewInstance | DataviewInstance)[]
   globalConfig: ResolverGlobalConfig
 }
 

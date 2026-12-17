@@ -31,7 +31,6 @@ import { getMapCoordinatesFromBounds } from 'features/_map/map/map-bounds.hooks'
 import { useDeckMap } from 'features/_map/map/map-context.hooks'
 import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
 import { useMapViewState } from 'features/_map/map/map-viewport.hooks'
-import { useMigramarAreaLabel } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { selectScreenshotMode } from 'features/_map/workspace/selectors/app.selectors'
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
 import {
@@ -73,6 +72,8 @@ import {
   selectDatasetAreaDetail,
   selectDatasetAreaStatus,
 } from 'features/data/areas/areas.slice'
+import { selectMigramarAreas } from 'features/migramar/migramar.selectors'
+import { getMigramarAreaLabel, isMigramarDataview } from 'features/migramar/migramar.utils'
 import {
   selectIsPortReportLocation,
   selectIsVesselGroupReportLocation,
@@ -514,7 +515,7 @@ export function useReportTitle() {
   const urlBufferValue = useSelector(selectReportBufferValue)
   const urlBufferOperation = useSelector(selectReportBufferOperation)
   const urlBufferUnit = useSelector(selectReportBufferUnit)
-  const getMigramarAreaLabel = useMigramarAreaLabel(areaDataviews || [])
+  const migramarAreas = useSelector(selectMigramarAreas)
   const reportTitle = useMemo(() => {
     if (reportId && !report) {
       return ''
@@ -579,7 +580,12 @@ export function useReportTitle() {
                 (reportArea as any)?.[valueProperty?.toLowerCase()]
               areaName =
                 // Migramar areas are named in en/es in the areas tab of their spreadsheet
-                getMigramarAreaLabel(reportArea?.properties?.id) ||
+                (isMigramarDataview(areaDataview) &&
+                  getMigramarAreaLabel(
+                    migramarAreas,
+                    reportArea?.properties?.id as string | undefined,
+                    i18n.language
+                  )) ||
                 (propertyValue && typeof propertyValue === 'string'
                   ? propertyValue
                   : getDatasetLabel(dataset))
@@ -633,7 +639,7 @@ export function useReportTitle() {
     reportArea,
     urlBufferUnit,
     areaDataviews,
-    getMigramarAreaLabel,
+    migramarAreas,
   ])
 
   return reportTitle

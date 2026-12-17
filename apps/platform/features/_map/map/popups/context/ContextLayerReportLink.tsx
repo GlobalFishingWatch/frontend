@@ -22,8 +22,10 @@ import {
   selectReportAreaId,
   selectReportDatasetId,
 } from 'features/_reports/reports.current.selectors'
+import { ReportCategory } from 'features/_reports/reports.types'
 import { resetReportData } from 'features/_reports/tabs/activity/reports-activity.actions'
 import { useAppDispatch } from 'features/app/app.hooks'
+import { isMigramarDatasetId } from 'features/migramar/migramar.utils'
 import type { QueryParams } from 'types'
 
 import type { TooltipCategory } from './area-tooltip-timeseries.hooks'
@@ -52,10 +54,9 @@ const ContextLayerReportLink = ({
   const { t } = useTranslation()
   const dispatch = useAppDispatch()
   const reportLayersVisible = useSelector(selectReportLayersVisible)
-  const isDataviewReportAnalysable = getIsDataviewReportSupported(
-    reportLayersVisible!,
-    feature?.layerId
-  )
+  const isMigramarArea = isMigramarDatasetId(feature.datasetId)
+  const isDataviewReportAnalysable =
+    isMigramarArea || getIsDataviewReportSupported(reportLayersVisible!, feature?.layerId)
   const workspace = useSelector(selectWorkspace)
   const isSidebarOpen = useSelector(selectSidebarOpen)
   const isPointFeature = (feature?.geometry as any)?.type === 'Point'
@@ -105,6 +106,7 @@ const ContextLayerReportLink = ({
   const reportLinkSearch = {
     bivariateDataviews: null,
     ...(reportCategory && { reportCategory }),
+    ...(isMigramarArea && { reportCategory: ReportCategory.Environment }),
     reportBufferUnit: isPointFeature ? DEFAULT_BUFFER_UNIT : undefined,
     reportBufferValue: isPointFeature ? DEFAULT_POINT_BUFFER_VALUE : undefined,
     reportBufferOperation: isPointFeature ? DEFAULT_BUFFER_OPERATION : undefined,

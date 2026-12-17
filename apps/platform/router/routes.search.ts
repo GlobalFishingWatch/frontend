@@ -133,9 +133,6 @@ export const rootSearchSchema = z
       undefined
     ),
 
-    // ── Feature flags ──────────────────────────────────────────────────────
-    migramarLayer: optionalBoolean(),
-
     // ── AppState ──────────────────────────────────────────────────────────
     userTab: optionalEnum(UserTab),
     mapDrawing: z

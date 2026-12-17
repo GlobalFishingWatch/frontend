@@ -1,6 +1,7 @@
 import { createSelector } from '@reduxjs/toolkit'
 
 import { ENTIRE_WORLD_REPORT_AREA_ID } from 'features/_reports/report-area/area-reports.config'
+import { isMigramarDatasetId } from 'features/migramar/migramar.utils'
 import {
   selectIsVesselGroupReportLocation,
   selectLocationAreaId,
@@ -27,6 +28,10 @@ export const selectReportDatasetId = createSelector(
   (locationDatasetId, report) => {
     return locationDatasetId || report?.datasetId || ''
   }
+)
+
+export const selectIsMigramarReport = createSelector([selectReportDatasetId], (datasetId) =>
+  isMigramarDatasetId(datasetId)
 )
 
 export const selectReportAreaId = createSelector(

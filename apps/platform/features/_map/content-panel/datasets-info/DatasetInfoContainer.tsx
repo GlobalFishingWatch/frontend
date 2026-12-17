@@ -23,23 +23,23 @@ import DatasetLabel from 'features/_map/datasets/DatasetLabel'
 import { fetchDatasetByIdThunk, selectDatasetsStatus } from 'features/_map/datasets/datasets.slice'
 import { getDatasetLabel } from 'features/_map/datasets/datasets.utils'
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
-import {
-  MIGRAMAR_ANALYSIS_INFO,
-  MIGRAMAR_ANALYSIS_SUBCONTENT,
-  MIGRAMAR_PLAN_INFO,
-} from 'features/_map/workspace/environmental/migramar/migramar.content'
-import { isMigramarDataview } from 'features/_map/workspace/environmental/migramar/migramar.hooks'
 import { selectWorkspaceStatus } from 'features/_map/workspace/workspace.selectors'
 import { useAppDispatch } from 'features/app/app.hooks'
 import type { UserGuideSlug } from 'features/cms/user-guide.types'
 import ContentMarkdown from 'features/help/markdown/ContentMarkdown'
 import UserGuideLink from 'features/help/UserGuideLink'
+import {
+  MIGRAMAR_ANALYSIS_INFO,
+  MIGRAMAR_ANALYSIS_SUBCONTENT,
+  MIGRAMAR_PLAN_INFO,
+} from 'features/migramar/migramar.content'
+import { isMigramarDataview } from 'features/migramar/migramar.utils'
 import type { SidePanelState } from 'types'
 import { AsyncReducerStatus } from 'utils/async-slice'
 import { htmlSafeParse } from 'utils/html-parser'
 
 import styles from '../ContentPanel.module.css'
-import migramarStyles from 'features/_map/workspace/environmental/migramar/Migramar.module.css'
+import migramarStyles from 'features/migramar/Migramar.module.css'
 
 const DatasetInfoContainer = ({
   id: sidePanelId,

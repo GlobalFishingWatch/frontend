@@ -143,6 +143,10 @@
   color: var(--color-secondary-blue);
 }
 
+.migramarLink {
+  text-decoration: underline;
+}
+
 .migramarSingleOption {
   display: flex;
   align-items: center;
@@ -181,23 +185,42 @@
   flex-shrink: 0;
 }
 
-.migramarModelTooltip {
+.migramarModels {
   display: flex;
   flex-direction: column;
-  gap: var(--space-S);
+  gap: var(--space-XS);
+  margin-block: var(--space-S);
+  padding: var(--space-S);
+  border: var(--border);
+  border-radius: var(--border-radius-1);
+  font: var(--font-S);
+  color: var(--color-secondary-blue);
 }
 
-.migramarModelTooltip dl {
-  display: grid;
-  grid-template-columns: max-content max-content;
-  column-gap: var(--space-S);
+.migramarModelIcon {
+  flex-shrink: 0;
+}
+
+.migramarModelDescription {
+  margin-bottom: var(--space-XS);
+}
+
+.migramarModels dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-XS) var(--space-SM);
   margin: 0;
 }
 
-.migramarModelTooltip dd {
+.migramarModels dl > div {
+  display: flex;
+  gap: var(--space-XS);
+}
+
+.migramarModels dd {
   margin: 0;
   font-weight: 500;
-  text-align: right;
+  color: var(--color-primary-blue);
 }
 
 .migramarLegend {
@@ -208,6 +231,12 @@
   gap: var(--space-S);
   padding: var(--space-S) 0;
   color: var(--color-secondary-blue);
+}
+
+.migramarLegendNote {
+  font: var(--font-S);
+  color: var(--color-secondary-blue);
+  text-align: center;
 }
 
 .migramarLegendItem {

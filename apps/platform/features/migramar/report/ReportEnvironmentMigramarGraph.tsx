@@ -1,5 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSelector } from 'react-redux'
+import cx from 'classnames'
 import {
   CartesianGrid,
   Line,
@@ -7,26 +9,36 @@ import {
   ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
+  Text,
   Tooltip,
+  usePlotArea,
   XAxis,
   YAxis,
 } from 'recharts'
 
 import { IconButton } from '@globalfishingwatch/ui-components'
 
+import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
+import type { RowModel } from 'features/migramar/migramar.selectors'
+import type {
+  MigramarDispersionType,
+  MigramarIndicator,
+  MigramarRow,
+  MigramarRowYear,
+} from 'features/migramar/migramar.types'
 import {
   CATEGORIES,
   getCategory,
   getMigramarModelSummary,
+  getMigramarRowValue,
   getMigramarText,
   getYearsFromRow,
   isInverseIndicator,
+  OBSERVED_ANALYSIS_ID,
   parseYearCell,
-} from 'features/_reports/tabs/environment/migramar/migramar.utils'
-import type { MigramarRow, MigramarRowYear } from 'routes/api/migramar/$areaId'
-import type { MigramarDispersionType, MigramarIndicator } from 'routes/api/migramar/options'
+} from 'features/migramar/migramar.utils'
 
-import styles from '../ReportEnvironment.module.css'
+import styles from 'features/_reports/tabs/environment/ReportEnvironment.module.css'
 
 function parseBaselineYears(raw: string): number[] | null {
   const years = raw
@@ -43,7 +55,7 @@ type ChartPoint = {
   category: number | null
   trend: number | null
   gamm: number | null
-  dispersion: number | null
+  dispersion: number | [number, number] | null
   dispersionLow: number | null
   dispersionHigh: number | null
 }
@@ -63,6 +75,34 @@ function CustomDot(props: any) {
 }
 
 const DISPERSION_CAP_WIDTH = 4
+const NOT_APPLICABLE_DISPERSION_ID = 'not_applicable'
+
+const TIME_RANGE_BAR_HEIGHT = 2
+
+// Marks the years of the current time range along the x axis
+function TimeRangeBar({
+  yearsCount,
+  x = 0,
+  y = 0,
+  width = 0,
+  height = 0,
+}: { yearsCount: number } & Partial<DOMRect>) {
+  const plotArea = usePlotArea()
+  if (!plotArea) return null
+  // extend to the midpoint with the next year, without leaving the plot
+  const halfStep = plotArea.width / Math.max(yearsCount - 1, 1) / 2
+  const left = Math.max(x - halfStep, plotArea.x)
+  const right = Math.min(x + width + halfStep, plotArea.x + plotArea.width)
+  return (
+    <rect
+      x={left}
+      y={y + height}
+      width={right - left}
+      height={TIME_RANGE_BAR_HEIGHT}
+      fill="var(--color-primary-blue)"
+    />
+  )
+}
 
 function DispersionBar({ x1, y1, y2 }: { x1?: number; y1?: number; y2?: number }) {
   if (x1 === undefined || y1 === undefined || y2 === undefined) return <g />
@@ -75,14 +115,45 @@ function DispersionBar({ x1, y1, y2 }: { x1?: number; y1?: number; y2?: number }
   )
 }
 
+/** Same look as the observed line and its dots, without a category colour */
+function ObservedLineIcon() {
+  return (
+    <svg width={24} height={10} className={styles.migramarModelIcon} aria-hidden>
+      <g stroke="var(--color-secondary-blue)">
+        <line x1={0} y1={5} x2={24} y2={5} strokeWidth={1.5} />
+        <circle cx={12} cy={5} r={4} fill="var(--color-white)" />
+      </g>
+    </svg>
+  )
+}
+
+/** Same look as the line predicted by the model */
+function ModelLineIcon() {
+  return (
+    <svg width={24} height={10} className={styles.migramarModelIcon} aria-hidden>
+      <line x1={0} y1={5} x2={24} y2={5} stroke="var(--color-terthiary-blue)" strokeWidth={8} />
+      <line
+        x1={0}
+        y1={5}
+        x2={24}
+        y2={5}
+        stroke="rgba(var(--primary-blue-rgb), 0.3)"
+        strokeDasharray="3 3"
+      />
+    </svg>
+  )
+}
+
 function CustomTooltip({
   active,
   payload,
   dispersionLabel,
+  modelLabel,
 }: {
   active?: boolean
   payload?: any[]
   dispersionLabel?: string
+  modelLabel?: string
 }) {
   const { t } = useTranslation()
   if (!active || !payload?.length) return null
@@ -103,12 +174,14 @@ function CustomTooltip({
       {dispersion !== null && (
         <Fragment>
           {dispersionLabel && <label>{dispersionLabel}</label>}
-          {dispersion.toFixed(2)}
+          {Array.isArray(dispersion)
+            ? `${dispersion[0].toFixed(2)} – ${dispersion[1].toFixed(2)}`
+            : dispersion.toFixed(2)}
         </Fragment>
       )}
       {gamm !== null && (
         <Fragment>
-          <label>{t((t) => t.analysis.migramar.gamm)}</label>
+          <label>{modelLabel || t((t) => t.analysis.migramar.gamm)}</label>
           {gamm.toFixed(2)}
         </Fragment>
       )}
@@ -120,11 +193,12 @@ function ReportEnvironmentMigramarGraph({
   row,
   indicator,
   dispersionType,
-  modelName,
-  modelDescription,
+  models,
+  model,
 }: {
-  modelName?: string
-  modelDescription?: string
+  models: RowModel[]
+  /** the row's statistical model, which predicted the model line */
+  model?: RowModel
   row: MigramarRow
   indicator?: MigramarIndicator
   dispersionType?: MigramarDispersionType
@@ -136,8 +210,8 @@ function ReportEnvironmentMigramarGraph({
 
   const inverse = isInverseIndicator(indicator)
   const data = useMemo<ChartPoint[]>(() => {
-    const initialVal = parseFloat(row.Estimated_initial_value) || null
-    const finalVal = parseFloat(row.Estimated_final_value) || null
+    const initialVal = parseFloat(row.estimated_initial_value) || null
+    const finalVal = parseFloat(row.estimated_final_value) || null
     const points = getYearsFromRow(row)
       .map((year) => ({ year, ...parseYearCell(row[String(year) as MigramarRowYear]) }))
       // a year with no indicator value (NA;NA;NA or empty) shows no point; lines join across it
@@ -145,16 +219,28 @@ function ReportEnvironmentMigramarGraph({
     const firstYear = points[0]?.year
     const lastYear = points.at(-1)?.year
 
-    return points.map(({ year, value: status, model: gamm, dispersion }) => ({
-      year,
-      status,
-      gamm,
-      dispersion,
-      dispersionLow: status !== null && dispersion !== null ? status - dispersion : null,
-      dispersionHigh: status !== null && dispersion !== null ? status + dispersion : null,
-      category: status !== null ? getCategory(status, row, inverse) : null,
-      trend: year === firstYear ? initialVal : year === lastYear ? finalVal : null,
-    }))
+    // not_applicable has no error bar, even if the slot holds a number
+    const hasDispersion = row.dispersion_type?.trim() !== NOT_APPLICABLE_DISPERSION_ID
+
+    return points.map(({ year, value: status, model: gamm, dispersion: rawDispersion }) => {
+      const dispersion = hasDispersion && status !== null ? rawDispersion : null
+      // a range gives the bar ends as written; one number is drawn symmetric, value ± d
+      const [dispersionLow, dispersionHigh] = Array.isArray(dispersion)
+        ? dispersion
+        : dispersion !== null && status !== null
+          ? [status - dispersion, status + dispersion]
+          : [null, null]
+      return {
+        year,
+        status,
+        gamm,
+        dispersion,
+        dispersionLow,
+        dispersionHigh,
+        category: status !== null ? getCategory(status, row, inverse) : null,
+        trend: year === firstYear ? initialVal : year === lastYear ? finalVal : null,
+      }
+    })
   }, [row, inverse])
 
   // The x axis only has the years with data, so the shaded area runs from the first to the last
@@ -167,14 +253,25 @@ function ReportEnvironmentMigramarGraph({
     ? [baselineDataYears[0], baselineDataYears.at(-1)!]
     : null
 
+  const { start, end } = useSelector(selectTimeRange)
+  const startYear = new Date(start).getUTCFullYear()
+  // end is exclusive: a range ending on Jan 1st does not include that year
+  const endYear = new Date(new Date(end).getTime() - 1).getUTCFullYear()
+  const isInTimeRange = (year: number) => year >= startYear && year <= endYear
+  const timeRangeYears = data.map((p) => p.year).filter(isInTimeRange)
+
   // a data row can override the indicator's default y-axis title
   const yAxisLabel =
     getMigramarText(row, 'y_axis', i18n.language) ||
     getMigramarText(indicator, 'y_axis', i18n.language)
 
   const hasCategories = data.some((p) => p.category !== null)
+  // the value the area is coloured by in the map
+  const mapValue = getMigramarRowValue(row, endYear, inverse)
+  const hasModelLine = data.some((p) => p.gamm !== null)
   const modelSummary = getMigramarModelSummary(row)
-  const comments = row.Comments?.trim()
+  const comments = row.description?.trim()
+  const modelLabel = getMigramarText(model, 'label', i18n.language) || model?.id
   const summaryItems = modelSummary
     ? [
         { label: t((t) => t.analysis.migramar.pValue), value: modelSummary.pValue },
@@ -209,7 +306,26 @@ function ReportEnvironmentMigramarGraph({
             stroke="var(--color-terthiary-blue)"
             strokeOpacity={0.3}
           />
-          <XAxis dataKey="year" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+          <XAxis
+            dataKey="year"
+            tick={({ className, ...props }) =>
+              isInTimeRange(props.payload.value) ? (
+                <Text
+                  {...props}
+                  className={`${className} custom-tick-fill`}
+                  style={{ fill: 'var(--color-primary-blue)' }}
+                >
+                  {props.payload.value}
+                </Text>
+              ) : (
+                <Text {...props} className={className}>
+                  {props.payload.value}
+                </Text>
+              )
+            }
+            tickLine={false}
+            axisLine={false}
+          />
           <YAxis
             tick={{ fontSize: 11 }}
             tickFormatter={(value: number) => String(parseFloat(value.toFixed(2)))}
@@ -241,7 +357,9 @@ function ReportEnvironmentMigramarGraph({
                 : undefined
             }
           />
-          <Tooltip content={<CustomTooltip dispersionLabel={dispersionLabel} />} />
+          <Tooltip
+            content={<CustomTooltip dispersionLabel={dispersionLabel} modelLabel={modelLabel} />}
+          />
           {(['dispersionLow', 'dispersionHigh'] as const).map((dataKey) => (
             <Line
               key={dataKey}
@@ -315,6 +433,14 @@ function ReportEnvironmentMigramarGraph({
             isAnimationActive={false}
             connectNulls={true}
           />
+          {timeRangeYears.length > 0 && (
+            <ReferenceArea
+              x1={timeRangeYears[0]}
+              x2={timeRangeYears.at(-1)}
+              ifOverflow="visible"
+              shape={<TimeRangeBar yearsCount={data.length} />}
+            />
+          )}
         </LineChart>
       </ResponsiveContainer>
       {(baselineYears || hasCategories) && (
@@ -334,37 +460,57 @@ function ReportEnvironmentMigramarGraph({
             ))}
         </div>
       )}
-      {modelName && (
-        <p className={styles.migramarModel}>
-          {t((t) => t.analysis.migramar.model)}: {modelName}
-          {(modelDescription || modelSummary) && (
-            <span className={styles.migramarLabelInfo}>
-              <IconButton
-                icon="info"
-                size="tiny"
-                tooltipPlacement="top"
-                tooltip={
-                  <div className={styles.migramarModelTooltip}>
-                    {modelDescription && <p>{modelDescription}</p>}
-                    {modelSummary && (
-                      <dl>
-                        {summaryItems.map(
-                          ({ label, value }) =>
-                            value !== null && (
-                              <Fragment key={label}>
-                                <dt>{label}</dt>
-                                <dd>{value}</dd>
-                              </Fragment>
-                            )
-                        )}
-                      </dl>
-                    )}
-                  </div>
-                }
-              />
-            </span>
-          )}
+      {mapValue?.category && (
+        <p className={cx(styles.migramarLegendNote, 'print-hidden')}>
+          {t((t) => t.analysis.migramar.mapColorYear, { year: mapValue.year })}
         </p>
+      )}
+      {models.length > 0 && (
+        <div className={styles.migramarModels}>
+          <label>{t((t) => t.analysis.migramar.model, { count: models.length })}</label>
+          {models.map((model) => {
+            const description = getMigramarText(model, 'description', i18n.language)
+            return (
+              <div key={model.id}>
+                <div className={styles.migramarModel}>
+                  {model.id === OBSERVED_ANALYSIS_ID ? (
+                    <ObservedLineIcon />
+                  ) : (
+                    hasModelLine && <ModelLineIcon />
+                  )}
+                  {getMigramarText(model, 'label', i18n.language) || model.id}
+                  {description && (
+                    <span className={cx(styles.migramarLabelInfo, 'print-hidden')}>
+                      <IconButton
+                        icon="info"
+                        size="tiny"
+                        tooltip={description}
+                        tooltipPlacement="top"
+                      />
+                    </span>
+                  )}
+                </div>
+                {/* there are no tooltips in print and screenshots */}
+                {description && (
+                  <p className={cx(styles.migramarModelDescription, 'print-only')}>{description}</p>
+                )}
+              </div>
+            )
+          })}
+          {modelSummary && (
+            <dl>
+              {summaryItems.map(
+                ({ label, value }) =>
+                  value !== null && (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  )
+              )}
+            </dl>
+          )}
+        </div>
       )}
       {comments && (
         <p className={styles.migramarModel}>
