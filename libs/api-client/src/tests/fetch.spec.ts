@@ -23,8 +23,9 @@ describe('GFW_API_CLASS', () => {
         expect.objectContaining({
           method: 'GET',
           headers: expect.objectContaining({
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer ',
+            // header names come out lowercase; fetch trims "Bearer " anyway
+            'content-type': 'application/json',
+            authorization: 'Bearer',
           }),
         })
       )
@@ -259,7 +260,7 @@ describe('GFW_API_CLASS', () => {
             })
           )
         }
-        if (options.headers.Authorization === 'Bearer old-token') {
+        if (options.headers.authorization === 'Bearer old-token') {
           return new Promise((resolve) => {
             pendingAuthErrors.push(resolve)
           })
@@ -285,7 +286,7 @@ describe('GFW_API_CLASS', () => {
         String(url).includes('/auth/tokens/reload')
       )
       const retriedCalls = fetchMock.mock.calls.filter(([, options]) => {
-        return options.headers.Authorization === 'Bearer new-token'
+        return options.headers.authorization === 'Bearer new-token'
       })
       expect(refreshCalls).toHaveLength(1)
       expect(retriedCalls).toHaveLength(2)

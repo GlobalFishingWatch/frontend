@@ -60,7 +60,6 @@ function ReportVectorGraphTooltip(
       }
       const dateIndex = findFourwingsValueIndexByTimestamp({
         interval: timeChunkInterval || 'DAY',
-        tileStartFrame: f.properties.tileStartFrame ?? 0,
         startOffset: f.properties.startOffsets?.[0] ?? 0,
         valuesLength: f.properties.velocities?.length ?? 0,
         timestamp: hoveredTime,

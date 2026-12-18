@@ -145,10 +145,6 @@ function getDatasetSchemaItem(dataset: Dataset, filter: string) {
   return flatFilters.find((f) => f.id === filter)
 }
 
-function isFilterableDataviewInstanceGenerator(dataviewInstance: UrlDataviewInstance) {
-  return FILTERABLE_GENERATORS.some((generator) => generator === dataviewInstance.config?.type)
-}
-
 /**
  * Detects newly instanciated dataviews in workspaceDataviewInstances
  * @param workspaceDataviewInstances
@@ -156,7 +152,7 @@ function isFilterableDataviewInstanceGenerator(dataviewInstance: UrlDataviewInst
  * @returns
  */
 export const mergeWorkspaceUrlDataviewInstances = (
-  workspaceDataviewInstances: DataviewInstance<any>[],
+  workspaceDataviewInstances: UrlDataviewInstance[] | undefined,
   urlDataviewInstances: UrlDataviewInstance[]
 ): UrlDataviewInstance[] | undefined => {
   // Split url dataviews by new or just overwriting the workspace to easily grab them later
@@ -165,7 +161,7 @@ export const mergeWorkspaceUrlDataviewInstances = (
   >(
     (acc, urlDataview) => {
       const isInWorkspace = workspaceDataviewInstances?.some(
-        (dataviewInstance) => dataviewInstance.id === urlDataview?.id
+        (dataviewInstance) => dataviewInstance.id === urlDataview.id
       )
       if (isInWorkspace) {
         acc.workspace.push(urlDataview)
@@ -409,58 +405,58 @@ export function getDataviewFilters(dataview: UrlDataviewInstance): DataviewDatas
 }
 
 export function getDataviewSqlFiltersResolved(dataview: DataviewInstance | UrlDataviewInstance) {
-  const datasetsConfigFilters = (dataview.datasetsConfig || [])?.reduce(
+  const datasetsConfigFilters = (dataview.datasetsConfig || []).reduce(
     (acc, datasetConfig) => {
       return { ...acc, ...(datasetConfig.filters || {}) }
     },
     {} as Record<string, any>
   )
   const filters = { ...datasetsConfigFilters, ...(dataview.config?.filters || {}) }
-  const sqlFilters = Object.keys(filters)
+  const isUserDataset = dataview.category === DataviewCategory.User
+  const sqlFilters: string[] = Object.keys(filters)
     .filter((key) => key !== 'vessel-groups')
     .flatMap((filterKey) => {
-      if (!filters[filterKey]) return []
-      const filterValues = Array.isArray(filters[filterKey])
-        ? filters[filterKey]
-        : [filters[filterKey]]
+      const filterValue = filters[filterKey]
+      const filterValues: any[] = Array.isArray(filterValue)
+        ? filterValue
+        : filterValue
+          ? [filterValue]
+          : []
+      // Nothing selected, nothing to filter: `IN ()` is not valid SQL
+      if (!filterValues.length) return []
 
       const dataset = dataview.datasets?.find(
         (d) => getDatasetSchemaItem(d, filterKey) !== undefined
       )
       const datasetSchema = getDatasetSchemaItem(dataset as Dataset, filterKey)
-      const isUserDataset = dataview.category === DataviewCategory.User
       const queryFilterKey =
         // User context layers requires wrapping the filter key with double quotes
         filterKey.includes('_') && isUserDataset ? `"${filterKey}"` : filterKey
-      if (datasetSchema && datasetSchema.type === 'range') {
-        const minPossible = Number(datasetSchema?.enum?.[0])
+      if (datasetSchema?.type === 'range') {
+        const possible = datasetSchema.enum ?? []
         const minSelected = Number(filterValues[0])
-        const minValue = isUserDataset ? `'${minSelected}'` : minSelected
-        const maxPossible = Number(datasetSchema?.enum?.[datasetSchema.enum.length - 1])
         const maxSelected = Number(filterValues[filterValues.length - 1])
-        const maxValue = isUserDataset ? `'${maxSelected}'` : maxSelected
-        if (minSelected !== minPossible && maxSelected !== maxPossible) {
-          return `${queryFilterKey} >= ${minValue} AND ${queryFilterKey} <= ${maxValue}`
-        }
-        if (minSelected !== minPossible) {
-          return `${queryFilterKey} >= ${minValue}`
-        }
-        if (maxSelected !== maxPossible) {
-          return `${queryFilterKey} <= ${maxValue}`
-        }
+        const bound = (operator: string, value: number) =>
+          `${queryFilterKey} ${operator} ${isUserDataset ? `'${value}'` : value}`
         // Full range selected, nothing to filter
-        return []
+        return [
+          ...(minSelected !== Number(possible[0]) ? [bound('>=', minSelected)] : []),
+          ...(maxSelected !== Number(possible[possible.length - 1])
+            ? [bound('<=', maxSelected)]
+            : []),
+        ]
       }
 
       const filterOperator = dataview.config?.filterOperators?.[filterKey] || INCLUDE_FILTER_ID
       const hasNumericFilterValues =
-        datasetSchema?.type !== 'string' && filterValues.every((v: any) => isNumeric(v))
-      if (hasNumericFilterValues && datasetSchema?.type === 'number' && datasetSchema?.operation) {
+        datasetSchema?.type !== 'string' && filterValues.every((v) => isNumeric(v))
+      if (hasNumericFilterValues && datasetSchema?.type === 'number' && datasetSchema.operation) {
         const operator = getOperationOperator(datasetSchema.operation)
         return `${queryFilterKey} ${operator} ${filterValues[0]}`
       }
+      // Standard SQL string literals: a quote inside the value is doubled
       const query = `${queryFilterKey} ${FILTER_OPERATOR_SQL[filterOperator]} (${filterValues
-        .map((f: string) => (hasNumericFilterValues ? `${f}` : `'${f}'`))
+        .map((f) => (hasNumericFilterValues ? `${f}` : `'${String(f).replaceAll("'", "''")}'`))
         .join(', ')})`
       if (filterOperator === EXCLUDE_FILTER_ID) {
         // workaround as bigquery exludes null values
@@ -480,8 +476,13 @@ export function getDataviewSqlFiltersResolved(dataview: DataviewInstance | UrlDa
   return sqlFilters.length ? sqlFilters.join(' AND ') : ''
 }
 
+/** The ids a `vessel-groups` filter selects: a non-empty string is one id */
+function getVesselGroupIds(filter: string | string[] | undefined): string[] {
+  return typeof filter === 'string' ? (filter ? [filter] : []) : filter || []
+}
+
 export function getDataviewVesselGroupId(dataview: UrlDataviewInstance): string | undefined {
-  return dataview.config?.filters?.['vessel-groups']?.[0]
+  return getVesselGroupIds(dataview.config?.filters?.['vessel-groups'])[0]
 }
 
 export function getDataviewVesselGroup(
@@ -505,151 +506,131 @@ export function resolveDataviews(
   dataviews: Dataview[],
   datasets: Dataset[],
   vesselGroups: VesselGroup[]
-) {
-  let dataviewInstancesResolved: UrlDataviewInstance[] = dataviewInstances.flatMap(
-    (dataviewInstance) => {
-      if (!dataviewInstance || !dataviewInstance.id || dataviewInstance?.deleted) {
-        return []
-      }
-      const dataview = dataviews?.find((dataview) => {
-        return (
-          dataview.slug === dataviewInstance.dataviewId ||
-          // We need to parse the dataviewId as a string because now it is always a string to support slugs
-          dataview.id === parseInt(dataviewInstance.dataviewId as string, 10)
-        )
-      })
-      if (!dataview) {
-        console.warn(
-          `DataviewInstance id: ${dataviewInstance.id} doesn't have a valid dataview (${dataviewInstance.dataviewId})`
-        )
-        return []
-      }
-      const config = {
-        ...(dataview.config || {}),
-        ...(dataviewInstance.config || {}),
-        filters: {
-          ...(dataview.config?.filters || {}),
-          ...(dataviewInstance.config?.filters || {}),
-        },
-      }
-      config.visible = config?.visible ?? true
-      // Ensure the datasetConfig is defined in the base template dataview
-      const datasetsConfig =
-        dataview.datasetsConfig && dataview.datasetsConfig.length > 0
-          ? dataview.datasetsConfig?.map((datasetConfig) => {
-              const instanceDatasetConfig = dataviewInstance.datasetsConfig?.find(
-                (instanceDatasetConfig) => {
-                  if (datasetConfig.endpoint === EndpointId.Events) {
-                    // As the events could have multiple datasets we also have to validate this
-                    // which also enforces to set the datasetConfig in the dataviewInstance used
-                    const hasEndpointMatch =
-                      datasetConfig.endpoint === instanceDatasetConfig.endpoint
-                    const hasExactDatasetMatch =
-                      datasetConfig.datasetId === instanceDatasetConfig.datasetId
-                    // needs support for lecacy pinned vessels
-                    const hasDifferentDatasetVersionMatch =
-                      removeDatasetVersion(datasetConfig.datasetId) ===
-                      removeDatasetVersion(instanceDatasetConfig.datasetId)
-                    return (
-                      hasEndpointMatch && (hasExactDatasetMatch || hasDifferentDatasetVersionMatch)
-                    )
-                  }
-                  return datasetConfig.endpoint === instanceDatasetConfig.endpoint
-                }
-              )
-
-              if (!instanceDatasetConfig) {
-                const deprecatedDatasetConfigMigrationId =
-                  dataviewInstance.datasetsConfigMigration?.[datasetConfig?.datasetId]
-                return {
-                  ...datasetConfig,
-                  ...(deprecatedDatasetConfigMigrationId && {
-                    datasetId: deprecatedDatasetConfigMigrationId,
-                  }),
-                  query:
-                    datasetConfig.endpoint === EndpointId.Events
-                      ? [...(datasetConfig.query || [])].map((query) => {
-                          // Makes the trick to fix pinned vessels with a dataset version that doesn't match the same name
-                          // eg: public-global-port-visits-c2 => public-global-port-visits-events:v3.0
-                          if (query.id === 'vessels' && !query.value) {
-                            const vesselId = getVesselIdFromInstanceId(dataviewInstance.id)
-                            const value = [vesselId, ...(dataview.config.relatedVesselIds || [])]
-                            return { ...query, value }
-                          }
-                          return query
-                        })
-                      : datasetConfig.query,
-                }
-              }
-              // using the instance query and params first as the uniqBy from es-toolkit doc says:
-              // the order of result values is determined by the order they occur in the array
-              // so the result will be overriding the default dataview config
-
-              const deprecatedDatasetConfigMigrationId =
-                dataviewInstance.datasetsConfigMigration?.[instanceDatasetConfig?.datasetId]
-              return {
-                ...datasetConfig,
-                ...instanceDatasetConfig,
-                ...(deprecatedDatasetConfigMigrationId && {
-                  datasetId: deprecatedDatasetConfigMigrationId,
-                }),
-                query: uniqBy(
-                  [...(instanceDatasetConfig.query || []), ...(datasetConfig.query || [])],
-                  (q) => q.id
-                ),
-                params: uniqBy(
-                  [...(instanceDatasetConfig.params || []), ...(datasetConfig.params || [])],
-                  (p) => p.id
-                ),
-              }
-            })
-          : dataviewInstance.datasetsConfig || []
-
-      const dataviewDatasets: Dataset[] = datasetsConfig.flatMap((datasetConfig) => {
-        const dataset = datasets.find((dataset) => dataset.id === datasetConfig.datasetId)
-        return dataset || []
-      })
-
-      const vesselGroup = getDataviewVesselGroup(dataviewInstance, vesselGroups)
-
-      const resolvedDataview = {
-        ...dataview,
-        // Supports overriding the category so we can easily move user layers to context section
-        category: dataviewInstance.category || dataview.category,
-        id: dataviewInstance.id,
-        dataviewId: dataview.slug,
-        config,
-        datasets: dataviewDatasets,
-        vesselGroup,
-        origin: dataviewInstance.origin,
-        datasetsConfig,
-      }
-      return resolvedDataview
+): UrlDataviewInstance[] {
+  return dataviewInstances.flatMap((dataviewInstance): UrlDataviewInstance[] => {
+    if (!dataviewInstance || !dataviewInstance.id || dataviewInstance.deleted) {
+      return []
     }
-  )
-
-  // resolved array filters to url filters
-  dataviewInstancesResolved = dataviewInstancesResolved.map((dataviewInstance) => {
-    if (dataviewInstance.config && isFilterableDataviewInstanceGenerator(dataviewInstance)) {
-      const { filters } = dataviewInstance.config
-      if (filters) {
-        dataviewInstance.config.filter = getDataviewSqlFiltersResolved(dataviewInstance)
-        const vesselGroupFilters =
-          typeof filters['vessel-groups'] === 'string' && filters['vessel-groups'] !== ''
-            ? [filters['vessel-groups']]
-            : filters['vessel-groups']
-        if (vesselGroupFilters?.length) {
-          const vesselGroupsOperator = dataviewInstance.config?.filterOperators?.['vessel-groups']
-          const vesselGroupPrefix = vesselGroupsOperator === EXCLUDE_FILTER_ID ? '!' : ''
-          dataviewInstance.config['vessel-groups'] = vesselGroupFilters
-            .map((f: string) => `${vesselGroupPrefix}${f}`)
-            .join(',')
-        }
-      }
-      return dataviewInstance
+    const { dataviewId } = dataviewInstance
+    // dataviewId is a slug or the template id, as a string or a number
+    const dataview =
+      dataviewId !== undefined &&
+      dataviews.find(
+        (dataview) => dataview.slug === dataviewId || `${dataview.id}` === `${dataviewId}`
+      )
+    if (!dataview) {
+      console.warn(
+        `DataviewInstance id: ${dataviewInstance.id} doesn't have a valid dataview (${dataviewId})`
+      )
+      return []
     }
-    return dataviewInstance
+    const config = {
+      ...dataview.config,
+      ...dataviewInstance.config,
+      filters: {
+        ...dataview.config?.filters,
+        ...dataviewInstance.config?.filters,
+      },
+    }
+    config.visible = config.visible ?? true
+    // Ensure the datasetConfig is defined in the base template dataview
+    const datasetsConfig = dataview.datasetsConfig?.length
+      ? dataview.datasetsConfig.map((datasetConfig) => {
+          const instanceDatasetConfig = dataviewInstance.datasetsConfig?.find(
+            (instanceDatasetConfig) => {
+              if (datasetConfig.endpoint === EndpointId.Events) {
+                // As the events could have multiple datasets we also have to validate this
+                // which also enforces to set the datasetConfig in the dataviewInstance used
+                const hasEndpointMatch = datasetConfig.endpoint === instanceDatasetConfig.endpoint
+                const hasExactDatasetMatch =
+                  datasetConfig.datasetId === instanceDatasetConfig.datasetId
+                // needs support for lecacy pinned vessels
+                const hasDifferentDatasetVersionMatch =
+                  removeDatasetVersion(datasetConfig.datasetId) ===
+                  removeDatasetVersion(instanceDatasetConfig.datasetId)
+                return hasEndpointMatch && (hasExactDatasetMatch || hasDifferentDatasetVersionMatch)
+              }
+              return datasetConfig.endpoint === instanceDatasetConfig.endpoint
+            }
+          )
+
+          if (!instanceDatasetConfig) {
+            const deprecatedDatasetConfigMigrationId =
+              dataviewInstance.datasetsConfigMigration?.[datasetConfig.datasetId]
+            return {
+              ...datasetConfig,
+              ...(deprecatedDatasetConfigMigrationId && {
+                datasetId: deprecatedDatasetConfigMigrationId,
+              }),
+              query:
+                datasetConfig.endpoint === EndpointId.Events
+                  ? (datasetConfig.query || []).map((query) => {
+                      // Makes the trick to fix pinned vessels with a dataset version that doesn't match the same name
+                      // eg: public-global-port-visits-c2 => public-global-port-visits-events:v3.0
+                      if (query.id === 'vessels' && !query.value) {
+                        const vesselId = getVesselIdFromInstanceId(dataviewInstance.id)
+                        const value = [vesselId, ...(config.relatedVesselIds || [])]
+                        return { ...query, value }
+                      }
+                      return query
+                    })
+                  : datasetConfig.query,
+            }
+          }
+          // using the instance query and params first as the uniqBy from es-toolkit doc says:
+          // the order of result values is determined by the order they occur in the array
+          // so the result will be overriding the default dataview config
+          const deprecatedDatasetConfigMigrationId =
+            dataviewInstance.datasetsConfigMigration?.[instanceDatasetConfig.datasetId]
+          return {
+            ...datasetConfig,
+            ...instanceDatasetConfig,
+            ...(deprecatedDatasetConfigMigrationId && {
+              datasetId: deprecatedDatasetConfigMigrationId,
+            }),
+            query: uniqBy(
+              [...(instanceDatasetConfig.query || []), ...(datasetConfig.query || [])],
+              (q) => q.id
+            ),
+            params: uniqBy(
+              [...(instanceDatasetConfig.params || []), ...(datasetConfig.params || [])],
+              (p) => p.id
+            ),
+          }
+        })
+      : dataviewInstance.datasetsConfig || []
+
+    const dataviewDatasets: Dataset[] = datasetsConfig.flatMap((datasetConfig) => {
+      const dataset = datasets.find((dataset) => dataset.id === datasetConfig.datasetId)
+      return dataset || []
+    })
+
+    const vesselGroupIds = getVesselGroupIds(config.filters['vessel-groups'])
+
+    const resolvedDataview = {
+      ...dataview,
+      // Supports overriding the category so we can easily move user layers to context section
+      category: dataviewInstance.category || dataview.category,
+      id: dataviewInstance.id,
+      dataviewId: dataview.slug,
+      config,
+      datasets: dataviewDatasets,
+      vesselGroup: vesselGroups.find(({ id }) => id === vesselGroupIds[0]),
+      origin: dataviewInstance.origin,
+      datasetsConfig,
+    }
+
+    // resolved array filters to url filters
+    if (FILTERABLE_GENERATORS.some((generator) => generator === config.type)) {
+      config.filter = getDataviewSqlFiltersResolved(resolvedDataview)
+      if (vesselGroupIds.length) {
+        const prefix = config.filterOperators?.['vessel-groups'] === EXCLUDE_FILTER_ID ? '!' : ''
+        // DataviewConfig types 'vessel-groups' as string[], but the API takes the joined ids
+        ;(config as Record<string, unknown>)['vessel-groups'] = vesselGroupIds
+          .map((id) => `${prefix}${id}`)
+          .join(',')
+      }
+    }
+    return [resolvedDataview]
   })
-
-  return dataviewInstancesResolved
 }

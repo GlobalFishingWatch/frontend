@@ -25,7 +25,14 @@ export type BaseUrlWorkspace = {
   zoom?: number
   start?: string
   end?: string
+  /** Repairs parseWorkspace made to the URL; never written back by stringifyWorkspace */
+  urlIssues?: UrlIssue[]
 }
+
+export type UrlIssueReason = 'not-a-number' | 'not-a-list' | 'invalid-item'
+/** One repair: `param` is the full key path, with the URL index of a list item (`mapRulers[1].id`) */
+export type UrlIssue = { param: string; reason: UrlIssueReason }
+type Report = (path: string, reason: UrlIssueReason) => void
 
 const PARAMS_TO_ABBREVIATED = {
   activityVisualizationMode: 'aVM',
@@ -119,19 +126,99 @@ if (hasParamToBeAbbreviatedDuplicated()) {
 
 const TOKEN_PREFIX = '~'
 export const TOKEN_REGEX = /~(\d+)/
+const TOKEN_VALUE_REGEX = /^~(\d+)$/
+/** The strings the decoder reads as keywords when written as they are */
+const KEYWORD_STRINGS = ['true', 'false', 'null']
+/** As long as a dataset id: a `tk` entry costs ~11 characters, so a shorter value used twice makes the URL longer */
+const MIN_TOKEN_LENGTH = 20
+const NUMBER_TEXT_REGEX = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i
+/** An integer field never truncates: `2.5` or `1e+21` is not a page or an id */
+const INTEGER_TEXT_REGEX = /^-?\d+$/
 
-const parseIntNumber = (value: any) => (typeof value === 'string' ? parseInt(value) : value)
+type NumberKind = 'float' | 'integer'
+type NumberParams = { value: unknown; path: string; report: Report; kind?: NumberKind }
 
-// A truncated or hand-edited URL can carry a stray `%`, on which decodeURIComponent throws
-// URIError. Parsing runs in the router's parseSearch, so an unguarded throw is an SSR 500 —
-// keep the raw value instead. The `decoder` below already does this for every other param.
-const safeDecodeURIComponent = (value: any) => {
-  if (typeof value !== 'string') return value
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
+/**
+ * A number field: the decimal text `String(n)` writes for a finite number. null and undefined
+ * are kept; anything else is left out (undefined) and reported, so the app can show the link
+ * is invalid instead of carrying NaN.
+ */
+const toNumber = ({ value, path, report, kind = 'float' }: NumberParams) => {
+  if (value === null || value === undefined || typeof value === 'number') return value
+  const textRegex = kind === 'integer' ? INTEGER_TEXT_REGEX : NUMBER_TEXT_REGEX
+  if (typeof value === 'string' && textRegex.test(value) && Number.isFinite(Number(value)))
+    return Number(value)
+  report(path, 'not-a-number')
+  return undefined
+}
+
+/** A list of numbers is only meaningful whole: one bad item leaves the list out */
+const toNumbers = ({ value, path, report }: Omit<NumberParams, 'kind'>) => {
+  if (value === null || value === undefined) return value
+  if (!Array.isArray(value)) {
+    report(path, 'not-a-number')
+    return undefined
   }
+  let valid = true
+  const numbers = value.map((item, i) => {
+    const itemPath = `${path}[${i}]`
+    const number = item === null ? undefined : toNumber({ value: item, path: itemPath, report })
+    if (item === null) report(itemPath, 'not-a-number')
+    if (number === undefined) valid = false
+    return number
+  })
+  return valid ? numbers : undefined
+}
+
+/** Sets `key` to `value`, or removes it when the value was left out */
+const assign = (target: Dictionary<any>, key: string, value: unknown) => {
+  if (value === undefined) delete target[key]
+  else target[key] = value
+}
+
+type NumberFieldsParams = {
+  obj: Dictionary<any>
+  /** each number field of `obj`, with its kind */
+  fields: Record<string, NumberKind>
+  path: string
+  report: Report
+}
+
+/**
+ * Reads the number fields of `obj`. A field that is absent stays absent, and one that is
+ * `undefined` stays `undefined`: `key=undefined` is how a URL removes a value.
+ */
+const withNumbers = ({ obj, fields, path, report }: NumberFieldsParams) => {
+  const out = { ...obj }
+  for (const [key, kind] of Object.entries(fields)) {
+    if (obj[key] !== undefined) {
+      assign(out, key, toNumber({ value: obj[key], path: `${path}.${key}`, report, kind }))
+    }
+  }
+  return out
+}
+
+const isItem = (value: unknown): value is Dictionary<any> =>
+  isObject(value) && !Array.isArray(value)
+
+/** A list param: a value that is not a list reads as [], an item that is not an object is dropped */
+const parseList = (
+  value: unknown,
+  report: Report,
+  parseItem: (item: Dictionary<any>, path: string) => unknown
+) => {
+  if (!Array.isArray(value)) {
+    report('', 'not-a-list')
+    return []
+  }
+  return value.flatMap((item, i) => {
+    const parsed = isItem(item) ? parseItem(item, `[${i}]`) : undefined
+    if (parsed === undefined) {
+      report(`[${i}]`, 'invalid-item')
+      return []
+    }
+    return [parsed]
+  })
 }
 
 export const parseLegacyDataviewInstanceConfig = (
@@ -141,14 +228,14 @@ export const parseLegacyDataviewInstanceConfig = (
     ...dataviewInstance,
     config: {
       ...dataviewInstance.config,
-      ...(Array.isArray(dataviewInstance?.config?.datasets) && {
+      ...(Array.isArray(dataviewInstance.config?.datasets) && {
         datasets: dataviewInstance.config.datasets.map(runDatasetMigrations),
       }),
-      ...(dataviewInstance?.config?.info && {
-        info: runDatasetMigrations(dataviewInstance?.config?.info),
+      ...(dataviewInstance.config?.info && {
+        info: runDatasetMigrations(dataviewInstance.config.info),
       }),
-      ...(Array.isArray(dataviewInstance?.config?.events) && {
-        events: dataviewInstance?.config?.events.map((d) => migrateEventsLegacyDatasets(d)),
+      ...(Array.isArray(dataviewInstance.config?.events) && {
+        events: dataviewInstance.config.events.map((d) => migrateEventsLegacyDatasets(d)),
       }),
     },
     ...(Array.isArray(dataviewInstance.datasetsConfig) && {
@@ -161,108 +248,100 @@ export const parseLegacyDataviewInstanceConfig = (
   }
 }
 
-const parseDataviewInstance = (dataview: UrlDataviewInstance) => {
+const parseDataviewInstance = (dataview: UrlDataviewInstance, path: string, report: Report) => {
   const dataviewId = dataview.dataviewId?.toString()
-  const breaks = dataview.config?.breaks?.map((b: any) => parseFloat(b))
-  const vesselGroups = dataview.config?.filters?.['vessel-groups'] as string | string[] | undefined
-  // Legacy workspaces supported multiple vessel groups but this is not supported anymore so we pick the first one
-  const vesselGroup = Array.isArray(vesselGroups) ? vesselGroups[0] : vesselGroups
   const config = { ...dataview.config }
-  if (breaks) {
-    config.breaks = breaks
-  }
-  if (dataview.config?.color !== undefined) {
-    config.color = safeDecodeURIComponent(dataview.config?.color)
-  }
-  if (Array.isArray(dataview.config?.datasets)) {
-    config.datasets = dataview.config?.datasets.map((datasetId) =>
-      safeDecodeURIComponent(datasetId)
+  const at = `${path}.config`
+  const parsedConfig = withNumbers({
+    obj: config,
+    fields: {
+      maxVisibleValue: 'float',
+      minVisibleValue: 'float',
+      gapSegmentThreshold: 'float',
+      thickness: 'integer',
+    },
+    path: at,
+    report,
+  })
+  if (config.breaks !== undefined) {
+    assign(
+      parsedConfig,
+      'breaks',
+      toNumbers({ value: config.breaks, path: `${at}.breaks`, report })
     )
-  }
-  if (dataview.config?.maxVisibleValue !== undefined) {
-    config.maxVisibleValue = parseFloat(dataview.config?.maxVisibleValue as any)
-  }
-  if (dataview.config?.minVisibleValue !== undefined) {
-    config.minVisibleValue = parseFloat(dataview.config?.minVisibleValue as any)
-  }
-  if (dataview.config?.thickness !== undefined) {
-    config.thickness = parseInt(dataview.config?.thickness as any)
-  }
-  if (dataview.config?.gapSegmentThreshold !== undefined) {
-    config.gapSegmentThreshold = parseFloat(dataview.config?.gapSegmentThreshold as any)
-  }
-  if (vesselGroup) {
-    if (!config.filters) {
-      config.filters = {}
-    }
-    config.filters['vessel-groups'] = [vesselGroup]
   }
   return parseLegacyDataviewInstanceConfig({
     ...dataview,
     ...(dataviewId && { dataviewId }),
-    config,
+    config: parsedConfig,
   })
 }
 
-const BASE_URL_TO_OBJECT_TRANSFORMATION: Record<string, (value: any) => any> = {
-  start: (start) => safeDecodeURIComponent(start),
-  end: (end) => safeDecodeURIComponent(end),
-  latitude: (latitude) => parseFloat(latitude),
-  longitude: (longitude) => parseFloat(longitude),
-  zoom: (zoom) => parseFloat(zoom),
-  reportVesselPage: parseIntNumber,
-  reportResultsPerPage: parseIntNumber,
-  reportEventsPortsPage: parseIntNumber,
-  vGRVesselPage: parseIntNumber,
-  vGRVesselsResultsPerPage: parseIntNumber,
-  vGREventsVesselPage: parseIntNumber,
-  vGREventsResultsPerPage: parseIntNumber,
-  vesselIdentityIndex: (index) => parseInt(index),
-  reportTimeComparison: (reportTimeComparison = {}) => ({
-    ...reportTimeComparison,
-    duration: parseInt(reportTimeComparison.duration),
-  }),
-  mapRulers: (rulers: { id: string }[]) => {
-    return (Array.isArray(rulers) ? rulers : [])
-      .filter((ruler) => ruler && typeof ruler === 'object')
-      .map((ruler) => ({ ...ruler, id: parseIntNumber(ruler.id) }))
-  },
-  mapAnnotations: (annotations: any[]) => {
-    return (Array.isArray(annotations) ? annotations : []).filter(
-      (annotation) => annotation && typeof annotation === 'object'
-    )
-  },
-  reportAreaBounds: (reportAreaBounds: string[]) =>
-    reportAreaBounds?.map((bound: string) => parseFloat(bound)),
-  clickedCoordinates: (clickedCoordinates: string[]) =>
-    clickedCoordinates?.map((coordinate: string) => parseFloat(coordinate)),
-  mapDrawing: (drawing: boolean | string) => {
-    if (drawing === true || drawing === 'true') {
-      return 'polygons'
-    }
-    return drawing
-  },
-  dataviewInstances: (dataviewInstances: AnyDataviewInstance[]) => {
-    const instances = Array.isArray(dataviewInstances)
-      ? dataviewInstances
-      : isObject(dataviewInstances)
-        ? (Object.values(dataviewInstances) as AnyDataviewInstance[])
-        : []
-    return instances.flatMap((dv) => {
-      if (!isObject(dv)) {
-        return []
-      }
+type Transformation = (value: any, report: Report) => any
+
+const toInt: Transformation = (value, report) =>
+  toNumber({ value, path: '', report, kind: 'integer' })
+const toFloat: Transformation = (value, report) => toNumber({ value, path: '', report })
+const COORDINATES: Record<string, NumberKind> = { latitude: 'float', longitude: 'float' }
+const toCoordinates = (point: unknown, path: string, report: Report) =>
+  isItem(point) ? withNumbers({ obj: point, fields: COORDINATES, path, report }) : point
+
+const BASE_URL_TO_OBJECT_TRANSFORMATION: Record<string, Transformation> = {
+  latitude: toFloat,
+  longitude: toFloat,
+  zoom: toFloat,
+  reportVesselPage: toInt,
+  reportResultsPerPage: toInt,
+  reportEventsPortsPage: toInt,
+  vGRVesselPage: toInt,
+  vGRVesselsResultsPerPage: toInt,
+  vGREventsVesselPage: toInt,
+  vGREventsResultsPerPage: toInt,
+  vesselIdentityIndex: toInt,
+  reportTimeComparison: (reportTimeComparison, report) =>
+    isItem(reportTimeComparison)
+      ? withNumbers({
+          obj: reportTimeComparison,
+          fields: { duration: 'integer' },
+          path: '',
+          report,
+        })
+      : reportTimeComparison,
+  mapRulers: (rulers, report) =>
+    parseList(rulers, report, (ruler, path) => {
+      const parsed = withNumbers({ obj: ruler, fields: { id: 'integer' }, path, report })
+      if ('start' in parsed) parsed.start = toCoordinates(parsed.start, `${path}.start`, report)
+      if ('end' in parsed) parsed.end = toCoordinates(parsed.end, `${path}.end`, report)
+      return parsed
+    }),
+  mapAnnotations: (annotations, report) =>
+    parseList(annotations, report, (annotation, path) =>
+      withNumbers({
+        obj: annotation,
+        fields: { id: 'integer', lon: 'float', lat: 'float' },
+        path,
+        report,
+      })
+    ),
+  reportAreaBounds: (value, report) => toNumbers({ value, path: '', report }),
+  clickedCoordinates: (value, report) => toNumbers({ value, path: '', report }),
+  dataviewInstances: (dataviewInstances, report) => {
+    // qs turns an array with an index over its arrayLimit into an object: read its values
+    const instances = isItem(dataviewInstances)
+      ? Object.values(dataviewInstances)
+      : dataviewInstances
+    return parseList(instances, report, (dv, path) => {
       // The app always writes a string id, but a hand-edited or truncated URL can drop it, the
       // decoder turns `id=true|false|null` into non-strings and qs nests `id[x]=…` into an
       // object. Every instance needs a string id (`dv.id.includes(…)`, FRONTEND-10F).
       const { id } = dv as UrlDataviewInstance
       if (isString(id)) {
-        return id ? parseDataviewInstance(dv) : []
+        return id ? parseDataviewInstance(dv as UrlDataviewInstance, path, report) : undefined
       }
       if (typeof id === 'number' || typeof id === 'boolean') {
-        return parseDataviewInstance({ ...dv, id: String(id) })
+        return parseDataviewInstance({ ...dv, id: String(id) } as UrlDataviewInstance, path, report)
       }
-      return []
+      return undefined
     })
   },
 }
@@ -280,99 +359,92 @@ const deepReplaceKeys = (obj: Dictionary<any>, keysMap: Dictionary<string>) => {
   })
 }
 
-const getObjectTokens = (obj: Dictionary<any>) => {
-  const tokens: string[] = []
-  Object.entries(obj).forEach(([key, value]) => {
-    if (key !== 'start' && key !== 'end') {
-      if (isObject(value)) tokens.push(...getObjectTokens(value))
-      else if (isString(value)) tokens.push(value as string)
-    }
+const SKIPPED_TOKEN_KEYS = ['start', 'end']
+
+/** Every string value, except under start and end, which stay readable */
+const getObjectTokens = (obj: Dictionary<any>): string[] =>
+  Object.entries(obj).flatMap(([key, value]) => {
+    if (SKIPPED_TOKEN_KEYS.includes(key)) return []
+    if (isObject(value)) return getObjectTokens(value)
+    return isString(value) ? [value] : []
   })
-  return tokens
+
+const splitVesselPrefix = (value: string) =>
+  value.startsWith(VESSEL_DATAVIEW_INSTANCE_PREFIX)
+    ? [VESSEL_DATAVIEW_INSTANCE_PREFIX, value.slice(VESSEL_DATAVIEW_INSTANCE_PREFIX.length)]
+    : ['', value]
+
+/**
+ * A user string that the reader would take for a token (`~N`, `vessel-~N`) or a keyword
+ * (`true`, `false`, `null`) gets one more `~`, which the reader removes again.
+ */
+const escapeString = (value: string) => {
+  const [prefix, rest] = splitVesselPrefix(value)
+  if (rest.startsWith(TOKEN_PREFIX)) return `${prefix}${TOKEN_PREFIX}${rest}`
+  return KEYWORD_STRINGS.includes(value) ? `${TOKEN_PREFIX}${value}` : value
 }
 
-// Replace repeated values
+const unescapeString = (value: string, tokens: unknown[]) => {
+  const [prefix, rest] = splitVesselPrefix(value)
+  if (rest.startsWith(`${TOKEN_PREFIX}${TOKEN_PREFIX}`)) return `${prefix}${rest.slice(1)}`
+  const token = rest.match(TOKEN_VALUE_REGEX)
+  if (token) {
+    const tokenValue = tokens[parseInt(token[1])]
+    return isString(tokenValue) ? `${prefix}${tokenValue}` : value
+  }
+  if (!prefix && rest.startsWith(TOKEN_PREFIX) && KEYWORD_STRINGS.includes(rest.slice(1)))
+    return rest.slice(1)
+  return value
+}
+
+/**
+ * Writes each string of at least MIN_TOKEN_LENGTH characters that occurs more than once in `tk`, and
+ * replaces it with `~N` (`vessel-~N` for a vessel id that repeats one), escapes every other
+ * string, and writes null as `null` so it survives the URLSearchParams sort the router applies.
+ * Tokens are numbered in sorted order, so the URL does not depend on the order of the keys.
+ */
 const deepTokenizeValues = (obj: Dictionary<any>) => {
-  const tokens = getObjectTokens(obj)
+  const tokensCount = new Map<string, number>()
+  getObjectTokens(obj).forEach((token) => tokensCount.set(token, (tokensCount.get(token) ?? 0) + 1))
+  const repeatedTokens = [...tokensCount]
+    // `undefined` would read back as a keyword from `tk`, so it is never a token
+    .filter(
+      ([token, count]) => count > 1 && token.length >= MIN_TOKEN_LENGTH && token !== 'undefined'
+    )
+    .map(([token]) => token)
+    .sort()
+  const tokenIndex = new Map(repeatedTokens.map((token, i) => [token, i]))
 
-  const tokensCount: Dictionary<number> = {}
-  tokens.forEach((token) => {
-    if (!tokensCount[token]) {
-      tokensCount[token] = 0
-    }
-
-    tokensCount[token]!++
-  })
-  const repeatedTokens = Object.entries(tokensCount)
-    .filter(([key, count]) => {
-      return count! > 1 && key.length > 5
-    })
-    .map(([key]) => key)
-
-  if (!repeatedTokens.length) {
-    return obj
+  const tokenizeValue = (value: string, key: string) => {
+    if (SKIPPED_TOKEN_KEYS.includes(key)) return escapeString(value)
+    const index = tokenIndex.get(value)
+    if (index !== undefined) return `${TOKEN_PREFIX}${index}`
+    const [prefix, rest] = splitVesselPrefix(value)
+    const vesselIndex = prefix ? tokenIndex.get(rest) : undefined
+    if (vesselIndex !== undefined) return `${prefix}${TOKEN_PREFIX}${vesselIndex}`
+    return escapeString(value)
   }
-
-  const tokenizeValues = (obj: Dictionary<any>) => {
-    return transform(obj, (result: any, value, key) => {
-      if (isObject(value)) {
-        result[key] = tokenizeValues(value)
-      } else if (isString(value)) {
-        // Special case for dataset ids that are of the form 'vessel-[same hash as other dataset ids]'
-        const isVessel = value.includes(VESSEL_DATAVIEW_INSTANCE_PREFIX)
-        const vesselValue = isVessel ? VESSEL_DATAVIEW_INSTANCE_PREFIX : ''
-
-        const tokenValue = isVessel ? value.replace(VESSEL_DATAVIEW_INSTANCE_PREFIX, '') : value
-        const repeatedTokenIndex = repeatedTokens.indexOf(tokenValue)
-        const replacedValue =
-          repeatedTokenIndex === -1 ? value : `${vesselValue}${TOKEN_PREFIX}${repeatedTokenIndex}`
-        result[key] = replacedValue
-      } else {
-        result[key] = value
-      }
+  const tokenizeValues = (obj: Dictionary<any>): Dictionary<any> =>
+    transform(obj, (result: any, value, key) => {
+      if (value === null) result[key] = 'null'
+      else if (isObject(value) && !(value instanceof Date)) result[key] = tokenizeValues(value)
+      else if (isString(value)) result[key] = tokenizeValue(value, key as string)
+      else result[key] = value
     })
-  }
   const tokenized = tokenizeValues(obj)
-  tokenized.tk = repeatedTokens
+  if (repeatedTokens.length) tokenized.tk = repeatedTokens
   return tokenized
 }
 
-const deepDetokenizeValues = (obj: Dictionary<any>) => {
-  const tokens = obj.tk
-  const detokenizeValues = (obj: Dictionary<any>) => {
-    return transform(obj, (result: any, value, key) => {
-      if (isObject(value)) {
-        result[key] = detokenizeValues(value)
-      } else if (isString(value)) {
-        const matchesToken = value.match(TOKEN_REGEX)
-        if (!matchesToken) {
-          result[key] = value
-          return
-        }
-        const tokenIndex = parseInt(matchesToken[1])
-        const token = tokens?.[tokenIndex]
-        if (!token) {
-          result[key] = value
-          return
-        }
-        const detokenizedValue = value.replace(TOKEN_REGEX, token)
-        result[key] = detokenizedValue
-      } else {
-        result[key] = value
-      }
-    })
-  }
-  const detokenized = detokenizeValues(obj)
-  return detokenized
-}
+const deepDetokenizeValues = (obj: Dictionary<any>, tokens: unknown[]): Dictionary<any> =>
+  transform(obj, (result: any, value, key) => {
+    if (isObject(value)) result[key] = deepDetokenizeValues(value, tokens)
+    else result[key] = isString(value) ? unescapeString(value, tokens) : value
+  })
 
 // Extended logic from qs utils decoder to have some keywords parsed
-const decoder = (str: string, decoder?: any, charset?: string) => {
+const decoder = (str: string) => {
   const strWithoutPlus = str.replace(/\+/g, ' ')
-  if (charset === 'iso-8859-1') {
-    // unescape never throws, no try...catch needed:
-    return strWithoutPlus.replace(/%[0-9a-f]{2}/gi, unescape)
-  }
   const keywords: any = {
     true: true,
     false: false,
@@ -407,30 +479,33 @@ export const parseWorkspace = (
     ignoreQueryPrefix: true,
     ...URL_STRINGIFY_CONFIG,
   })
-  if (parsed.analysis) {
-    // Removes old legacy analysis param replaced by reports
-    delete parsed.analysis
-  }
+  // urlIssues is only ever ours: a URL cannot set it
+  delete parsed.urlIssues
   const parsedWithAbbr = deepReplaceKeys(parsed, ABBREVIATED_TO_PARAMS)
-  const parsedDetokenized = deepDetokenizeValues(parsedWithAbbr)
-  const urlToObjectTransformation = {
+  const { tk, ...rest } = parsedWithAbbr
+  const parsedDetokenized = deepDetokenizeValues(rest, Array.isArray(tk) ? tk : [])
+  const urlToObjectTransformation: Record<string, Transformation> = {
     ...BASE_URL_TO_OBJECT_TRANSFORMATION,
     ...customUrlTransformations,
   }
 
+  const urlIssues: UrlIssue[] = []
   Object.keys(parsedDetokenized).forEach((param: string) => {
     const value = parsedDetokenized[param]
     const transformationFn = urlToObjectTransformation[param]
-    if (value && transformationFn) {
-      parsedDetokenized[param] = transformationFn(value)
+    if (value !== undefined && value !== null && transformationFn) {
+      const report: Report = (path, reason) => urlIssues.push({ param: `${param}${path}`, reason })
+      assign(parsedDetokenized, param, transformationFn(value, report))
     }
   })
+  if (urlIssues.length) parsedDetokenized.urlIssues = urlIssues
 
   return parsedDetokenized
 }
 
 export const stringifyWorkspace = (object: BaseUrlWorkspace) => {
-  const objectWithAbbr = deepReplaceKeys(object, PARAMS_TO_ABBREVIATED)
+  const { urlIssues: _urlIssues, ...workspace } = object
+  const objectWithAbbr = deepReplaceKeys(workspace, PARAMS_TO_ABBREVIATED)
   const tokenized = deepTokenizeValues(objectWithAbbr)
   const stringified = stringify(tokenized, URL_STRINGIFY_CONFIG)
   return stringified

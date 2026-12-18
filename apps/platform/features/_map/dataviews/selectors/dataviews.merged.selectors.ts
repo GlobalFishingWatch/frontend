@@ -1,6 +1,5 @@
 import { createSelector } from '@reduxjs/toolkit'
 
-import type { DataviewInstance } from '@globalfishingwatch/api-types'
 import {
   mergeWorkspaceUrlDataviewInstances,
   type UrlDataviewInstance,
@@ -49,10 +48,8 @@ export const selectWorkspaceDataviewInstancesMerged = createSelector(
       return !getIsInjectedDataview(d)
     })
     const mergedDataviewInstances =
-      mergeWorkspaceUrlDataviewInstances(
-        cleanWorkspaceDataviewInstances as DataviewInstance<any>[],
-        urlDataviewInstances
-      ) || []
+      mergeWorkspaceUrlDataviewInstances(cleanWorkspaceDataviewInstances, urlDataviewInstances) ||
+      []
 
     return mergedDataviewInstances
   }

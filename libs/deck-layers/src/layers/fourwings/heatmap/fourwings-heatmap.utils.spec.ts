@@ -131,17 +131,10 @@ describe('aggregateCell', () => {
     ])
   })
 
-  it('returns undefined when offsets are missing or sublayer has no values', () => {
+  it('returns undefined when the sublayer has no values', () => {
     expect(aggregateCell({ cell: cellOf([undefined]), startFrame: 0, endFrame: 1 })).toEqual([
       undefined,
     ])
-    expect(
-      aggregateCell({
-        cell: { ...cellOf([[1]]), startOffsets: undefined as any },
-        startFrame: 0,
-        endFrame: 1,
-      })
-    ).toEqual([undefined])
   })
 
   it('overwrites the target in place, stale values and extra entries included', () => {
@@ -388,28 +381,16 @@ describe('getFourwingsChunk', () => {
 })
 
 describe('getIntervalFrames', () => {
-  it('computes frames relative to the buffered tile start', () => {
+  it('computes absolute frames, days since the epoch for DAY', () => {
     const startTime = Date.UTC(2023, 0, 10)
-    const { interval, tileStartFrame, startFrame, endFrame } = getIntervalFrames({
+    const { interval, startFrame, endFrame } = getIntervalFrames({
       startTime,
       endTime: Date.UTC(2023, 0, 20),
       availableIntervals: ['DAY'],
-      bufferedStart: Date.UTC(2023, 0, 9),
-    })
+    })!
     expect(interval).toBe('DAY')
-    expect(tileStartFrame).toBeGreaterThan(0)
-    expect(startFrame).toBe(1)
+    expect(startFrame).toBe(startTime / 86_400_000)
     expect(endFrame - startFrame).toBe(10)
-  })
-
-  it('returns the same (cached) result for identical params', () => {
-    const params = {
-      startTime: Date.UTC(2023, 0, 10),
-      endTime: Date.UTC(2023, 0, 20),
-      availableIntervals: ['DAY'] as any,
-      bufferedStart: Date.UTC(2023, 0, 9),
-    }
-    expect(getIntervalFrames(params)).toBe(getIntervalFrames(params))
   })
 })
 

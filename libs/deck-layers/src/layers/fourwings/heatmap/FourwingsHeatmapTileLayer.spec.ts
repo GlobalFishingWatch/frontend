@@ -53,11 +53,7 @@ const makeLayer = (props: Record<string, unknown> = {}) => {
 }
 
 // aligns fixture values with the frame window _calculateColorDomain slices
-const { startFrame } = getIntervalFrames({
-  startTime,
-  endTime,
-  bufferedStart: getTileDataCache({ zoom: 0, startTime, endTime }).bufferedStart,
-})
+const { startFrame } = getIntervalFrames({ startTime, endTime })!
 const feature = (values: number[][]) =>
   ({
     properties: {

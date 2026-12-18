@@ -15,10 +15,7 @@ import type {
   FourwingsPositionFeature,
   FourwingsValuesAndStartFrameFeature,
 } from '@globalfishingwatch/deck-loaders'
-import {
-  accumulateFourwingsSublayerByFrame,
-  accumulateSublayerValuesByFrame,
-} from '@globalfishingwatch/deck-loaders'
+import { accumulateSublayerValuesByFrame } from '@globalfishingwatch/deck-loaders'
 import type { ActivityTimeseriesFrame } from '@globalfishingwatch/timebar'
 
 import type { FourwingsFeaturesToTimeseriesParams } from 'features/_reports/tabs/activity/reports-activity-timeseries.utils'
@@ -282,10 +279,9 @@ export function getGraphDataFromFourwingsHeatmap(
       const hasHeatmapValues = values?.some((sublayerValues) => sublayerValues?.length)
 
       if (velocities?.length && !hasHeatmapValues) {
-        accumulateFourwingsSublayerByFrame({
+        accumulateSublayerValuesByFrame({
           interval,
-          properties: feature.properties,
-          chunkBufferedStart: start,
+          startOffset: feature.properties.startOffsets[0],
           values: velocities,
           data,
           sublayerIndex: 0,
@@ -299,10 +295,9 @@ export function getGraphDataFromFourwingsHeatmap(
         if (!sublayerValues?.length) {
           return
         }
-        accumulateFourwingsSublayerByFrame({
+        accumulateSublayerValuesByFrame({
           interval,
-          properties: feature.properties,
-          chunkBufferedStart: start,
+          startOffset: feature.properties.startOffsets[sublayerIndex],
           values: sublayerValues,
           data,
           sublayerIndex,
@@ -321,7 +316,6 @@ export function getGraphDataFromFourwingsHeatmap(
         }
         accumulateSublayerValuesByFrame({
           interval,
-          tileStartFrame: 0,
           startOffset: startFrame,
           values,
           data,

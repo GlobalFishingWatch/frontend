@@ -138,19 +138,11 @@ export class FourwingsVectorsTileLayer extends FourwingsBaseTileLayer<
       return this.state.maxVelocity
     }
 
-    const { startFrame, endFrame } = getIntervalFrames({
-      startTime,
-      endTime,
-      availableIntervals,
-      bufferedStart:
-        getTileDataCache({
-          zoom: Math.round(this.context.viewport.zoom),
-          startTime: this.props.startTime,
-          endTime: this.props.endTime,
-          availableIntervals: this.props.availableIntervals,
-          chunksBuffer: VECTORS_CHUNKS_BUFFER,
-        })?.bufferedStart || 0,
-    })
+    const frames = getIntervalFrames({ startTime, endTime, availableIntervals })
+    if (!frames) {
+      return this.state.maxVelocity
+    }
+    const { startFrame, endFrame } = frames
 
     const dataSample =
       currentZoomData.length > MAX_RAMP_VALUES
@@ -258,7 +250,6 @@ export class FourwingsVectorsTileLayer extends FourwingsBaseTileLayer<
       worker: !IS_TEST_ENV,
       fourwingsVectors: {
         ...headers,
-        bufferedStartDate: chunk.bufferedStart,
         interval,
         temporalAggregation,
         tile,

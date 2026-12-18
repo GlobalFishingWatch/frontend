@@ -70,7 +70,7 @@ async function assistantFetchWithAuth(
       method: (init.method as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE') ?? 'GET',
       requestType: 'formData',
       body: init.body as BodyInit | undefined,
-      headers: init.headers as HeadersInit,
+      headers: init.headers,
       signal: init.signal ?? undefined,
       responseType: 'default',
     })
