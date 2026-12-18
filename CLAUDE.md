@@ -168,7 +168,8 @@ optimization project.
   `src/datasets.utils.ts` (`getDatasetsLatestEndDate`, `getIsDatasetVersionDowngrade`,
   `getDatasetsExtent` and the related-dataset lookups);
   `dataviews-client` `src/url-workspace/url-workspace.ts` (`parseWorkspace`, `stringifyWorkspace`)
-  and `src/resolve-dataviews.ts` (`getDataviewSqlFiltersResolved` only);
+  and `src/resolve-dataviews.ts` (`getDataviewSqlFiltersResolved`, `resolveDataviews` and
+  `mergeWorkspaceUrlDataviewInstances`);
   `api-client` `src/utils/search.ts`, `src/utils/errors.ts`, `src/utils/parse.ts`,
   `src/utils/cookies.ts`, `src/utils/token-storage.ts`, `src/utils/url.ts`,
   `src/utils/rate-limit.ts` and `src/api-client.ts` (fetch/retry/refresh, rate-limit queue,

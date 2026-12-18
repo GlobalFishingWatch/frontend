@@ -33,17 +33,28 @@ visible values, ruler ids and coordinates, annotation ids and coordinates,
   objects; numbers in the typed fields), reading back the sorted URL gives the same workspace, with
   no `tk` and no `urlIssues`. A value that is `undefined` is not written; the string `undefined`
   reads back as `undefined`.
+- unwritable values: for every workspace value a URL cannot hold (a `Map`, a `Set`, a function, a
+  class instance), at the top level or nested, the value is left out with a warning; a `Date` is
+  written as its ISO string.
 - stable url: for every such workspace, writing back what was read, then reading and writing again,
   gives the same URL; with no `undefined` string it is the URL first written.
-- url issues: for every URL, a numeric field whose text is not a decimal number is left out and
-  named in `urlIssues` as `not-a-number` (a numeric array is left out whole, naming each bad item);
+- short urls: for every such workspace, each string of at least 20 characters that occurs more than
+  once outside `start` and `end` is written once in `tk`, in sorted order, and a `vessel-` id whose
+  rest is a `tk` value is written `vessel-~N`; `start` and `end` stay readable.
+- url issues: for every URL, a numeric field whose text is not a decimal number is left out (absent,
+  not `undefined`) and named in `urlIssues` as `not-a-number`; a numeric array is left out whole,
+  naming each bad item, where a `null` item is bad and an `undefined` item removes that item;
   `dataviewInstances`, `mapRulers` and `mapAnnotations` that are not lists read as `[]` with
-  `not-a-list`; an item that is not an object, or an instance with no usable id, is dropped with
-  `invalid-item`. `null` and `undefined` values are kept and are not issues. A URL with nothing to
-  repair has no `urlIssues` key.
+  `not-a-list`, and `dataviewInstances` given as an object (an index over 1000, a named key) reads
+  as the list of its values; an item that is not an object, or an instance with no usable id, is
+  dropped with `invalid-item`; a kept instance's `id` and `dataviewId` read as strings. `null` and
+  `undefined` values are kept (`undefined` present, so it removes a value) and are not issues; a
+  bare key reads as `null`; hand-written text the writer never produces (`~abc`, `vessel-~abc`, a bad
+  `%` escape) reads as it is. A URL with nothing to repair has no `urlIssues` key.
 - old links: for every key in the abbreviation table, reading its abbreviation gives the key and
   writing the key uses it; legacy dataset ids, `carriers-` endpoints and `user-context-tiles` read as
-  their current ids.
+  their current ids, through `parseWorkspace` and through `parseLegacyDataviewInstanceConfig` called
+  on an instance, with or without a config.
 - no throw: for every query string, `parseWorkspace` returns, every instance it returns has a
   non-empty string id, and `urlIssues`, when present, is a list of `{ param, reason }`.
 
@@ -53,11 +64,17 @@ FRONTEND-10F and the SSR 500 from `URIError`, the `RulerData`, `MapAnnotation` a
 `ReportActivityTimeComparison` types, and decisions by Jose Angel (GitHub j8seangel), 2026-12-17:
 user text that looks like a token or a keyword (true, false, null) round-trips; `key=undefined`
 removes a value; `tk` is not part of the workspace; repairs are reported in `urlIssues` instead of
-thrown; links already shared stay readable.
+thrown; links already shared stay readable. Decisions by Jose Angel (GitHub j8seangel),
+2026-12-18: a `null` item makes a numeric array bad and an `undefined` item removes that item; a
+`dataviewId` reads as a string; `dataviewInstances` as an object reads as its values; values a URL
+cannot hold are dropped and a `Date` is written as ISO; `vessel-~N` is promised; hand-written text
+and bare keys read as described.
 
 How the oracle knows: the model of the round trip is the workspace itself, with `undefined` values
 left out and the string `undefined` read as `undefined`. The driver writes the workspace, sorts the
-URL as the router does, reads it, and writes and reads again. Strings mix letters, digits, `~`,
+URL as the router does, reads it with the `?` the router passes, and writes and reads again; it
+records an `undefined` value as a marker, so a removal (`undefined`, present) and a value left out
+(absent) differ. Strings mix letters, digits, `~`,
 `%`, `+`, `&`, `=`, `#`, brackets and non-ASCII letters, plus a pool of long values that repeat so
 tokens are written. The issue law builds its URL from pieces whose issue the model knows. The
 old-links law runs every abbreviation and every legacy id against a frozen copy of the link format
@@ -65,9 +82,9 @@ and the datasets-client legacy tables.
 
 Limits: free keys never equal an abbreviation, `tk` or `urlIssues`; dataset ids and
 endpoints are never legacy ids (`migrations.ts` rewrites those); numbers outside the typed fields
-read back as strings; arrays hold no null or `undefined` items and at most a few items (qs caps
-indexes at 1000); objects are never empty.
-A bad `%` escape is kept as raw text and is not an issue.
+read back as strings; arrays hold no null or `undefined` items and at most 24 items (qs caps
+indexes at 1000); objects are never empty. A null `datasetsConfig` item is only checked not to
+throw.
 */
 
 import type { Observation, Verdict } from '@tanstack/oracles'
@@ -83,7 +100,11 @@ import {
   PUBLIC_VMS_TRACK_DATASETS,
 } from '@globalfishingwatch/datasets-client'
 
-import { parseWorkspace, stringifyWorkspace } from './url-workspace'
+import {
+  parseLegacyDataviewInstanceConfig,
+  parseWorkspace,
+  stringifyWorkspace,
+} from './url-workspace'
 
 type Data = Record<string, unknown>
 
@@ -95,7 +116,19 @@ const writeUrl = (workspace: Data): string => {
   params.sort()
   return params.toString()
 }
-const readUrl = (url: string): Data => parseWorkspace(url) as Data
+/** TanStack Router hands parseSearch the search string with its leading `?` */
+const readUrl = (url: string): Data => parseWorkspace(`?${url}`) as Data
+
+/** A value that is present and undefined: what `key=undefined` reads as, unlike an absent key */
+const UNDEFINED = '<undefined>'
+function mark(value: unknown): unknown {
+  if (value === undefined) return UNDEFINED
+  if (Array.isArray(value)) return value.map(mark)
+  if (value !== null && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mark(v)]))
+  return value
+}
+const readMarked = (url: string): Data => mark(readUrl(url)) as Data
 
 // ---------------------------------------------------------------------------
 // Histories for round trip and stable url: workspaces the app can write
@@ -110,7 +143,9 @@ const char = fc.oneof(
 const text = fc.string({ unit: char, maxLength: 10 })
 const KEYWORDS = ['true', 'false', 'null']
 const TOKEN_LIKE = ['~0', '~1', '~12', 'vessel-~0', '~~0', '~true', 'Buoy ~0', 'see vessel-~0 here']
-/** Longer than five characters, so repeating one makes the writer emit `tk` */
+/** Exactly MIN_TOKEN_LENGTH characters: the shortest value the writer moves to `tk` */
+const TWENTY = 'abcdefghij0123456789'
+/** Values that repeat: the long ones are written once in `tk`, the short ones never are */
 const REPEATED = [
   'public-global-fishing-effort:v3.0',
   'vessel-public-global-fishing-effort:v3.0',
@@ -119,6 +154,7 @@ const REPEATED = [
   'vessel-abcdefgh',
   'abc-abcdefgh',
   'abc-vessel-abcdefgh',
+  TWENTY,
 ]
 const userText = fc.oneof(
   { weight: 4, arbitrary: text },
@@ -158,7 +194,10 @@ const configArb = fc.record(
     visible: fc.boolean(),
     color: userText,
     datasets: fc.array(userText, { maxLength: 3 }),
-    breaks: fc.array(finite(-1e6, 1e6), { maxLength: 4 }),
+    breaks: fc.oneof(
+      { weight: 4, arbitrary: fc.array(finite(-1e6, 1e6), { maxLength: 4 }) },
+      fc.constant('undefined')
+    ),
     // decision 2026-12-17: `undefined` removes a value, typed fields included
     thickness: fc.oneof({ weight: 4, arbitrary: fc.nat(20) }, fc.constant('undefined')),
     maxVisibleValue: finite(-1e6, 1e6),
@@ -229,9 +268,10 @@ const workspaceArb: fc.Arbitrary<Data> = fc.record(
     mapDrawing: fc.constantFrom<string | boolean>('polygons', 'points', true, false),
     // decision 2026-12-17: the legacy analysis param is a param like any other
     analysis: valueTree,
-    mapRulers: fc.array(fc.record({ id: fc.nat(1e6), start: coord, end: coord }), {
-      maxLength: 2,
-    }),
+    mapRulers: fc.array(
+      fc.record({ id: fc.nat(1e6), start: coord, end: coord }, { requiredKeys: ['id'] }),
+      { maxLength: 2 }
+    ),
     mapAnnotations: fc.array(
       fc.record(
         {
@@ -251,6 +291,8 @@ const workspaceArb: fc.Arbitrary<Data> = fc.record(
     kfree: valueTree,
     kother: valueTree,
     kgone: fc.constant(undefined),
+    // qs reads an array over 20 items as an object unless arrayLimit allows it
+    klong: fc.array(fc.constantFrom('a', 'b'), { maxLength: 24 }),
   },
   { requiredKeys: [] }
 )
@@ -261,7 +303,7 @@ const workspaceArb: fc.Arbitrary<Data> = fc.record(
 
 /** round trip: an `undefined` value is not written, the string `undefined` reads as undefined */
 function readBack(value: unknown): unknown {
-  if (value === 'undefined') return undefined
+  if (value === 'undefined') return UNDEFINED
   if (Array.isArray(value)) return value.map(readBack)
   if (value !== null && typeof value === 'object') {
     const out: Data = {}
@@ -296,7 +338,7 @@ function roundTripDriver(w: Data, observe: (checkpoint: string, value: unknown) 
     const url = writeUrl(w)
     observe('url', url)
     const read = readUrl(url)
-    observe('read', read)
+    observe('read', mark(read))
     const url2 = writeUrl(read)
     observe('url2', url2)
     observe('url3', writeUrl(readUrl(url2)))
@@ -366,6 +408,17 @@ function roundTripReached(w: Data): string[] {
   add(
     'empty list',
     Object.values(w).some((v) => Array.isArray(v) && v.length === 0)
+  )
+  add('list over 20 items', ((w.klong as unknown[] | undefined)?.length ?? 0) > 20)
+  add(
+    'ruler without ends',
+    ((w.mapRulers as Data[] | undefined) ?? []).some((r) => !('start' in r) || !('end' in r))
+  )
+  add(
+    'removed typed list',
+    ((w.dataviewInstances as Data[] | undefined) ?? []).some(
+      (d) => (d.config as Data).breaks === 'undefined'
+    )
   )
   return [...states]
 }
@@ -456,6 +509,30 @@ const roundTripConstructed = [
     name: 'empty lists',
     enters: ['empty list'],
     build: (): Data => ({ dataviewInstances: [], mapRulers: [], zoom: 3, kfree: [] }),
+  },
+  {
+    name: 'long list',
+    enters: ['list over 20 items'],
+    build: (base: Data): Data => ({
+      ...base,
+      klong: Array.from({ length: 22 }, (_, i) => (i % 3 ? 'a' : 'b')),
+    }),
+  },
+  {
+    name: 'ruler without ends',
+    enters: ['ruler without ends', 'typed numbers in rulers and annotations'],
+    build: (base: Data): Data => ({
+      ...base,
+      mapRulers: [{ id: 4 }, { id: 5, start: { latitude: 1, longitude: 2 } }],
+    }),
+  },
+  {
+    name: 'breaks removed',
+    enters: ['removed typed list', 'undefined text'],
+    build: (base: Data): Data => ({
+      ...base,
+      dataviewInstances: [layer('iab5', { breaks: 'undefined' })],
+    }),
   },
 ]
 
@@ -605,6 +682,9 @@ function tokenReached(w: Data): string[] {
     )
   )
     states.add('vessel- prefix of a long repeated value')
+  if (repeated.some((s) => s.length === MIN_TOKEN_LENGTH)) states.add('repeat of exactly 20')
+  if ([w.start, w.end].some((s) => typeof s === 'string' && expectedTokens(w).includes(s)))
+    states.add('start holds a tk value')
   return [...states]
 }
 
@@ -617,6 +697,21 @@ const tokenConstructed = [
       dataviewInstances: twoLayersSharing(REPEATED[0]),
       kfree: 'abc-vessel-abcdefgh',
       kother: ['abc-vessel-abcdefgh', 'abcdefgh', 'abcdefgh'],
+    }),
+  },
+  {
+    name: 'twenty characters',
+    enters: ['long repeated value', 'repeat of exactly 20'],
+    build: (base: Data): Data => ({ ...base, kfree: [TWENTY, TWENTY] }),
+  },
+  {
+    name: 'start holds a repeat',
+    enters: ['long repeated value', 'start holds a tk value'],
+    build: (base: Data): Data => ({
+      ...base,
+      start: REPEATED[0],
+      end: REPEATED[0],
+      dataviewInstances: twoLayersSharing(REPEATED[0]),
     }),
   },
   {
@@ -636,8 +731,8 @@ oracleProperty({
   id: 'url-workspace-short-urls',
   law: {
     statement:
-      'For every workspace the app writes, each string of at least 20 characters that occurs more than once (outside keys named start or end, and never the string undefined) is written once, as a tk entry, with tk in sorted order; no shorter string is ever written to tk, and no other param holds a tk value.',
-    authority: `url-workspace.ts "Replace repeated values"; url-workspace.spec.ts "should tokenize repeated values", "should not tokenize short values". ${DECISION}: only values as long as a dataset id are tokenized (a tk entry costs about 11 characters, so a shorter value used twice makes the URL longer).`,
+      'For every workspace the app writes, each string of at least 20 characters that occurs more than once (outside keys named start or end, and never the string undefined) is written once, as a tk entry, with tk in sorted order; no shorter string is ever written to tk; no other param holds a tk value, and a vessel- id whose rest is a tk value is written vessel-~N; start and end params hold their own text, never a token.',
+    authority: `url-workspace.ts "Replace repeated values"; url-workspace.spec.ts "should tokenize repeated values", "should not tokenize short values". ${DECISION}: only values as long as a dataset id are tokenized (a tk entry costs about 11 characters, so a shorter value used twice makes the URL longer). Decision by Jose Angel (GitHub j8seangel), 2026-12-18: vessel-~N is promised.`,
     limits: 'The same workspaces as the round trip law.',
   },
   owns: [
@@ -659,9 +754,20 @@ oracleProperty({
     if (isVerdict(url)) return url
     const verdict = differs('url', 'short urls', urlTokens(url), tokens)
     if (verdict) return verdict
+    const isStartOrEnd = (key: string) => /(^|\[)(start|end)\]?$/.test(key)
+    const startToken = [...new URLSearchParams(url)].find(
+      ([key, value]) => isStartOrEnd(key) && /^(vessel-)?~\d+$/.test(value)
+    )
+    if (startToken)
+      return violation('url', `${startToken[0]} holds a token`, 'short urls', {
+        actual: startToken[1],
+        expected: 'its own text',
+      })
     const repeatedParam = [...new URLSearchParams(url)].find(
       ([key, value]) =>
-        !key.startsWith('tk[') && !/(^|\[)(start|end)\]?$/.test(key) && tokens.includes(value)
+        !key.startsWith('tk[') &&
+        !isStartOrEnd(key) &&
+        tokens.some((t) => value === t || value === `vessel-${t}`)
     )
     return repeatedParam
       ? violation('url', `${repeatedParam[0]} holds a tk value`, 'short urls', {
@@ -689,7 +795,25 @@ const NUM_BAD = ['abc', '', '1e999', '3abc', 'NaN', 'Infinity', '0x10', ' 1', 't
 /** null and undefined are kept: they are not numbers to repair */
 const NUM_KEPT = ['null', 'undefined']
 const numText = fc.constantFrom(...NUM_OK, ...NUM_BAD, ...NUM_KEPT)
-const itemNumText = fc.constantFrom(...NUM_OK, ...NUM_BAD)
+/** decision 2026-12-18: in a numeric array a null item is bad and an undefined item is removed */
+const itemNumText = numText
+const numberList = (minLength: number, maxLength: number) =>
+  fc.oneof(
+    { weight: 4, arbitrary: fc.array(itemNumText, { minLength, maxLength }) },
+    fc.constant('scalar' as const)
+  )
+
+/** Hand-written text the writer never produces, and what it reads as (decision 2026-12-18) */
+const FREE: Record<string, unknown> = {
+  '~abc': '~abc',
+  'vessel-~abc': 'vessel-~abc',
+  '~5': '~5',
+  xtrue: 'xtrue',
+  'vessel-~true': 'vessel-~true',
+  bare: null,
+  'bad escape': '%E0%A4%A',
+  plain: 'plain',
+}
 
 /** url issues: a decimal number, as String(n) writes a finite number */
 const isNumberText = (t: string) =>
@@ -722,18 +846,27 @@ const ID_SHAPES = [
   'scalar',
 ] as const
 type IdShape = (typeof ID_SHAPES)[number]
-type InstanceSpec = { id: IdShape; thickness?: string; breaks?: string[] }
-type RulerSpec = { shape: 'ok' | 'scalar' | 'null'; id: string }
+type NumberList = 'scalar' | string[]
+type InstanceSpec = {
+  id: IdShape
+  dataviewId?: 'text' | 'boolean' | 'null'
+  thickness?: string
+  breaks?: NumberList | 'null'
+}
+type RulerSpec = { shape: 'ok' | 'scalar' | 'null' | 'list'; id: string; latitude?: string }
 type AnnotationSpec = 'scalar' | { id: string }
 type IssueHistory = {
   latitude?: string
   zoom?: string
   ints?: Partial<Record<IntParam, string>>
-  reportAreaBounds?: string[]
+  reportAreaBounds?: NumberList
+  clickedCoordinates?: NumberList
   duration?: string
   instances?: 'scalar' | InstanceSpec[]
-  rulers?: 'scalar' | RulerSpec[]
+  instancesAsObject?: boolean
+  rulers?: 'scalar' | 'null' | 'undefined' | RulerSpec[]
   annotations?: 'scalar' | AnnotationSpec[]
+  free?: string
 }
 
 const issueArb: fc.Arbitrary<IssueHistory> = fc.record(
@@ -743,7 +876,8 @@ const issueArb: fc.Arbitrary<IssueHistory> = fc.record(
     ints: fc.record(Object.fromEntries(INT_KEYS.map((k) => [k, numText])), {
       requiredKeys: [],
     }) as fc.Arbitrary<Partial<Record<IntParam, string>>>,
-    reportAreaBounds: fc.array(itemNumText, { minLength: 1, maxLength: 4 }),
+    reportAreaBounds: numberList(1, 4),
+    clickedCoordinates: numberList(1, 2),
     duration: numText,
     instances: fc.oneof(
       fc.constant('scalar' as const),
@@ -751,21 +885,35 @@ const issueArb: fc.Arbitrary<IssueHistory> = fc.record(
         fc.record(
           {
             id: fc.constantFrom(...ID_SHAPES),
+            dataviewId: fc.constantFrom('text' as const, 'boolean' as const, 'null' as const),
             thickness: numText,
-            breaks: fc.array(itemNumText, { minLength: 1, maxLength: 3 }),
+            breaks: fc.oneof(
+              { weight: 4, arbitrary: numberList(1, 3) },
+              fc.constant('null' as const)
+            ),
           },
           { requiredKeys: ['id'] }
         ),
         { minLength: 1, maxLength: 5 }
       )
     ),
+    instancesAsObject: fc.boolean(),
     rulers: fc.oneof(
-      fc.constant('scalar' as const),
+      fc.constantFrom('scalar' as const, 'null' as const, 'undefined' as const),
       fc.array(
-        fc.record({
-          shape: fc.constantFrom('ok' as const, 'scalar' as const, 'null' as const),
-          id: numText,
-        }),
+        fc.record(
+          {
+            shape: fc.constantFrom(
+              'ok' as const,
+              'scalar' as const,
+              'null' as const,
+              'list' as const
+            ),
+            id: numText,
+            latitude: numText,
+          },
+          { requiredKeys: ['shape', 'id'] }
+        ),
         { minLength: 1, maxLength: 3 }
       )
     ),
@@ -776,6 +924,7 @@ const issueArb: fc.Arbitrary<IssueHistory> = fc.record(
         maxLength: 3,
       })
     ),
+    free: fc.constantFrom(...Object.keys(FREE)),
   },
   { requiredKeys: [] }
 )
@@ -786,8 +935,8 @@ type IssueExpected = {
   issues: Issue[]
   /** paths that must be absent from the read workspace */
   leftOut: string[][]
-  /** URL indexes of the instances that are kept */
-  keptInstances: number[]
+  /** the ids of the instances that are kept, in order */
+  keptIds: string[]
   /** each number field that is kept, with the value it reads as */
   kept: { path: string[]; value: unknown }[]
 }
@@ -804,7 +953,12 @@ function buildQuery(h: IssueHistory): string {
     const text = h.ints?.[k]
     if (text !== undefined) put(INT_PARAMS[k], text)
   })
-  h.reportAreaBounds?.forEach((t, i) => put(`rAB[${i}]`, t))
+  const numberList = (key: string, list: NumberList | undefined) => {
+    if (list === 'scalar') put(key, 'abc')
+    else list?.forEach((t, i) => put(`${key}[${i}]`, t))
+  }
+  numberList('rAB', h.reportAreaBounds)
+  numberList('cCo', h.clickedCoordinates)
   if (h.duration !== undefined) {
     put('rTC[duration]', h.duration)
     put('rTC[start]', '2024-01-01')
@@ -812,7 +966,8 @@ function buildQuery(h: IssueHistory): string {
   if (h.instances === 'scalar') put('dvIn', 'foo')
   else
     h.instances?.forEach((spec, k) => {
-      const at = `dvIn[${k}]`
+      // an index over qs's arrayLimit makes dvIn an object
+      const at = `dvIn[${h.instancesAsObject ? 1001 + k : k}]`
       if (spec.id === 'scalar') {
         put(at, 'x')
         return
@@ -823,16 +978,28 @@ function buildQuery(h: IssueHistory): string {
       if (spec.id === 'empty') put(`${at}[id]`, '')
       if (spec.id === 'nested') put(`${at}[id][x]`, '1')
       if (spec.id === 'null') parts.push(`${at}[id]`)
+      if (spec.dataviewId === 'text') put(`${at}[dvId]`, `dv-${k}`)
+      if (spec.dataviewId === 'boolean') put(`${at}[dvId]`, 'true')
+      if (spec.dataviewId === 'null') parts.push(`${at}[dvId]`)
       put(`${at}[cfg][vis]`, 'true')
       if (spec.thickness !== undefined) put(`${at}[cfg][thickness]`, spec.thickness)
-      spec.breaks?.forEach((t, i) => put(`${at}[cfg][breaks][${i}]`, t))
+      if (spec.breaks === 'null') put(`${at}[cfg][breaks]`, 'null')
+      else numberList(`${at}[cfg][breaks]`, spec.breaks)
     })
   if (h.rulers === 'scalar') put('mR', '5')
+  else if (h.rulers === 'null' || h.rulers === 'undefined') put('mR', h.rulers)
   else
     h.rulers?.forEach((r, k) => {
       if (r.shape === 'scalar') put(`mR[${k}]`, 'x')
       else if (r.shape === 'null') parts.push(`mR[${k}]`)
-      else put(`mR[${k}][id]`, r.id)
+      else if (r.shape === 'list') put(`mR[${k}][0]`, 'x')
+      else {
+        put(`mR[${k}][id]`, r.id)
+        if (r.latitude !== undefined) {
+          put(`mR[${k}][start][latitude]`, r.latitude)
+          put(`mR[${k}][start][longitude]`, '1')
+        }
+      }
     })
   if (h.annotations === 'scalar') put('mA', 'x')
   else
@@ -844,6 +1011,9 @@ function buildQuery(h: IssueHistory): string {
         put(`mA[${k}][label]`, 'port')
       }
     })
+  if (h.free === 'bare') parts.push('kfree')
+  else if (h.free === 'bad escape') parts.push('kfree=%E0%A4%A')
+  else if (h.free !== undefined) put('kfree', h.free)
   return parts.join('&')
 }
 
@@ -851,8 +1021,8 @@ const notNumber = (t: string | undefined) =>
   t !== undefined && !NUM_KEPT.includes(t) && !isNumberText(t)
 const notInteger = (t: string | undefined) =>
   t !== undefined && !NUM_KEPT.includes(t) && !isIntegerText(t)
-/** url issues: what a kept number text reads as */
-const numberValue = (t: string) => (t === 'null' ? null : t === 'undefined' ? undefined : Number(t))
+/** url issues: what a kept number text reads as; undefined stays, present */
+const numberValue = (t: string) => (t === 'null' ? null : t === 'undefined' ? UNDEFINED : Number(t))
 
 function issueModel(plan: IssuePlan): IssueExpected {
   const h = plan.history
@@ -869,37 +1039,57 @@ function issueModel(plan: IssuePlan): IssueExpected {
     if (integer ? notInteger(text) : notNumber(text)) nan(param, path)
     else kept.push({ path, value: numberValue(text) })
   }
-  /** A number list: left out whole, naming each bad item, or kept with its values */
-  const list = (texts: string[] | undefined, param: string, path: string[]) => {
+  /**
+   * A number list: left out whole, naming each bad item, or kept with its values. An undefined
+   * item is removed, so the items after it move up; a null item is bad.
+   */
+  const list = (texts: NumberList | undefined, param: string, path: string[]) => {
     if (!texts) return
-    const bad = texts.flatMap((t, i) => (notNumber(t) ? [i] : []))
+    if (texts === 'scalar') return nan(param, path)
+    const items = texts.filter((t) => t !== 'undefined')
+    const bad = items.flatMap((t, i) => (t === 'null' || notNumber(t) ? [i] : []))
     bad.forEach((i) => issues.push({ param: `${param}[${i}]`, reason: 'not-a-number' }))
     if (bad.length) leftOut.push(path)
-    else kept.push({ path, value: texts.map(Number) })
+    else kept.push({ path, value: items.map(Number) })
+  }
+  const notAList = (param: string) => {
+    issues.push({ param, reason: 'not-a-list' })
+    kept.push({ path: [param], value: [] })
   }
   field(h.latitude, false, 'latitude', ['latitude'])
   field(h.zoom, false, 'zoom', ['zoom'])
   INT_KEYS.forEach((k) => field(h.ints?.[k], true, k, [k]))
   list(h.reportAreaBounds, 'reportAreaBounds', ['reportAreaBounds'])
+  list(h.clickedCoordinates, 'clickedCoordinates', ['clickedCoordinates'])
+  if (h.free !== undefined) kept.push({ path: ['kfree'], value: FREE[h.free] })
   field(h.duration, true, 'reportTimeComparison.duration', ['reportTimeComparison', 'duration'])
-  const keptInstances: number[] = []
-  if (h.instances === 'scalar') issues.push({ param: 'dataviewInstances', reason: 'not-a-list' })
+  const keptIds: string[] = []
+  if (h.instances === 'scalar') notAList('dataviewInstances')
   else
     h.instances?.forEach((spec, k) => {
       if (['empty', 'nested', 'null', 'missing', 'scalar'].includes(spec.id)) {
         issues.push({ param: `dataviewInstances[${k}]`, reason: 'invalid-item' })
         return
       }
-      const j = keptInstances.length
-      keptInstances.push(k)
-      const config = ['dataviewInstances', String(j), 'config']
+      const j = keptIds.length
+      keptIds.push(spec.id === 'ok' ? `layer-${k}` : spec.id === 'numeric' ? '12' : 'true')
+      const instance = ['dataviewInstances', String(j)]
+      const config = [...instance, 'config']
+      if (spec.dataviewId !== undefined)
+        kept.push({
+          path: [...instance, 'dataviewId'],
+          value: { text: `dv-${k}`, boolean: 'true', null: null }[spec.dataviewId],
+        })
       field(spec.thickness, true, `dataviewInstances[${k}].config.thickness`, [
         ...config,
         'thickness',
       ])
-      list(spec.breaks, `dataviewInstances[${k}].config.breaks`, [...config, 'breaks'])
+      if (spec.breaks === 'null') kept.push({ path: [...config, 'breaks'], value: null })
+      else list(spec.breaks, `dataviewInstances[${k}].config.breaks`, [...config, 'breaks'])
     })
-  if (h.rulers === 'scalar') issues.push({ param: 'mapRulers', reason: 'not-a-list' })
+  if (h.rulers === 'scalar') notAList('mapRulers')
+  else if (h.rulers === 'null' || h.rulers === 'undefined')
+    kept.push({ path: ['mapRulers'], value: numberValue(h.rulers) })
   else {
     let j = 0
     h.rulers?.forEach((r, k) => {
@@ -907,11 +1097,13 @@ function issueModel(plan: IssuePlan): IssueExpected {
         issues.push({ param: `mapRulers[${k}]`, reason: 'invalid-item' })
         return
       }
-      field(r.id, true, `mapRulers[${k}].id`, ['mapRulers', String(j), 'id'])
+      const ruler = ['mapRulers', String(j)]
+      field(r.id, true, `mapRulers[${k}].id`, [...ruler, 'id'])
+      field(r.latitude, false, `mapRulers[${k}].start.latitude`, [...ruler, 'start', 'latitude'])
       j++
     })
   }
-  if (h.annotations === 'scalar') issues.push({ param: 'mapAnnotations', reason: 'not-a-list' })
+  if (h.annotations === 'scalar') notAList('mapAnnotations')
   else {
     let j = 0
     h.annotations?.forEach((a, k) => {
@@ -923,12 +1115,12 @@ function issueModel(plan: IssuePlan): IssueExpected {
       j++
     })
   }
-  return { issues, leftOut, keptInstances, kept }
+  return { issues, leftOut, keptIds, kept }
 }
 
 function issueDriver(plan: IssuePlan, observe: (checkpoint: string, value: unknown) => void) {
   try {
-    observe('read', readUrl(plan.query))
+    observe('read', readMarked(plan.query))
   } catch (error) {
     observe('error', String(error))
   }
@@ -982,6 +1174,33 @@ function issueReached(plan: IssuePlan, _trace: readonly Observation[], e: IssueE
     ints.some((t) => t !== undefined && isNumberText(t) && !isIntegerText(t))
   )
   add('clean url', e.issues.length === 0 && plan.query !== '')
+  const lists = [h.reportAreaBounds, h.clickedCoordinates]
+  const instances = Array.isArray(h.instances) ? h.instances : []
+  for (const spec of instances) lists.push(spec.breaks === 'null' ? undefined : spec.breaks)
+  add(
+    'null item',
+    lists.some((l) => Array.isArray(l) && l.includes('null'))
+  )
+  add(
+    'undefined item',
+    lists.some((l) => Array.isArray(l) && l.includes('undefined'))
+  )
+  add('scalar number list', lists.includes('scalar'))
+  add(
+    'ruler coordinates',
+    Array.isArray(h.rulers) && h.rulers.some((r) => r.shape === 'ok' && r.latitude !== undefined)
+  )
+  add(
+    'ruler item that is a list',
+    Array.isArray(h.rulers) && h.rulers.some((r) => r.shape === 'list')
+  )
+  add('null or undefined list', h.rulers === 'null' || h.rulers === 'undefined')
+  add('instances as an object', !!h.instancesAsObject && instances.length > 0)
+  add(
+    'non-string dataviewId',
+    instances.some((s) => s.dataviewId === 'boolean')
+  )
+  add('hand-written text', h.free !== undefined && h.free !== 'plain')
   return [...states]
 }
 
@@ -1059,6 +1278,80 @@ const issueConstructed = [
     }),
   },
   {
+    name: 'null and undefined items',
+    enters: ['null item', 'undefined item', 'bad array item', 'not a number'],
+    build: (): IssueHistory => ({
+      reportAreaBounds: ['1', 'null', '2'],
+      clickedCoordinates: ['undefined', '3'],
+      instances: [{ id: 'ok', breaks: ['undefined', 'abc'] }],
+    }),
+  },
+  {
+    name: 'scalar lists',
+    enters: ['scalar number list', 'not a number'],
+    build: (): IssueHistory => ({
+      reportAreaBounds: 'scalar',
+      instances: [
+        { id: 'ok', breaks: 'scalar' },
+        { id: 'ok', breaks: 'null' },
+      ],
+    }),
+  },
+  {
+    name: 'rulers in depth',
+    enters: ['ruler coordinates', 'ruler item that is a list', 'dropped item', 'not a number'],
+    build: (): IssueHistory => ({
+      rulers: [
+        { shape: 'list', id: '1' },
+        { shape: 'ok', id: '2', latitude: 'abc' },
+        { shape: 'ok', id: '3', latitude: '2.5' },
+      ],
+    }),
+  },
+  {
+    name: 'null list',
+    enters: ['null or undefined list', 'clean url'],
+    build: (): IssueHistory => ({ rulers: 'null', zoom: '3' }),
+  },
+  {
+    name: 'undefined list',
+    enters: ['null or undefined list', 'clean url'],
+    build: (): IssueHistory => ({ rulers: 'undefined', zoom: '3' }),
+  },
+  {
+    name: 'instances as an object',
+    enters: ['instances as an object', 'non-string dataviewId', 'dropped item'],
+    build: (): IssueHistory => ({
+      instancesAsObject: true,
+      instances: [
+        { id: 'ok', dataviewId: 'boolean' },
+        { id: 'scalar' },
+        { id: 'boolean', dataviewId: 'null' },
+        { id: 'ok', dataviewId: 'text' },
+      ],
+    }),
+  },
+  {
+    name: 'tilde text',
+    enters: ['hand-written text', 'clean url'],
+    build: (): IssueHistory => ({ free: '~abc', zoom: '1' }),
+  },
+  {
+    name: 'keyword-like text',
+    enters: ['hand-written text', 'clean url'],
+    build: (): IssueHistory => ({ free: 'xtrue', zoom: '1' }),
+  },
+  {
+    name: 'bare key',
+    enters: ['hand-written text', 'clean url'],
+    build: (): IssueHistory => ({ free: 'bare', zoom: '1' }),
+  },
+  {
+    name: 'bad escape',
+    enters: ['hand-written text', 'clean url'],
+    build: (): IssueHistory => ({ free: 'bad escape', zoom: '1' }),
+  },
+  {
     name: 'clean',
     enters: ['clean url'],
     build: (): IssueHistory => ({
@@ -1081,10 +1374,10 @@ oracleProperty({
   id: 'url-workspace-url-issues',
   law: {
     statement:
-      'For every URL, a numeric field whose text is not a decimal number (for an integer field: page fields, vesselIdentityIndex, duration, thickness and ruler or annotation ids, not an integer) is left out and named in urlIssues as not-a-number (a numeric array is left out whole, naming each bad item); dataviewInstances, mapRulers and mapAnnotations that are not lists read as [] with not-a-list; an item that is not an object, or an instance with no usable id, is dropped with invalid-item; null and undefined values are kept and are not issues; a URL with nothing to repair has no urlIssues key; every kept number reads as the number its text writes.',
-    authority: `${DECISION}: parseWorkspace never throws (it runs in the router's parseSearch, so a throw is an SSR 500) and reports the repairs it makes for numbers and for dropped layers or items in a reserved urlIssues key, so the app can show an invalid-link notice.`,
+      'For every URL, a numeric field whose text is not a decimal number (for an integer field: page fields, vesselIdentityIndex, duration, thickness and ruler or annotation ids, not an integer) is left out (absent) and named in urlIssues as not-a-number; a numeric array is left out whole, naming each bad item, where a null item is bad and an undefined item removes that item; dataviewInstances, mapRulers and mapAnnotations that are not lists read as [] with not-a-list, and dataviewInstances given as an object reads as the list of its values; an item that is not an object, or an instance with no usable id, is dropped with invalid-item; a kept instance id and dataviewId read as strings; null and undefined values are kept (undefined present) and are not issues; a bare key reads as null; hand-written text the writer never produces (~abc, vessel-~abc, a bad % escape) reads as it is; a URL with nothing to repair has no urlIssues key; every kept number reads as the number its text writes.',
+    authority: `${DECISION}: parseWorkspace never throws (it runs in the router's parseSearch, so a throw is an SSR 500) and reports the repairs it makes for numbers and for dropped layers or items in a reserved urlIssues key, so the app can show an invalid-link notice. Decisions by Jose Angel (GitHub j8seangel), 2026-12-18: a null item makes a numeric array bad and an undefined item removes it; dataviewId reads as a string; dataviewInstances as an object reads as its values; hand-written text and bare keys read as described.`,
     limits:
-      'Params are named by their full key and the URL index of the item; the order of urlIssues is not part of the promise. A bad % escape and qs limits are not issues.',
+      'Params are named by their full key and the index of the item in the list qs reads (an undefined item moves the later ones up); the order of urlIssues is not part of the promise. A bad % escape and qs limits are not issues.',
   },
   owns: ['src/url-workspace/url-workspace.ts#parseWorkspace'],
   histories: {
@@ -1109,25 +1402,28 @@ oracleProperty({
     const issues = Array.isArray(read.urlIssues) ? (read.urlIssues as Issue[]) : []
     const verdict = differs('read', 'url issues', sortedIssues(issues), sortedIssues(e.issues))
     if (verdict) return verdict
+    // left out means absent: a present undefined would remove the value the app already had
     for (const path of e.leftOut) {
       const found = at(read, path)
-      if (found.has && found.value !== undefined)
+      if (found.has)
         return violation('read', `${path.join('.')} is not left out`, 'url issues', {
           actual: found.value,
-          expected: undefined,
+          expected: 'absent',
         })
     }
     for (const { path, value } of e.kept) {
       const verdict = differs('read', 'url issues', at(read, path).value, value, path.join('.'))
       if (verdict) return verdict
     }
-    const instances = Array.isArray(read.dataviewInstances) ? read.dataviewInstances : []
+    const instances = Array.isArray(read.dataviewInstances)
+      ? (read.dataviewInstances as Data[])
+      : []
     return (
       differs(
         'read',
         'url issues',
-        instances.length,
-        e.keptInstances.length,
+        instances.map((d) => d.id),
+        e.keptIds,
         'the kept instances differ from the URL instances with a usable id'
       ) ?? pass
     )
@@ -1163,6 +1459,7 @@ const FRAGMENTS = [
   '[1]',
   '[id]',
   '[cfg]',
+  '[dsC]',
   '[x]',
   '=',
   '&',
@@ -1211,6 +1508,10 @@ oracleProperty({
     fixed: [
       { name: 'bad escape', history: ['zoom=', '%E0%A4%A'] },
       { name: 'id object', history: ['dvIn', '[0]', '[id]', '[x]', '=', '1'] },
+      {
+        name: 'null datasetsConfig item',
+        history: ['dvIn', '[0]', '[id]', '=', 'x', '&', 'dvIn', '[0]', '[dsC]', '[0]'],
+      },
     ],
   },
   resolve: (fragments: Fragments) => fragments.join(''),
@@ -1262,6 +1563,91 @@ oracleProperty({
       law: 'no throw',
       history: { fixed: 'id object' },
       corrupt: corrupt('read', (r: Data) => ({ ...r, dataviewInstances: [{ id: { x: '1' } }] })),
+    },
+  ],
+})
+
+// ---------------------------------------------------------------------------
+// Law: unwritable values
+// ---------------------------------------------------------------------------
+
+class Point {
+  constructor(readonly x: number) {}
+}
+const ODD_DATE = new Date(Date.UTC(2024, 0, 2, 3, 4, 5))
+const ODD_VALUES = {
+  map: () => new Map([['a', 1]]),
+  set: () => new Set(['a']),
+  function: () => () => 1,
+  'class instance': () => new Point(1),
+  date: () => ODD_DATE,
+}
+type OddKind = keyof typeof ODD_VALUES
+type Unwritable = { kind: OddKind; nested: boolean }
+const UNWRITABLE: Unwritable[] = (Object.keys(ODD_VALUES) as OddKind[]).flatMap((kind) => [
+  { kind, nested: false },
+  { kind, nested: true },
+])
+/** the workspace with value in place of the odd one; absent when value is undefined */
+const unwritableWorkspace = ({ nested }: Unwritable, value: unknown): Data => {
+  const at = value === undefined ? {} : { kodd: value }
+  return nested ? { kfree: { ka: 'x', ...at } } : { ka: 'x', ...at }
+}
+
+oracleProperty({
+  id: 'url-workspace-unwritable-values',
+  law: {
+    statement:
+      'For every workspace value a URL cannot hold (a Map, a Set, a function, a class instance), at the top level or nested, stringifyWorkspace leaves the value out and warns once; a Date is written as its ISO string, with no warning.',
+    authority: `url-workspace.ts deepReplaceKeys warns "dropped non-serializable value"; qs writes a Date as toISOString. ${DECISION}.`,
+    limits: 'One odd value per workspace, next to one plain string.',
+  },
+  owns: ['src/url-workspace/url-workspace.ts#stringifyWorkspace'],
+  histories: { enumerated: UNWRITABLE },
+  label: (u) => `${u.kind}${u.nested ? ' nested' : ''}`,
+  model: (u) => ({
+    // the URL the same workspace writes with the value already left out (or already a string)
+    written: writeUrl(
+      unwritableWorkspace(u, u.kind === 'date' ? ODD_DATE.toISOString() : undefined)
+    ),
+    warnings: u.kind === 'date' ? 0 : 1,
+  }),
+  driver: (u, observe) => {
+    const warn = console.warn
+    let warnings = 0
+    console.warn = () => {
+      warnings++
+    }
+    try {
+      observe('written', writeUrl(unwritableWorkspace(u, ODD_VALUES[u.kind]())))
+    } catch (error) {
+      observe('error', String(error))
+    } finally {
+      console.warn = warn
+    }
+    observe('warnings', warnings)
+  },
+  check: (_u, trace, e) => {
+    const written = need<string>(trace, 'written', 'unwritable values')
+    if (isVerdict(written)) return written
+    return (
+      differs('written', 'unwritable values', written, e.written) ??
+      differs('warnings', 'unwritable values', get(trace, 'warnings'), e.warnings) ??
+      pass
+    )
+  },
+  calibrations: [
+    {
+      name: 'map written',
+      law: 'unwritable values',
+      history: { enumerated: 0 },
+      corrupt: corrupt('written', (w: string) => `${w}&kodd=%5Bobject%20Map%5D`),
+    },
+    {
+      name: 'no warning',
+      law: 'unwritable values',
+      history: { enumerated: 1 },
+      corrupt: corrupt('warnings', () => 0),
     },
   ],
 })
@@ -1367,6 +1753,7 @@ type OldLink =
   | { kind: 'legacy dataset'; field: DatasetField; id: string }
   | { kind: 'legacy event'; id: string }
   | { kind: 'legacy endpoint'; endpoint: string }
+  | { kind: 'no config'; id: string }
 
 const LEGACY_DATASET_IDS = [
   ...Object.keys(ALL_LEGACY_V2_VESSELS_DATASETS_DICT),
@@ -1385,6 +1772,7 @@ const OLD_LINKS: OldLink[] = [
   })),
   { kind: 'legacy endpoint', endpoint: 'carriers-tracks' },
   { kind: 'legacy endpoint', endpoint: 'user-context-tiles' },
+  { kind: 'no config', id: LEGACY_DATASET_IDS[0] },
 ]
 
 const oldLinkLabel = (link: OldLink) =>
@@ -1394,9 +1782,11 @@ const oldLinkLabel = (link: OldLink) =>
       ? `legacy ${link.field} ${link.id}`
       : link.kind === 'legacy event'
         ? `legacy event ${link.id}`
-        : `legacy endpoint ${link.endpoint}`
+        : link.kind === 'no config'
+          ? `no config ${link.id}`
+          : `legacy endpoint ${link.endpoint}`
 
-type OldLinkExpected = { query: string; read: Data; written?: string }
+type OldLinkExpected = { query: string; read: Data; written?: string; migrated?: Data }
 
 const VALUE = 'abcdefg'
 /** old links: the query a link of each kind holds, and what reading it owes */
@@ -1446,6 +1836,20 @@ function oldLinkModel(link: OldLink): OldLinkExpected {
           ],
         },
       }
+    case 'no config': {
+      // an instance with only datasetsConfig still migrates it, and reads with an empty config;
+      // the app also migrates API workspace instances directly, where config may be missing
+      const instance = {
+        id: 'ia',
+        config: {},
+        datasetsConfig: [{ datasetId: currentDatasetId(link.id), endpoint: 'tracks' }],
+      }
+      return {
+        query: `dvIn[0][id]=ia&dvIn[0][dsC][0][dsId]=${encodeURIComponent(link.id)}&dvIn[0][dsC][0][ept]=carriers-tracks`,
+        read: { dataviewInstances: [instance] },
+        migrated: instance,
+      }
+    }
     case 'legacy endpoint':
       return {
         query: `dvIn[0][id]=ia&dvIn[0][cfg][vis]=true&dvIn[0][dsC][0][dsId]=d1&dvIn[0][dsC][0][ept]=${link.endpoint}`,
@@ -1474,7 +1878,7 @@ oracleProperty({
   id: 'url-workspace-old-links',
   law: {
     statement:
-      'For every key the abbreviation table lists, at any depth, reading its abbreviation gives the key and writing the key uses its abbreviation; for every legacy dataset id in the datasets-client legacy tables, an instance that names it in config.datasets, config.info or datasetsConfig[].datasetId reads back the current id, and a legacy event dataset in config.events reads back its current id; an endpoint with the carriers- prefix reads without it and user-context-tiles reads as context-tiles.',
+      'For every key the abbreviation table lists, at any depth, reading its abbreviation gives the key and writing the key uses its abbreviation; for every legacy dataset id in the datasets-client legacy tables, an instance that names it in config.datasets, config.info or datasetsConfig[].datasetId reads back the current id, and a legacy event dataset in config.events reads back its current id; an endpoint with the carriers- prefix reads without it and user-context-tiles reads as context-tiles; parseLegacyDataviewInstanceConfig, which the app runs on API workspace instances, migrates an instance with no config the same way and gives it an empty config.',
     authority: `Shared links stay readable: the abbreviation table is the link format, and migrations.ts with the datasets-client legacy tables (datasets.migrations-v2.ts, "v2 datasets are not compatible with v3 format responses") move old ids forward. ${DECISION}: old links are part of the promise.`,
     limits:
       'One value per link; VMS ids carry one version suffix. The abbreviation table is checked against this frozen copy, so a new abbreviation needs a new entry here.',
@@ -1482,6 +1886,7 @@ oracleProperty({
   owns: [
     'src/url-workspace/url-workspace.ts#parseWorkspace',
     'src/url-workspace/url-workspace.ts#stringifyWorkspace',
+    'src/url-workspace/url-workspace.ts#parseLegacyDataviewInstanceConfig',
   ],
   histories: { enumerated: OLD_LINKS },
   label: oldLinkLabel,
@@ -1492,6 +1897,14 @@ oracleProperty({
       observe('read', readUrl(query))
       if (link.kind === 'abbreviation')
         observe('written', writeUrl({ kfree: { [link.key]: VALUE } }))
+      if (link.kind === 'no config')
+        observe(
+          'migrated',
+          parseLegacyDataviewInstanceConfig({
+            id: 'ia',
+            datasetsConfig: [{ datasetId: link.id, endpoint: 'carriers-tracks' }],
+          } as never)
+        )
     } catch (error) {
       observe('error', String(error))
     }
@@ -1504,6 +1917,9 @@ oracleProperty({
       (e.written === undefined
         ? undefined
         : differs('written', 'old links', get(trace, 'written'), e.written)) ??
+      (e.migrated === undefined
+        ? undefined
+        : differs('migrated', 'old links', get(trace, 'migrated'), e.migrated)) ??
       pass
     )
   },
