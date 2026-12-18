@@ -6,7 +6,7 @@ import { IconButton } from '@globalfishingwatch/ui-components'
 
 import { getSearchIdentityResolved, getVesselProperty } from 'features/_vessels/vessel/vessel.utils'
 import { TrackCategory, trackEvent } from 'features/app/analytics.hooks'
-import { formatInfoField, getVesselGearTypeLabel, getVesselShipTypeLabel } from 'utils/info'
+import { formatInfoField, getVesselGearTypeCode, getVesselShipTypeLabel } from 'utils/info'
 
 import { selectSearchResults, selectSelectedVessels } from './search.slice'
 
@@ -27,7 +27,7 @@ function SearchDownload() {
           'vessel type': getVesselShipTypeLabel({
             shiptypes: getVesselProperty(vessel, 'shiptypes'),
           }),
-          'gear type': getVesselGearTypeLabel({
+          'gear type': getVesselGearTypeCode({
             geartypes: getVesselProperty(vessel, 'geartypes'),
           }),
           owner: formatInfoField(getVesselProperty(vessel, 'owner'), 'owner'),

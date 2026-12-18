@@ -39,6 +39,7 @@ import { cleanFlagState } from 'utils/flags'
 import {
   EMPTY_FIELD_PLACEHOLDER,
   formatInfoField,
+  getVesselGearTypeCode,
   getVesselGearTypeLabel,
   getVesselShipTypeLabel,
 } from 'utils/info'
@@ -144,6 +145,7 @@ export const selectReportVessels = createSelector(
           shipName: formatInfoField(shipname, 'shipname') as string,
           vesselType,
           geartype,
+          geartypeCode: getVesselGearTypeCode(vesselData),
           value: coverage,
           coverageBucket: parseCoverageGraphValueBucket(coverage),
           ssvid: getVesselProperty(identity, 'ssvid', {
@@ -180,6 +182,7 @@ export const selectReportVessels = createSelector(
           geartype:
             (formatInfoField(reportVessel.geartype, 'geartypes') as string) ||
             EMPTY_FIELD_PLACEHOLDER,
+          geartypeCode: getVesselGearTypeCode({ geartypes: reportVessel.geartype }),
           ssvid: reportVessel.mmsi || EMPTY_FIELD_PLACEHOLDER,
           imo: reportVessel.imo || EMPTY_FIELD_PLACEHOLDER,
           callsign: reportVessel.callsign || EMPTY_FIELD_PLACEHOLDER,
