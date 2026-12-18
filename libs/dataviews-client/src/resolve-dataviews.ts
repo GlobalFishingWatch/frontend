@@ -409,58 +409,58 @@ export function getDataviewFilters(dataview: UrlDataviewInstance): DataviewDatas
 }
 
 export function getDataviewSqlFiltersResolved(dataview: DataviewInstance | UrlDataviewInstance) {
-  const datasetsConfigFilters = (dataview.datasetsConfig || [])?.reduce(
+  const datasetsConfigFilters = (dataview.datasetsConfig || []).reduce(
     (acc, datasetConfig) => {
       return { ...acc, ...(datasetConfig.filters || {}) }
     },
     {} as Record<string, any>
   )
   const filters = { ...datasetsConfigFilters, ...(dataview.config?.filters || {}) }
-  const sqlFilters = Object.keys(filters)
+  const isUserDataset = dataview.category === DataviewCategory.User
+  const sqlFilters: string[] = Object.keys(filters)
     .filter((key) => key !== 'vessel-groups')
     .flatMap((filterKey) => {
-      if (!filters[filterKey]) return []
-      const filterValues = Array.isArray(filters[filterKey])
-        ? filters[filterKey]
-        : [filters[filterKey]]
+      const filterValue = filters[filterKey]
+      const filterValues: any[] = Array.isArray(filterValue)
+        ? filterValue
+        : filterValue
+          ? [filterValue]
+          : []
+      // Nothing selected, nothing to filter: `IN ()` is not valid SQL
+      if (!filterValues.length) return []
 
       const dataset = dataview.datasets?.find(
         (d) => getDatasetSchemaItem(d, filterKey) !== undefined
       )
       const datasetSchema = getDatasetSchemaItem(dataset as Dataset, filterKey)
-      const isUserDataset = dataview.category === DataviewCategory.User
       const queryFilterKey =
         // User context layers requires wrapping the filter key with double quotes
         filterKey.includes('_') && isUserDataset ? `"${filterKey}"` : filterKey
-      if (datasetSchema && datasetSchema.type === 'range') {
-        const minPossible = Number(datasetSchema?.enum?.[0])
+      if (datasetSchema?.type === 'range') {
+        const possible = datasetSchema.enum ?? []
         const minSelected = Number(filterValues[0])
-        const minValue = isUserDataset ? `'${minSelected}'` : minSelected
-        const maxPossible = Number(datasetSchema?.enum?.[datasetSchema.enum.length - 1])
         const maxSelected = Number(filterValues[filterValues.length - 1])
-        const maxValue = isUserDataset ? `'${maxSelected}'` : maxSelected
-        if (minSelected !== minPossible && maxSelected !== maxPossible) {
-          return `${queryFilterKey} >= ${minValue} AND ${queryFilterKey} <= ${maxValue}`
-        }
-        if (minSelected !== minPossible) {
-          return `${queryFilterKey} >= ${minValue}`
-        }
-        if (maxSelected !== maxPossible) {
-          return `${queryFilterKey} <= ${maxValue}`
-        }
+        const bound = (operator: string, value: number) =>
+          `${queryFilterKey} ${operator} ${isUserDataset ? `'${value}'` : value}`
         // Full range selected, nothing to filter
-        return []
+        return [
+          ...(minSelected !== Number(possible[0]) ? [bound('>=', minSelected)] : []),
+          ...(maxSelected !== Number(possible[possible.length - 1])
+            ? [bound('<=', maxSelected)]
+            : []),
+        ]
       }
 
       const filterOperator = dataview.config?.filterOperators?.[filterKey] || INCLUDE_FILTER_ID
       const hasNumericFilterValues =
-        datasetSchema?.type !== 'string' && filterValues.every((v: any) => isNumeric(v))
-      if (hasNumericFilterValues && datasetSchema?.type === 'number' && datasetSchema?.operation) {
+        datasetSchema?.type !== 'string' && filterValues.every((v) => isNumeric(v))
+      if (hasNumericFilterValues && datasetSchema?.type === 'number' && datasetSchema.operation) {
         const operator = getOperationOperator(datasetSchema.operation)
         return `${queryFilterKey} ${operator} ${filterValues[0]}`
       }
+      // Standard SQL string literals: a quote inside the value is doubled
       const query = `${queryFilterKey} ${FILTER_OPERATOR_SQL[filterOperator]} (${filterValues
-        .map((f: string) => (hasNumericFilterValues ? `${f}` : `'${f}'`))
+        .map((f) => (hasNumericFilterValues ? `${f}` : `'${String(f).replaceAll("'", "''")}'`))
         .join(', ')})`
       if (filterOperator === EXCLUDE_FILTER_ID) {
         // workaround as bigquery exludes null values
