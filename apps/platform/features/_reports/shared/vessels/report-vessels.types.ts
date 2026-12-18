@@ -9,6 +9,8 @@ export type ReportTableVessel = {
   shipName: string
   vesselType: string
   geartype: string
+  // Raw API codes, for downloads
+  geartypeCode: string
   imo?: string
   callsign?: string
   flag: string

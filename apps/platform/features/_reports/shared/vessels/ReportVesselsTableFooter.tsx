@@ -83,7 +83,7 @@ export default function ReportVesselsTableFooter({ activityUnit }: ReportVessels
           flag: vessel.flag,
           'flag translated': vessel.flagTranslated,
           'GFW vessel type': vessel.vesselType,
-          ...(extendedFields && { 'GFW gear type': vessel.geartype }),
+          ...(extendedFields && { 'GFW gear type': vessel.geartypeCode }),
           ...(activityUnit && {
             [`Total ${reportSubCategory} ${reportUnit}s`]:
               reportVesselGraph === 'coverage'
