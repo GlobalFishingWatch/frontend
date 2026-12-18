@@ -228,14 +228,14 @@ export const parseLegacyDataviewInstanceConfig = (
     ...dataviewInstance,
     config: {
       ...dataviewInstance.config,
-      ...(Array.isArray(dataviewInstance?.config?.datasets) && {
+      ...(Array.isArray(dataviewInstance.config?.datasets) && {
         datasets: dataviewInstance.config.datasets.map(runDatasetMigrations),
       }),
-      ...(dataviewInstance?.config?.info && {
-        info: runDatasetMigrations(dataviewInstance?.config?.info),
+      ...(dataviewInstance.config?.info && {
+        info: runDatasetMigrations(dataviewInstance.config.info),
       }),
-      ...(Array.isArray(dataviewInstance?.config?.events) && {
-        events: dataviewInstance?.config?.events.map((d) => migrateEventsLegacyDatasets(d)),
+      ...(Array.isArray(dataviewInstance.config?.events) && {
+        events: dataviewInstance.config.events.map((d) => migrateEventsLegacyDatasets(d)),
       }),
     },
     ...(Array.isArray(dataviewInstance.datasetsConfig) && {
@@ -443,12 +443,8 @@ const deepDetokenizeValues = (obj: Dictionary<any>, tokens: unknown[]): Dictiona
   })
 
 // Extended logic from qs utils decoder to have some keywords parsed
-const decoder = (str: string, decoder?: any, charset?: string) => {
+const decoder = (str: string) => {
   const strWithoutPlus = str.replace(/\+/g, ' ')
-  if (charset === 'iso-8859-1') {
-    // unescape never throws, no try...catch needed:
-    return strWithoutPlus.replace(/%[0-9a-f]{2}/gi, unescape)
-  }
   const keywords: any = {
     true: true,
     false: false,
