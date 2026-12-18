@@ -34,7 +34,7 @@ import { selectIsVesselLocation } from 'router/routes.selectors'
 import {
   EMPTY_FIELD_PLACEHOLDER,
   formatInfoField,
-  getVesselGearTypeLabel,
+  getVesselGearTypeCode,
   getVesselShipTypeLabel,
 } from 'utils/info'
 
@@ -84,7 +84,7 @@ const IdentityTabWrapper = ({ children }: { children: ReactNode }) => {
       nShipname: formatInfoField(shipname, 'shipname') as string,
       flag: t((t) => t[flag], { defaultValue: flag, ns: 'flags' }) as string,
       shiptypes: getVesselShipTypeLabel(vesselIdentity, { joinCharacter: ' -' }),
-      geartypes: getVesselGearTypeLabel(vesselIdentity, { joinCharacter: ' -' }),
+      geartypes: getVesselGearTypeCode(vesselIdentity),
       registryPublicAuthorizations:
         identitySource === VesselIdentitySourceEnum.Registry
           ? registryPublicAuthorizations &&

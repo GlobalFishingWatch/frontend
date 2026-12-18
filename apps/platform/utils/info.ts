@@ -82,6 +82,23 @@ export const getVesselGearTypeLabel = (
   )
 }
 
+/** Raw API gear type codes (`drifting_longlines|trawlers`), as the API CSV downloads write them */
+export const getVesselGearTypeCode = (
+  { geartypes: geartype } = {} as Pick<VesselDataIdentity, 'geartypes'> | { geartypes?: string }
+): string => {
+  if (geartype === API_LOGIN_REQUIRED) {
+    return geartype
+  }
+  return uniq(
+    (Array.isArray(geartype) ? geartype : [geartype]).flatMap(
+      (gear) => gear?.toLowerCase().split('|') ?? []
+    )
+  )
+    .filter(Boolean)
+    .toSorted((a, b) => a.localeCompare(b))
+    .join('|')
+}
+
 export const formatInfoField = (
   fieldValue: string | string[] | number | undefined,
   type:
