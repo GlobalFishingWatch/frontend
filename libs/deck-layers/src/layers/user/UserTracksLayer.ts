@@ -30,6 +30,7 @@ import {
   TRACK_VISIBLE_WIDTH,
 } from '#config/layers.config'
 import { LayerGroup } from '#config/sort.config'
+import { getWGSLUniformsSource } from '#layers/_shared/wgsl.utils'
 import type { ContextFeature, ContextSublayerCallbackParams } from '#layers/context/context.types'
 import { getContextId } from '#layers/context/context.utils'
 import { DEFAULT_HIGHLIGHT_COLOR_VEC } from '#layers/vessel/vessel.config'
@@ -67,17 +68,23 @@ const uniformBlock = `
   } track;
 `
 
+const uniformTypes = {
+  startTime: 'f32',
+  endTime: 'f32',
+  highlightStartTime: 'f32',
+  highlightEndTime: 'f32',
+  pickWidthRatio: 'f32',
+} as const
+
+// WebGPU twin of uniformBlock, generated from the same uniformTypes
+const wgslModuleSource = getWGSLUniformsSource('track', uniformTypes)
+
 const trackLayerUniforms = {
   name: 'track',
   vs: uniformBlock,
   fs: uniformBlock,
-  uniformTypes: {
-    startTime: 'f32',
-    endTime: 'f32',
-    highlightStartTime: 'f32',
-    highlightEndTime: 'f32',
-    pickWidthRatio: 'f32',
-  },
+  source: wgslModuleSource,
+  uniformTypes,
 }
 
 export class UserTracksPathLayer<
@@ -94,11 +101,10 @@ export class UserTracksPathLayer<
       ...(shaders.plugins || []),
       {
         name: 'UserTracksLayer',
+        // luma declares these in both GLSL and WGSL, before the hook functions that read them
+        vertexInputs: { instanceTimestamps: 'f32' },
+        interStageVariables: { vTime: { type: 'f32' } },
         injections: {
-          'glsl:vs:#decl': /*glsl*/ `
-        in float instanceTimestamps;
-        out float vTime;
-      `,
           // Widen the stroke to the hover target, but only in the picking pass. Keeps one layer
           // doing both jobs without paying for the wide band's fragments on every drawn frame.
           'glsl:vs:DECKGL_FILTER_SIZE': /*glsl*/ `
@@ -113,9 +119,6 @@ export class UserTracksPathLayer<
           gl_Position.z = 1.0;
         }
       `,
-          'glsl:fs:#decl': /*glsl*/ `
-        in float vTime;
-      `,
           'glsl:fs:#main-start': /*glsl*/ `
       // Drop the segments outside of the time window
         if(vTime > 0.0 && (vTime < track.startTime || vTime > track.endTime)) {
@@ -125,6 +128,28 @@ export class UserTracksPathLayer<
           'glsl:fs:DECKGL_FILTER_COLOR': /*glsl*/ `
         if (vTime > 0.0 && vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
           color = vec4(${DEFAULT_HIGHLIGHT_COLOR_VEC.join(',')});
+        }
+      `,
+          // WebGPU twin of the GLSL hooks above: keep both in sync
+          'wgsl:vs:DECKGL_FILTER_SIZE': /* wgsl */ `
+        if (picking.isActive > 0.5) {
+          *size *= track.pickWidthRatio;
+        }
+      `,
+          // WGSL #main-end lands after the entry point's return, so this hook does its job
+          'wgsl:vs:DECKGL_FILTER_GL_POSITION': /* wgsl */ `
+        vTime = instanceTimestamps;
+        if (vTime > 0.0 && vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
+          (*position).z = 1.0;
+        }
+      `,
+          // in the color hook, not #main-start, so it reads vTime after luma copies the varying in
+          'wgsl:fs:DECKGL_FILTER_COLOR': /* wgsl */ `
+        if (vTime > 0.0 && (vTime < track.startTime || vTime > track.endTime)) {
+          discard;
+        }
+        if (vTime > 0.0 && vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
+          *color = vec4<f32>(${DEFAULT_HIGHLIGHT_COLOR_VEC.join(',')});
         }
       `,
         },

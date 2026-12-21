@@ -2,6 +2,8 @@ import type { Accessor, DefaultProps } from '@deck.gl/core'
 import type { IconLayerProps } from '@deck.gl/layers'
 import { IconLayer } from '@deck.gl/layers'
 
+import { getWGSLUniformsSource } from '#layers/_shared/wgsl.utils'
+
 export type _FourwingsPositionsIconLayerProps<DataT = any> = {
   /** 1 when the feature belongs to a highlighted vessel, 0 otherwise */
   getHighlighted?: Accessor<DataT, number>
@@ -56,15 +58,30 @@ const vsModuleSource = /* glsl */ `${uniformBlock}
   }
 `
 
+const uniformTypes = {
+  dimOpacity: 'f32',
+  highlightTimeStart: 'f32',
+  highlightTimeEnd: 'f32',
+} as const
+
+// WebGPU twin of uniformBlock + vsModuleSource: keep the function in sync
+const wgslModuleSource = /* wgsl */ `${getWGSLUniformsSource('positionsHighlight', uniformTypes)}
+fn positions_isHighlighted(vesselHighlighted: f32, stime: f32) -> f32 {
+  if (positionsHighlight.highlightTimeEnd > positionsHighlight.highlightTimeStart &&
+      stime >= positionsHighlight.highlightTimeStart &&
+      stime < positionsHighlight.highlightTimeEnd) {
+    return 1.0;
+  }
+  return vesselHighlighted;
+}
+`
+
 const positionsHighlightUniforms = {
   name: 'positionsHighlight',
   vs: vsModuleSource,
   fs: uniformBlock,
-  uniformTypes: {
-    dimOpacity: 'f32',
-    highlightTimeStart: 'f32',
-    highlightTimeEnd: 'f32',
-  },
+  source: wgslModuleSource,
+  uniformTypes,
 } as const
 
 /**
@@ -94,14 +111,14 @@ export class FourwingsPositionsIconLayer<
       ...(shaders.plugins || []),
       {
         name: 'FourwingsPositionsIconLayer',
+        // luma declares these in both GLSL and WGSL, before the hook functions that read them
+        vertexInputs: {
+          instanceHighlighted: 'f32',
+          instanceStime: 'f32',
+          instanceHighlightScale: 'f32',
+        },
+        interStageVariables: { vHighlighted: { type: 'f32' } },
         injections: {
-          'glsl:vs:#decl': /* glsl */ `
-        in float instanceHighlighted;
-        in float instanceStime;
-        in float instanceHighlightScale;
-        out float vHighlighted;
-      `,
-          // luma emits #decl before the hook functions, so the hook can read the instance attributes
           'glsl:vs:DECKGL_FILTER_SIZE': /* glsl */ `
         size *= mix(1.0, instanceHighlightScale,
           positions_isHighlighted(instanceHighlighted, instanceStime));
@@ -109,11 +126,16 @@ export class FourwingsPositionsIconLayer<
           'glsl:vs:#main-end': /* glsl */ `
         vHighlighted = positions_isHighlighted(instanceHighlighted, instanceStime);
       `,
-          'glsl:fs:#decl': /* glsl */ `
-        in float vHighlighted;
-      `,
           'glsl:fs:DECKGL_FILTER_COLOR': /* glsl */ `
         color.a *= mix(positionsHighlight.dimOpacity, 1.0, vHighlighted);
+      `,
+          // WGSL #main-end lands after the entry point's return, so the varying is written here
+          'wgsl:vs:DECKGL_FILTER_SIZE': /* wgsl */ `
+        vHighlighted = positions_isHighlighted(instanceHighlighted, instanceStime);
+        *size *= mix(1.0, instanceHighlightScale, vHighlighted);
+      `,
+          'wgsl:fs:DECKGL_FILTER_COLOR': /* wgsl */ `
+        (*color).a *= mix(positionsHighlight.dimOpacity, 1.0, vHighlighted);
       `,
         },
       },

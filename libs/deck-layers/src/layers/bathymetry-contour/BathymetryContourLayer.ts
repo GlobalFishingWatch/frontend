@@ -18,6 +18,7 @@ import { DataviewType } from '@globalfishingwatch/api-types'
 
 import { HOVER_DEBOUNCE_DELAY } from '#config/layers.config'
 import { LayerGroup } from '#config/sort.config'
+import { getWGSLUniformsSource } from '#layers/_shared/wgsl.utils'
 import { LabelLayer } from '#layers/labels/LabelLayer'
 import { PMTilesLayer } from '#layers/pm-tiles/index'
 import { getLayerGroupOffset, hexToDeckColor } from '#utils'
@@ -78,15 +79,21 @@ const uniformBlock = /*glsl*/ `
   } bathymetry;
 `
 
+const uniformTypes = {
+  highlightedElevation: 'f32',
+  zoomOpacity: 'f32',
+  highlightColor: 'vec4<f32>',
+  highlightWidth: 'f32',
+} as const
+
+// WebGPU twin of uniformBlock, generated from the same uniformTypes
+const wgslModuleSource = getWGSLUniformsSource('bathymetry', uniformTypes)
+
 const bathymetryLayerUniforms = {
   name: 'bathymetry',
   vs: uniformBlock,
-  uniformTypes: {
-    highlightedElevation: 'f32',
-    zoomOpacity: 'f32',
-    highlightColor: 'vec4<f32>',
-    highlightWidth: 'f32',
-  },
+  source: wgslModuleSource,
+  uniformTypes,
 }
 
 type BathymetryContourPathLayerProps<DataT = any> = _BathymetryContourPathLayerProps<DataT> &
@@ -119,9 +126,10 @@ class BathymetryContourPathLayer<DataT = any> extends PathLayer<
       ...(shaders.plugins || []),
       {
         name: 'BathymetryContourLayer',
+        // luma declares it in both GLSL and WGSL, before the hook functions that read it
+        vertexInputs: { instanceElevations: 'f32' },
         injections: {
           'glsl:vs:#decl': /*glsl*/ `
-        in float instanceElevations;
         bool bathymetry_isHighlighted() {
           return abs(instanceElevations - bathymetry.highlightedElevation) < 0.5;
         }
@@ -140,6 +148,29 @@ class BathymetryContourPathLayer<DataT = any> extends PathLayer<
           color = bathymetry.highlightColor;
         } else {
           color.a *= bathymetry.zoomOpacity;
+        }
+      `,
+          // WebGPU twin of the GLSL hooks above: keep both in sync
+          'wgsl:vs:#decl': /* wgsl */ `
+        fn bathymetry_isHighlighted() -> bool {
+          return abs(instanceElevations - bathymetry.highlightedElevation) < 0.5;
+        }
+      `,
+          // WGSL path passes the half width in pixels (GLSL: common units), so no project_pixel_size
+          'wgsl:vs:DECKGL_FILTER_SIZE': /* wgsl */ `
+        if (bathymetry_isHighlighted()) {
+          *size = vec3<f32>(max((*size).xy, vec2<f32>(bathymetry.highlightWidth * 0.5)), (*size).z);
+        }
+        if (picking.isActive > 0.5) {
+          *size = vec3<f32>(max((*size).xy, vec2<f32>(${(PICK_TARGET_WIDTH / 2).toFixed(1)})), (*size).z);
+        }
+      `,
+          // the WGSL path has no vertex DECKGL_FILTER_COLOR; this is its vertex color hook
+          'wgsl:vs:DECKGL_FILTER_PATH_COLOR_VERTEX': /* wgsl */ `
+        if (bathymetry_isHighlighted()) {
+          *color = bathymetry.highlightColor;
+        } else {
+          (*color).a *= bathymetry.zoomOpacity;
         }
       `,
         },

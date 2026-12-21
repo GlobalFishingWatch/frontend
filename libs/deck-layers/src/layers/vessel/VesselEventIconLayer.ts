@@ -5,6 +5,8 @@ import { ScatterplotLayer } from '@deck.gl/layers'
 
 import type { EventTypes } from '@globalfishingwatch/api-types'
 
+import { getWGSLUniformsSource } from '#layers/_shared/wgsl.utils'
+
 import { DEFAULT_HIGHLIGHT_COLOR_VEC, EVENT_SHAPES, SHAPES_ORDINALS } from './vessel.config'
 
 export type _VesselEventIconLayerProps<DataT = any> = DataFilterExtensionProps & {
@@ -59,14 +61,20 @@ const uniformBlock = `
   } events;
 `
 
+const uniformTypes = {
+  highlightStartTime: 'f32',
+  highlightEndTime: 'f32',
+} as const
+
+// WebGPU twin of uniformBlock, generated from the same uniformTypes
+const wgslModuleSource = getWGSLUniformsSource('events', uniformTypes)
+
 const eventsLayerUniforms = {
   name: 'events',
   vs: uniformBlock,
   fs: uniformBlock,
-  uniformTypes: {
-    highlightStartTime: 'f32',
-    highlightEndTime: 'f32',
-  },
+  source: wgslModuleSource,
+  uniformTypes,
 }
 
 export class VesselEventIconLayer<
@@ -110,17 +118,14 @@ export class VesselEventIconLayer<
       ...(shaders.plugins || []),
       {
         name: 'VesselEventIconLayer',
+        // luma declares these in both GLSL and WGSL, before the hook functions that read them
+        vertexInputs: { instanceShapes: 'f32', instanceStart: 'f32', instanceEnd: 'f32' },
+        interStageVariables: {
+          vStart: { type: 'f32' },
+          vEnd: { type: 'f32' },
+          vShape: { type: 'f32' },
+        },
         injections: {
-          'glsl:vs:#decl': /*glsl*/ `
-        in float instanceShapes;
-        in float instanceId;
-        in float instanceStart;
-        in float instanceEnd;
-
-        out float vStart;
-        out float vEnd;
-        out float vShape;
-      `,
           'glsl:vs:#main-end': /*glsl*/ `
         vShape = instanceShapes;
         vStart = instanceStart;
@@ -130,9 +135,6 @@ export class VesselEventIconLayer<
         }
       `,
           'glsl:fs:#decl': /*glsl*/ `
-        in float vShape;
-        in float vStart;
-        in float vEnd;
         const int SHAPE_SQUARE = ${SHAPES_ORDINALS.square};
         const int SHAPE_DIAMOND = ${SHAPES_ORDINALS.diamond};
         const int SHAPE_DIAMOND_STROKE = ${SHAPES_ORDINALS.diamondStroke};
@@ -171,6 +173,57 @@ export class VesselEventIconLayer<
           float lineWidth = 0.15;
           if (d1 > lineWidth && d2 > lineWidth) {
             color = vec4(0,0,0,0);
+          }
+        }
+      `,
+          // WebGPU twin of the GLSL hooks above: keep both in sync
+          // WGSL #main-end lands after the entry point's return, so this hook does its job
+          'wgsl:vs:DECKGL_FILTER_GL_POSITION': /* wgsl */ `
+        vShape = instanceShapes;
+        vStart = instanceStart;
+        vEnd = instanceEnd;
+        if (vStart < events.highlightEndTime && vEnd > events.highlightStartTime) {
+          (*position).z = 1.0;
+        }
+      `,
+          'wgsl:fs:#decl': /* wgsl */ `
+        const SHAPE_SQUARE: i32 = ${SHAPES_ORDINALS.square};
+        const SHAPE_DIAMOND: i32 = ${SHAPES_ORDINALS.diamond};
+        const SHAPE_DIAMOND_STROKE: i32 = ${SHAPES_ORDINALS.diamondStroke};
+        const SHAPE_X: i32 = ${SHAPES_ORDINALS.x};
+        const SHAPE_PLUS: i32 = ${SHAPES_ORDINALS.plus};
+      `,
+          'wgsl:fs:DECKGL_FILTER_COLOR': /* wgsl */ `
+        let uv = abs(geometry.uv);
+        let uvOriginal = geometry.uv;
+        let shape = i32(vShape);
+        if (vStart < events.highlightEndTime && vEnd > events.highlightStartTime) {
+          *color = vec4<f32>(${DEFAULT_HIGHLIGHT_COLOR_VEC.join(',')});
+        }
+        let lineWidth = 0.15;
+        if (shape == SHAPE_SQUARE) {
+          if (uv.x > 0.7 || uv.y > 0.7) {
+            *color = vec4<f32>(0.0);
+          }
+        } else if (shape == SHAPE_DIAMOND) {
+          if (uv.x + uv.y > 1.0) {
+            *color = vec4<f32>(0.0);
+          }
+        } else if (shape == SHAPE_DIAMOND_STROKE) {
+          if (uv.x + uv.y > 1.0 || uv.x + uv.y < 0.7) {
+            *color = vec4<f32>(0.0);
+          }
+        } else if (shape == SHAPE_X) {
+          let d1 = abs(uvOriginal.x - uvOriginal.y) / sqrt(2.0);
+          let d2 = abs(uvOriginal.x + uvOriginal.y) / sqrt(2.0);
+          if (d1 > lineWidth && d2 > lineWidth) {
+            *color = vec4<f32>(0.0);
+          }
+        } else if (shape == SHAPE_PLUS) {
+          let d1 = abs(uvOriginal.x);
+          let d2 = abs(uvOriginal.y);
+          if (d1 > lineWidth && d2 > lineWidth) {
+            *color = vec4<f32>(0.0);
           }
         }
       `,

@@ -34,18 +34,40 @@ class PaddedCharactersLayer extends _MultiIconLayer<any> {
   getShaders() {
     const shaders = super.getShaders()
     const pad = FONT_ATLAS_PADDING.toFixed(1)
-    shaders.vs = shaders.vs
-      .replace(
+    shaders.vs = replaceOrThrow(shaders.vs, [
+      [
         'vec2 iconSize = instanceIconFrames.zw;',
-        `vec2 iconSize = instanceIconFrames.zw + ${pad} * 2.0;`
-      )
-      .replace('instanceIconFrames.xy,', `instanceIconFrames.xy - ${pad},`)
-      .replace(
+        `vec2 iconSize = instanceIconFrames.zw + ${pad} * 2.0;`,
+      ],
+      ['instanceIconFrames.xy,', `instanceIconFrames.xy - ${pad},`],
+      [
         'instanceIconFrames.xy + iconSize,',
-        `instanceIconFrames.xy + instanceIconFrames.zw + ${pad},`
-      )
+        `instanceIconFrames.xy + instanceIconFrames.zw + ${pad},`,
+      ],
+    ])
+    // WebGPU twin of the GLSL patch above: keep both in sync
+    shaders.source = replaceOrThrow(shaders.source, [
+      [
+        'let iconSize = inp.instanceIconFrames.zw;',
+        `let iconSize = inp.instanceIconFrames.zw + ${pad} * 2.0;`,
+      ],
+      [
+        'mix(inp.instanceIconFrames.xy, inp.instanceIconFrames.xy + iconSize, uvMix)',
+        `mix(inp.instanceIconFrames.xy - ${pad}, inp.instanceIconFrames.xy + inp.instanceIconFrames.zw + ${pad}, uvMix)`,
+      ],
+    ])
     return shaders
   }
+}
+
+/** Patches deck's shader source; throws when a deck upgrade changed the patched line. */
+function replaceOrThrow(source: string, replacements: [string, string][]): string {
+  return replacements.reduce((result, [from, to]) => {
+    if (!result.includes(from)) {
+      throw new Error(`PaddedCharactersLayer: shader line not found: ${from}`)
+    }
+    return result.replace(from, to)
+  }, source)
 }
 
 type LabelDevice = LayerContext['device']
@@ -76,8 +98,11 @@ function getSharedAtlasTexture(device: LabelDevice, atlas: FontAtlas): LabelText
       },
       mipLevels: device.getMipLevelCount(atlas.width, atlas.height),
     })
+    // without mipmaps, minified glyphs sample empty levels and labels vanish
     if (device.type === 'webgl') {
       texture.generateMipmapsWebGL()
+    } else if (device.type === 'webgpu') {
+      device.generateMipmapsWebGPU(texture)
     }
     byAtlas.set(atlas, texture)
   }
@@ -213,6 +238,9 @@ export class LabelLayer<DataT = unknown> extends CompositeLayer<
           parameters: { depthCompare: 'always', depthWriteEnabled: false },
           _subLayerProps: { characters: { type: PaddedCharactersLayer } },
           ...(getPixelOffset && { getPixelOffset }),
+          // shortcut: deck 10 rc.2 attribute transitions hide every label on WebGPU (checked
+          // 2026-12-21); re-test and drop this when upgrading deck
+          ...(this.context.device?.type === 'webgpu' && { transitions: {} }),
         }
       ),
     ]

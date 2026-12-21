@@ -3,6 +3,8 @@ import type { ScatterplotLayerProps } from '@deck.gl/layers'
 import { ScatterplotLayer } from '@deck.gl/layers'
 import { Geometry, Model } from '@luma.gl/engine'
 
+import { getWGSLUniformsSource } from '#layers/_shared/wgsl.utils'
+
 type _VectorsLayerProps<DataT> = {
   data: LayerDataSource<DataT>
   getVelocity?: Accessor<DataT, number>
@@ -26,13 +28,17 @@ const uniformBlock = `
   } vectors;
 `
 
+const uniformTypes = {
+  maxVelocity: 'f32',
+} as const
+
 const vectorsLayerUniforms = {
   name: 'vectors',
   vs: uniformBlock,
   fs: uniformBlock,
-  uniformTypes: {
-    maxVelocity: 'f32',
-  },
+  // WebGPU twin of uniformBlock, generated from the same uniformTypes
+  source: getWGSLUniformsSource('vectors', uniformTypes),
+  uniformTypes,
 }
 
 export default class VectorsLayer<
@@ -107,13 +113,14 @@ export default class VectorsLayer<
         ...(shaders.plugins || []),
         {
           name: 'VectorsLayer',
+          // luma declares these in both GLSL and WGSL, before the hook functions that read them
+          vertexInputs: { instanceDirections: 'f32', instanceVelocity: 'f32' },
+          interStageVariables: {
+            vVelocity: { type: 'f32' },
+            vNormalizedVelocity: { type: 'f32' },
+          },
           injections: {
             'glsl:vs:#decl': `
-          in float instanceDirections;
-          in float instanceVelocity;
-          out float vVelocity;
-          out float vNormalizedVelocity;
-
           vec2 rotate_by_angle(vec2 vertex, float angle) {
             float angle_radian = angle * PI / 180.0;
             float cos_angle = cos(angle_radian);
@@ -150,10 +157,6 @@ export default class VectorsLayer<
           vNormalizedVelocity = normalizedVelocity;
           vVelocity = normalizedVelocity;
         `,
-            'glsl:fs:#decl': `
-          in float vVelocity;
-          in float vNormalizedVelocity;
-        `,
             'glsl:fs:DECKGL_FILTER_COLOR': `
           // Don't render if velocity is invalid or zero
           if (vNormalizedVelocity <= 0.0) {
@@ -171,6 +174,47 @@ export default class VectorsLayer<
           // Combine velocity-based opacity with gradient
           color.a *= baseSpeedOpacity * gradientFactor;
           color.a = clamp(color.a, 0.0, 1.0);
+        `,
+            // WebGPU twin of the GLSL hooks above: keep both in sync
+            'wgsl:vs:#decl': /* wgsl */ `
+          fn vectors_rotateByAngle(vertex: vec2<f32>, angle: f32) -> vec2<f32> {
+            let angleRadian = angle * PI / 180.0;
+            let cosAngle = cos(angleRadian);
+            let sinAngle = sin(angleRadian);
+            return mat2x2<f32>(cosAngle, -sinAngle, sinAngle, cosAngle) * vertex;
+          }
+        `,
+            'wgsl:vs:DECKGL_FILTER_SIZE': /* wgsl */ `
+          if (instanceVelocity <= 0.0) {
+            *size = vec3<f32>(0.0, 0.0, (*size).z);
+            return;
+          }
+          let normalizedVelocity = clamp(instanceVelocity / vectors.maxVelocity, 0.0, 1.0);
+          let sizeFactor = pow(normalizedVelocity, 0.7);
+          let baseLength = mix(0.2, 0.65, sizeFactor);
+          let baseWidth = mix(0.2, 0.45, sizeFactor);
+          (*size).x *= baseWidth;
+          (*size).y *= baseLength;
+          // GLSL mod() floors; WGSL % truncates
+          let normalizedDirection = instanceDirections - 360.0 * floor(instanceDirections / 360.0);
+          *size = vec3<f32>(vectors_rotateByAngle((*size).xy, normalizedDirection), (*size).z);
+        `,
+            // WGSL #main-end lands after the entry point's return, so this hook does its job
+            'wgsl:vs:DECKGL_FILTER_GL_POSITION': /* wgsl */ `
+          vNormalizedVelocity = select(
+            0.0,
+            clamp(instanceVelocity / vectors.maxVelocity, 0.0, 1.0),
+            instanceVelocity > 0.0
+          );
+          vVelocity = vNormalizedVelocity;
+        `,
+            'wgsl:fs:DECKGL_FILTER_COLOR': /* wgsl */ `
+          if (vNormalizedVelocity <= 0.0) {
+            discard;
+          }
+          let baseSpeedOpacity = mix(0.1, 1.0, vVelocity);
+          let gradientFactor = mix(0.8, 1.4, geometry.uv.y);
+          (*color).a = clamp((*color).a * baseSpeedOpacity * gradientFactor, 0.0, 1.0);
         `,
           },
         },

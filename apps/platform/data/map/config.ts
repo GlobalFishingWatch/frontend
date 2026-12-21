@@ -178,8 +178,8 @@ export const REPORT_ONLY_VISIBLE_LAYERS = [
 
 // Shared by every deck in the app (map, places map, timebar). luma defaults `debug` to
 // NODE_ENV !== 'production', which wraps every WebGL call in dev and tests; opt in explicitly.
-// deck 10 defaults to WebGPU; our layers are GLSL-only and we target Chrome 87 / Safari 15.
+// No `type`: deck 10 picks WebGPU when available and falls back to WebGL (Chrome 87 / Safari 15).
+// Custom layers carry GLSL and WGSL shaders (see .claude/rules/deck-layers/wgsl-shader-port.md).
 export const DECK_DEVICE_PROPS = {
-  type: 'webgl',
   debug: process.env.DEBUG_DECK_LUMA === 'true',
 } as const

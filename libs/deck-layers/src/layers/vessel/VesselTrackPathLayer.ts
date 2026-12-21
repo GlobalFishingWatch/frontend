@@ -8,6 +8,7 @@ import type { VesselTrackData, VesselTrackGraphExtent } from '@globalfishingwatc
 import { toRelativeTimestamp } from '@globalfishingwatch/deck-loaders'
 
 import { MAX_FILTER_VALUE, TRACK_PICK_WIDTH, TRACK_VISIBLE_WIDTH } from '#config/layers.config'
+import { getWGSLUniformsSource } from '#layers/_shared/wgsl.utils'
 import { getUTCDateTime } from '#utils'
 import { colorToVec, hexToDeckColor } from '#utils/colors'
 
@@ -182,17 +183,20 @@ function generateShaderColorSteps({
   property,
   operation,
   stepsNum = VESSEL_GRAPH_STEPS,
+  color = 'color',
 }: {
   property: 'vSpeed' | 'vElevation'
   operation: '>=' | '<='
   stepsNum?: number
+  /** `*color` in WGSL, where the hook receives a pointer */
+  color?: 'color' | '*color'
 }) {
   return [...Array(stepsNum)]
     .map((_, index) => {
       if (index === stepsNum - 1) {
-        return `{ color = track.color${index}; }`
+        return `{ ${color} = track.color${index}; }`
       }
-      return `if (${property} ${operation} track.value${index}) { color = track.color${index}; }`
+      return `if (${property} ${operation} track.value${index}) { ${color} = track.color${index}; }`
     })
     .join(' else ')
 }
@@ -263,45 +267,48 @@ const uniformBlock = `
   } track;
 `
 
+const trackUniformTypes = {
+  startTime: 'f32',
+  endTime: 'f32',
+  highlightStartTime: 'f32',
+  highlightEndTime: 'f32',
+  highlightEventStartTime: 'f32',
+  highlightEventEndTime: 'f32',
+  minSpeedFilter: 'f32',
+  maxSpeedFilter: 'f32',
+  minElevationFilter: 'f32',
+  maxElevationFilter: 'f32',
+  value0: 'f32',
+  value1: 'f32',
+  value2: 'f32',
+  value3: 'f32',
+  value4: 'f32',
+  value5: 'f32',
+  value6: 'f32',
+  value7: 'f32',
+  value8: 'f32',
+  value9: 'f32',
+  color0: 'vec4<f32>',
+  color1: 'vec4<f32>',
+  color2: 'vec4<f32>',
+  color3: 'vec4<f32>',
+  color4: 'vec4<f32>',
+  color5: 'vec4<f32>',
+  color6: 'vec4<f32>',
+  color7: 'vec4<f32>',
+  color8: 'vec4<f32>',
+  color9: 'vec4<f32>',
+  colorBy: 'f32',
+  gapSegmentThreshold: 'f32',
+  pickWidthRatio: 'f32',
+} as const
+
 const trackLayerUniforms = {
   name: 'track',
   vs: uniformBlock,
   fs: uniformBlock,
-  uniformTypes: {
-    startTime: 'f32',
-    endTime: 'f32',
-    highlightStartTime: 'f32',
-    highlightEndTime: 'f32',
-    highlightEventStartTime: 'f32',
-    highlightEventEndTime: 'f32',
-    minSpeedFilter: 'f32',
-    maxSpeedFilter: 'f32',
-    minElevationFilter: 'f32',
-    maxElevationFilter: 'f32',
-    value0: 'f32',
-    value1: 'f32',
-    value2: 'f32',
-    value3: 'f32',
-    value4: 'f32',
-    value5: 'f32',
-    value6: 'f32',
-    value7: 'f32',
-    value8: 'f32',
-    value9: 'f32',
-    color0: 'vec4<f32>',
-    color1: 'vec4<f32>',
-    color2: 'vec4<f32>',
-    color3: 'vec4<f32>',
-    color4: 'vec4<f32>',
-    color5: 'vec4<f32>',
-    color6: 'vec4<f32>',
-    color7: 'vec4<f32>',
-    color8: 'vec4<f32>',
-    color9: 'vec4<f32>',
-    colorBy: 'f32',
-    gapSegmentThreshold: 'f32',
-    pickWidthRatio: 'f32',
-  },
+  source: getWGSLUniformsSource('track', trackUniformTypes),
+  uniformTypes: trackUniformTypes,
 }
 
 export class VesselTrackPathLayer<
@@ -322,17 +329,20 @@ export class VesselTrackPathLayer<
       ...(shaders.plugins || []),
       {
         name: 'VesselTrackPathLayer',
+        // luma declares these in both GLSL and WGSL, before the hook functions that read them
+        vertexInputs: {
+          instanceTimestamps: 'f32',
+          ...(includeSpeed && { instanceSpeeds: 'f32' }),
+          ...(includeElevation && { instanceElevations: 'f32' }),
+          ...(includeGap && { instanceGaps: 'f32' }),
+        },
+        interStageVariables: {
+          vTime: { type: 'f32' },
+          vSpeed: { type: 'f32' },
+          vElevation: { type: 'f32' },
+          vGap: { type: 'f32' },
+        },
         injections: {
-          'glsl:vs:#decl': /*glsl*/ `
-        in float instanceTimestamps;
-        ${includeSpeed ? 'in float instanceSpeeds;' : ''}
-        ${includeElevation ? 'in float instanceElevations;' : ''}
-        ${includeGap ? 'in float instanceGaps;' : ''}
-        out float vTime;
-        out float vSpeed;
-        out float vElevation;
-        out float vGap;
-        `,
           'glsl:vs:DECKGL_FILTER_SIZE': /*glsl*/ `
         vTime = instanceTimestamps;
         ${includeSpeed ? 'vSpeed = instanceSpeeds;' : 'vSpeed = 0.0;'}
@@ -351,12 +361,6 @@ export class VesselTrackPathLayer<
         if(vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
           gl_Position.z = 1.0;
         }
-      `,
-          'glsl:fs:#decl': /*glsl*/ `
-        in float vTime;
-        in float vSpeed;
-        in float vElevation;
-        in float vGap;
       `,
           // Drop the segments outside of the time window
           'glsl:fs:#main-start': /*glsl*/ `
@@ -403,6 +407,53 @@ export class VesselTrackPathLayer<
 
         if (vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
           color = vec4(${DEFAULT_HIGHLIGHT_COLOR_VEC.join(',')});
+        }
+      `,
+          // WebGPU twin of the GLSL hooks above: keep both in sync.
+          // WGSL path passes the half width in pixels (GLSL: common units); both only scale it.
+          'wgsl:vs:DECKGL_FILTER_SIZE': /* wgsl */ `
+        vTime = instanceTimestamps;
+        ${includeSpeed ? 'vSpeed = instanceSpeeds;' : 'vSpeed = 0.0;'}
+        ${includeElevation ? 'vElevation = instanceElevations;' : 'vElevation = 0.0;'}
+        ${includeGap ? 'vGap = instanceGaps;' : 'vGap = 0.0;'}
+        if (vTime > track.highlightEventStartTime && vTime < track.highlightEventEndTime) {
+          *size *= 4.0;
+        }
+        if (picking.isActive > 0.5) {
+          *size *= track.pickWidthRatio;
+        }
+        `,
+          // WGSL #main-end lands after the entry point's return, so this hook does its job
+          'wgsl:vs:DECKGL_FILTER_GL_POSITION': /* wgsl */ `
+        if (vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
+          (*position).z = 1.0;
+        }
+      `,
+          // the #main-start discard lives here so it reads vTime after luma copies the varying in
+          'wgsl:fs:DECKGL_FILTER_COLOR': /* wgsl */ `
+        if (vTime <= track.startTime || vTime >= track.endTime) {
+          discard;
+        }
+        if (track.colorBy == ${COLOR_BY.speed}.0) {
+          ${generateShaderColorSteps({ property: 'vSpeed', operation: '<=', color: '*color' })}
+        } else if (track.colorBy == ${COLOR_BY.elevation}.0) {
+          ${generateShaderColorSteps({ property: 'vElevation', operation: '>=', color: '*color' })}
+        }
+        if (vSpeed < track.minSpeedFilter ||
+            vSpeed > track.maxSpeedFilter ||
+            vElevation < track.minElevationFilter ||
+            vElevation > track.maxElevationFilter)
+        {
+          if (picking.isActive > 0.5) {
+            discard;
+          }
+          (*color).a = 0.25;
+        }
+        if (picking.isActive < 0.5 && track.gapSegmentThreshold > 0.0 && vGap > track.gapSegmentThreshold) {
+          discard;
+        }
+        if (vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
+          *color = vec4<f32>(${DEFAULT_HIGHLIGHT_COLOR_VEC.join(',')});
         }
       `,
         },

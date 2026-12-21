@@ -1,15 +1,15 @@
 ---
 name: deck-viewstate-url-seed
-description: DeckGL must not render before the URL viewport is in viewStateAtom, fits must wait for mapSizeAtom, and viewStateAtom writes must never be throttled — three ways deck clobbers a deep-linked/report camera
+description: DeckGL must not render before the URL viewport is in viewStateAtom, fits must wait for mapSizeAtom, viewStateAtom writes must never be throttled, and fly-to flights use IGNORE interruption — four ways deck clobbers the camera
 paths:
   - 'apps/platform/features/_map/map/**'
   - 'apps/platform/features/_reports/report-area/**'
   - 'apps/platform/features/_map/workspace/workspace-load.hook.ts'
 ---
 
-# Three ways the report camera gets clobbered
+# Four ways the camera gets clobbered
 
-All three share one symptom: a report (often after a refresh) sits on
+Cases 1–3 share one symptom: a report (often after a refresh) sits on
 `ReportActivityPlaceholder loading` forever while the map shows the wrong camera (often the
 default 26/19/1.49). `useReportAreaInViewport` compares the camera against `useReportAreaCenter`,
 `reports-timeseries.hooks` refuses to compute while they disagree, and the only re-fit runs on the
@@ -59,7 +59,7 @@ start (cluster click "doesn't zoom").
 Controlled deck also _draws_ the `viewState` prop, and the deck-react 10 reconciler re-sends it on
 every React render. Without help, the first frame of a flight draws the target, then snaps back to
 the start. `DeckGLWrapper.onViewStateChange` therefore passes each transition frame straight to
-`deck.setProps`.
+`deck.setProps`. A slow React commit can still draw one frame a step behind; don't chase that.
 
 ## General
 
