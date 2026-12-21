@@ -6,6 +6,7 @@ import { deckLayersStateAtom } from '@globalfishingwatch/deck-layer-composer'
 import { MAP_POPUP_TESTID, MAP_VIEW_ID } from '@platform/config/selectors/map'
 
 import { mapInstanceAtom, viewStateAtom } from 'features/_map/map/map.atoms'
+import { pickMultipleObjectsAsync } from 'features/_map/map/map-picking.utils'
 import type { QueryParams } from 'types'
 
 import type { JotaiStore, render } from '../appTestUtils'
@@ -247,11 +248,12 @@ export async function openMapPopupAt({
   await waitForViewportSettled(jotaiStore)
   // the app picks the URL point once and gives up if nothing is drawn there yet, so wait until it is
   await vi.waitFor(
-    () => {
+    async () => {
       const deck = jotaiStore.get(mapInstanceAtom)
       const viewport = deck?.getViewports?.().find((v: { id?: string }) => v.id === MAP_VIEW_ID)
       const [x, y] = viewport?.project([longitude, latitude]) || []
-      const picked = deck?.pickMultipleObjects({ x, y, radius: 0 }) || []
+      // queued with the app's own picks: a sync depth pick would restore their disabled indices
+      const picked = (deck && (await pickMultipleObjectsAsync(deck, { x, y }))) || []
       if (!picked.some((info) => info.layer && !info.layer.id.startsWith('basemap'))) {
         throw new Error(`Nothing pickable at ${longitude}, ${latitude} yet`)
       }

@@ -138,7 +138,7 @@ const DeckGLWrapper = () => {
 
   const layerFilterHandler = useCallback(({ layer, isPicking, renderPass }: FilterContext) => {
     // This avoids performing the default picking
-    // since we are handling it through pickMultipleObjects
+    // since we are handling it through pickMultipleObjectsAsync
     // discussion for reference https://github.com/visgl/deck.gl/discussions/5793
     if (renderPass === 'picking:hover') {
       // if (!loadedLayers.includes(layer.id) || renderPass === 'picking:hover') {

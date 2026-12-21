@@ -39,6 +39,7 @@ import {
   interactionPromisesAtom,
   useCancelInteractionPromises,
 } from 'features/_map/map/map-interactions.atoms'
+import { pickMultipleObjectsAsync } from 'features/_map/map/map-picking.utils'
 import { useSetMapCoordinates } from 'features/_map/map/map-view-state.hooks'
 import { useMapAnnotation } from 'features/_map/map/overlays/annotations/annotations.hooks'
 import { drawLayerInstanceAtom } from 'features/_map/map/overlays/draw/draw.hooks'
@@ -408,17 +409,21 @@ const useGetPickingInteraction = () => {
   const map = useDeckMap()
 
   const getPickingInteraction = useCallback(
-    (info: PickingInfo, type: InteractionEventType): InteractionEvent | undefined => {
+    async (
+      info: PickingInfo,
+      type: InteractionEventType,
+      isOutdated?: () => boolean
+    ): Promise<InteractionEvent | undefined> => {
       if (!map || !info?.coordinate) {
         return
       }
       let pickingInfo = [] as DeckLayerInteractionPickingInfo[]
       try {
-        pickingInfo = map?.pickMultipleObjects({
-          x: info.x,
-          y: info.y,
-          radius: 0,
-        }) as DeckLayerInteractionPickingInfo[]
+        const picked = await pickMultipleObjectsAsync(map, { x: info.x, y: info.y }, isOutdated)
+        if (!picked) {
+          return
+        }
+        pickingInfo = picked as DeckLayerInteractionPickingInfo[]
       } catch (e) {
         console.warn(e)
       }
@@ -551,10 +556,11 @@ export const useRefreshClickedEvent = () => {
           currentClicked?.latitude !== clicked.latitude
         )
       }
-      const pickFeatures = () => {
-        const interaction = getPickingInteraction(
+      const pickFeatures = async () => {
+        const interaction = await getPickingInteraction(
           getSyntheticPickingInfo([clicked.longitude, clicked.latitude], mapViewport),
-          'click'
+          'click',
+          isOutdated
         )
         return interaction ? getSliceInteractionEvent(interaction).features : []
       }
@@ -567,10 +573,13 @@ export const useRefreshClickedEvent = () => {
       if (!updated) {
         return
       }
+      const features = await pickFeatures()
+      if (isOutdated()) {
+        return
+      }
       // read again as a previous refresh could have updated the popup while waiting
       const previousFeatures =
         selectClickedEvent(reduxStore.getState() as RootState)?.features || clicked.features
-      const features = pickFeatures()
       dispatch(setClickedEventFeatures(getUpdatedClickedFeatures(features, previousFeatures)))
       // only the new features are requested, the rest keep the data already fetched for them
       const newFeatures = getNewClickedFeatures(features, previousFeatures)
@@ -649,10 +658,14 @@ export const useClickedEventUrlSync = () => {
         return
       }
       const [longitude, latitude] = clickedCoordinates
-      const interaction = getPickingInteraction(
+      const interaction = await getPickingInteraction(
         getSyntheticPickingInfo([longitude, latitude], mapViewport),
-        'click'
+        'click',
+        () => cancelled
       )
+      if (cancelled) {
+        return
+      }
       const event = interaction ? getSliceInteractionEvent(interaction) : undefined
       if (!event?.features?.length) {
         // leave the param alone: a reload retries, and rewriting the URL under the user is worse
@@ -677,6 +690,10 @@ export const useClickedEventUrlSync = () => {
 const EMPTY_INTERACTION_EVENT = {} as InteractionEvent
 
 export const hoverCoordinatesAtom = atom<[number, number] | undefined>()
+// picks are async: only the latest mouse move may set the hover features and only the latest click
+// may open the popup. Module scope is fine as the app has a single map.
+let lastHoverId = 0
+let lastClickId = 0
 export const useMapMouseHover = () => {
   const getPickingInteraction = useGetPickingInteraction()
   const setMapHoverFeatures = useSetMapHoverInteraction()
@@ -689,7 +706,9 @@ export const useMapMouseHover = () => {
 
   const onMouseMove: DeckProps['onHover'] = useMemo(
     () =>
-      throttle<any>((info: PickingInfo, event: MjolnirPointerEvent) => {
+      throttle<any>(async (info: PickingInfo, event: MjolnirPointerEvent) => {
+        const hoverId = ++lastHoverId
+        const isOutdated = () => hoverId !== lastHoverId
         setHoveredCoordinates(info.coordinate as [number, number])
         if (
           event.type === 'pointerleave' ||
@@ -704,8 +723,8 @@ export const useMapMouseHover = () => {
           onRulerMapHover(info)
           return
         }
-        const hoverInteraction = getPickingInteraction(info, 'hover')
-        if (hoverInteraction) {
+        const hoverInteraction = await getPickingInteraction(info, 'hover', isOutdated)
+        if (hoverInteraction && !isOutdated()) {
           setMapHoverFeatures(hoverInteraction)
         }
       }, 50),
@@ -745,16 +764,25 @@ export const useMapMouseClick = () => {
       if (isMapDrawing) {
         return false
       }
-      const clickInteraction = getPickingInteraction(info, 'click')
-      if (logClickedFeatures) {
-        console.log('[debug] clicked features:', clickInteraction?.features)
-      }
-      if (clickInteraction?.features?.length === 1 && info.object?.interactionType === 'segment') {
-        return
-      }
-      if (clickInteraction) {
-        dispatchClickedEvent(clickInteraction)
-      }
+      const clickId = ++lastClickId
+      const isOutdated = () => clickId !== lastClickId
+      getPickingInteraction(info, 'click', isOutdated).then((clickInteraction) => {
+        if (isOutdated()) {
+          return
+        }
+        if (logClickedFeatures) {
+          console.log('[debug] clicked features:', clickInteraction?.features)
+        }
+        if (
+          clickInteraction?.features?.length === 1 &&
+          info.object?.interactionType === 'segment'
+        ) {
+          return
+        }
+        if (clickInteraction) {
+          dispatchClickedEvent(clickInteraction)
+        }
+      })
     },
     [dispatchClickedEvent, getPickingInteraction, isMapDrawing, logClickedFeatures]
   )
