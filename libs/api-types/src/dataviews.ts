@@ -172,6 +172,8 @@ export type DataviewConfig<Type = DataviewType> = DataviewConfigVessel & {
   /** Fill colour per feature, keyed by the value of `featureColorProperty` (user polygons only) */
   featureColors?: Record<string, string>
   featureColorProperty?: string
+  /** Opacity of the `featureColors` fill, 0 to 1. Outlines keep their colour */
+  featureFillOpacity?: number
 }
 
 export type DataviewDatasetConfigParam = {

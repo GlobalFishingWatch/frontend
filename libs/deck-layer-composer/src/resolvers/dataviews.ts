@@ -316,6 +316,7 @@ export function getContextDataviewsResolved(
               aggregateByProperty: dataview.config?.aggregateByProperty,
               featureColors: dataview.config?.featureColors,
               featureColorProperty: dataview.config?.featureColorProperty,
+              featureFillOpacity: dataview.config?.featureFillOpacity,
             }
           }),
         }
