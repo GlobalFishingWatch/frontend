@@ -7,6 +7,7 @@ import {
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 
 import { selectDataviewInstancesResolved } from 'features/_map/dataviews/selectors/dataviews.resolvers.selectors'
+import { selectActiveActivityAndDetectionsDataviews } from 'features/_map/dataviews/selectors/dataviews.selectors'
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
 import { selectReportArea } from 'features/_reports/report-area/area-reports.selectors'
 import { selectReportDatasetId } from 'features/_reports/reports.current.selectors'
@@ -42,6 +43,12 @@ export const selectMigramarAreas = createSelector(
 // end is exclusive, so the colours show the latest year with data up to the year before it
 export const selectMigramarEndYear = createSelector([selectTimeRange], ({ end }) => getEndYear(end))
 
+/** A filled area would hide the activity and detections heatmaps under it */
+export const selectMigramarFillDisabled = createSelector(
+  [selectActiveActivityAndDetectionsDataviews],
+  (dataviews) => dataviews.length > 0
+)
+
 /** Options and selected species and indicator of each Migramar layer, by dataview id */
 export const selectMigramarSelectionByDataviewId = createSelector(
   [selectMigramarDataviews, selectMigramarData],
@@ -53,11 +60,17 @@ export const selectMigramarSelectionByDataviewId = createSelector(
  * Config each Migramar layer adds for deck, by dataview id: polygons filled with their category
  * colour, and the ones without data in any year hidden. With all indicators there are no colours,
  * and with all species no area is hidden either. The species and indicator filters are not polygon
- * properties, so deck never gets them
+ * properties, so deck never gets them. The fill is transparent while activity or detections are
+ * visible, the outlines keep their category colour
  */
 export const selectMigramarLayersConfig = createSelector(
-  [selectMigramarDataviews, selectMigramarSelectionByDataviewId, selectMigramarEndYear],
-  (dataviews, selections, endYear) =>
+  [
+    selectMigramarDataviews,
+    selectMigramarSelectionByDataviewId,
+    selectMigramarEndYear,
+    selectMigramarFillDisabled,
+  ],
+  (dataviews, selections, endYear, fillDisabled) =>
     Object.fromEntries(
       dataviews.map((dataview) => {
         const {
@@ -87,6 +100,7 @@ export const selectMigramarLayersConfig = createSelector(
           featureColors,
           // area slug is the feature `id` property, the feature id itself is the numeric gfw_id
           featureColorProperty: 'id',
+          ...(fillDisabled && { featureFillOpacity: 0 }),
           filters: species ? { ...filters, id: areasWithData } : filters,
         }
         return [dataview.id, config]

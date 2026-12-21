@@ -39,6 +39,7 @@ export type ContextSubLayerConfig = {
   aggregateByProperty?: string
   featureColors?: Record<string, string>
   featureColorProperty?: string
+  featureFillOpacity?: number
 }
 export type ContextLayerConfig<Id = string> = {
   id: Id

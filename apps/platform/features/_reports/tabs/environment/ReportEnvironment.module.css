@@ -245,3 +245,24 @@
   gap: var(--space-XS);
   font: var(--font-S);
 }
+
+@media print {
+  .migramarChart {
+    position: relative;
+    height: auto !important;
+    aspect-ratio: var(--migramar-chart-ratio, 2 / 1);
+    contain: size;
+  }
+
+  .migramarChart :global(.recharts-wrapper) {
+    position: static !important;
+  }
+
+  .migramarChart :global(.recharts-surface) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100% !important;
+    height: auto !important;
+  }
+}

@@ -109,7 +109,12 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
     const featureColor = this._getFeatureColor(d, sublayer)
     // keep the category colour on hover/click, just stronger; highlight lines mark the feature
     return featureColor
-      ? hexToDeckColor(featureColor, this._isHighlighted(d, { layer }) ? 1 : FEATURE_COLORS_OPACITY)
+      ? hexToDeckColor(
+          featureColor,
+          this._isHighlighted(d, { layer })
+            ? 1
+            : (sublayer.featureFillOpacity ?? FEATURE_COLORS_OPACITY)
+        )
       : COLOR_TRANSPARENT
   }
 
@@ -133,7 +138,9 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
     const highlightedFeaturesHash = highlightedFeatures.map((f) => f.id).join(',')
     const stepsHash = `${steps?.join(',')}|${stepsPickValue}`
     return layers.map((layer) => {
-      const featureColorsHash = JSON.stringify(layer.sublayers.map((s) => s.featureColors ?? null))
+      const featureColorsHash = JSON.stringify(
+        layer.sublayers.map((s) => [s.featureColors ?? null, s.featureFillOpacity ?? null])
+      )
       const { TilesLayer, getSublayerProps, loaderProps } = getTileSourceProps(
         layer.tilesUrl,
         this._getTilesUrl(layer.tilesUrl)
@@ -198,8 +205,9 @@ export class UserContextTileLayer<PropsT = Record<string, unknown>> extends User
                   },
                 }
               ),
-              // Only features with a colour are above bathymetry/heatmaps
-              ...(sublayer.featureColors
+              // Only features with a colour are above bathymetry/heatmaps. With no fill there is
+              // no layer: a transparent one still covers the heatmaps below it
+              ...(sublayer.featureColors && sublayer.featureFillOpacity !== 0
                 ? [
                     new GeoJsonLayer<GeoJsonProperties, { data: any; dataviewId: string }>(
                       mvtSublayerProps,
