@@ -250,7 +250,6 @@
     "rollup-plugin-visualizer": "7.3.0",
     "sharp": "0.35.6",
     "shx": "0.4.0",
-    "source-map-explorer": "2.5.3",
     "stylelint": "18.2.0",
     "stylelint-config-css-modules": "4.7.0",
     "stylelint-config-standard": "41.1.0",
