@@ -771,6 +771,11 @@ export class GFW_API_CLASS {
   }
 
   async refreshAPIToken() {
+    // On the server one client serves every request: joining another request's refresh would
+    // return that user's tokens, so dedup is left to the strategy (per request)
+    if (this.refreshStrategy && !getIsBrowser()) {
+      return this.refreshStrategy()
+    }
     if (this.refreshingToken) {
       this.debugAuth('refreshAPIToken — joining in-flight refresh')
       return this.refreshingToken
