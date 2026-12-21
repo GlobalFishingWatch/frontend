@@ -37,8 +37,9 @@ identical diagnostics (2026-08).
 
 - Typecheck targets list `@typescript/native` in `externalDependencies`; `typescript` alone is TS 6
   and a native bump would hit a stale cache.
-- Read this before recommending "just bump typescript". As of 2026-12, typescript-eslint 8.76 still
-  peers `typescript <6.1.0`, so TS 6 cannot be removed yet. Re-check Nx and typescript-eslint
+- Read this before recommending "just bump typescript". As of 2026-12-21 (TS 7.1.2 stable),
+  typescript-eslint 8.76 still peers `typescript <6.1.0` and Nx 24.1 `^5.8.0 || ^6.0.0`, so TS 6
+  cannot be removed yet. Re-check Nx and typescript-eslint
   changelogs for native TS 7 support before removing the aliases.
 - Each `libs/*/project.json` keeps an empty `"typecheck": {}`. `@nx/js/typescript` skips
   projects whose `build` already type-checks, so removing it removes the lib's typecheck.

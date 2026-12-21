@@ -1,8 +1,9 @@
 ---
 name: css-modules-content-mapper
-description: apps/platform typechecks CSS Modules class names through css-modules-content-mapper (TS 7.1 contentMappers); tsc needs --runExternalCode and a missing class is a type error
+description: every app typechecks CSS Modules class names through css-modules-content-mapper (TS 7.1 contentMappers, set in apps/tsconfig.apps.base.json); tsc needs --runExternalCode and a missing class is a type error
 paths:
-  - 'apps/platform/tsconfig.json'
+  - 'apps/tsconfig.apps.base.json'
+  - 'apps/*/tsconfig.json'
   - 'libs/*/tsconfig.json'
   - 'nx.json'
   - 'apps/platform/project.json'
@@ -11,10 +12,11 @@ paths:
 
 # CSS Modules class names are type-checked
 
-`apps/platform/tsconfig.json` registers `css-modules-content-mapper` in `contentMappers`
-(TypeScript >= 7.1). Every `import styles from './X.module.css'` gets the file's real class names,
+`apps/tsconfig.apps.base.json` registers `css-modules-content-mapper` in `contentMappers`
+(TypeScript >= 7.1); every app inherits it through `extends`. Every `import styles from './X.module.css'` gets the file's real class names,
 so `styles.typo` is `TS2339` and editors autocomplete and go to the CSS definition. Added
 2026-12-15, when it found 157 references to classes that did not exist (all `undefined` at runtime).
+Extended to every app on 2026-12-21 (25 more dead references in the smaller apps).
 
 **Why:** the old ambient typing (`@nx/react/typings/cssmodule.d.ts`, `{ [key: string]: string }`)
 accepted any name. Lib source is checked too, because platform reads lib `src`
