@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
-import type { MapViewProps } from '@deck.gl/core'
+import type { Deck, MapViewProps } from '@deck.gl/core'
 import { MapView } from '@deck.gl/core'
-import type { DeckGLRef } from '@deck.gl/react'
-import DeckGL from '@deck.gl/react'
+import { DeckGL } from '@deck.gl/react'
 import cx from 'classnames'
 import { throttle } from 'es-toolkit'
 import { DateTime } from 'luxon'
@@ -38,7 +37,7 @@ const MAP_VIEW = new MapView({
 } as MapViewProps)
 
 const MapComponent = (): React.ReactElement<any> => {
-  const deckRef = useRef<DeckGLRef>(null)
+  const deckRef = useRef<Deck>(null)
   useSetMapInstance(deckRef)
   const setViewState = useMapSetViewState()
   const viewState = useMapViewState()
@@ -98,14 +97,14 @@ const MapComponent = (): React.ReactElement<any> => {
 
   useEffect(() => {
     const updateBounds = () => {
-      if (!deckRef.current?.deck) {
+      if (!deckRef.current) {
         setMapBounds(null)
         return
       }
 
       try {
-        const bounds = deckRef.current.deck
-          ?.getViewports?.()
+        const bounds = deckRef.current
+          .getViewports()
           .find((v: any) => v.id === MAP_VIEW_ID)
           ?.getBounds()
         if (bounds && bounds?.length) {

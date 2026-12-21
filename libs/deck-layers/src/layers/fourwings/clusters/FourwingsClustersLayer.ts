@@ -136,7 +136,7 @@ export function getFourwingsGeolocation(
 }
 
 export class FourwingsClustersLayer extends FourwingsBaseTileLayer<
-  FourwingsClustersLayerProps & TileLayerProps,
+  FourwingsClustersLayerProps & TileLayerProps<unknown>,
   FourwingsClustersTileLayerState,
   FourwingsPointFeature
 > {
@@ -382,7 +382,7 @@ export class FourwingsClustersLayer extends FourwingsBaseTileLayer<
         return
       }
       return await parse(buffers[0], FourwingsClustersLoader, {
-        worker: !IS_TEST_ENV,
+        core: { worker: !IS_TEST_ENV },
         fourwingsClusters: {
           ...headers,
           tile,
@@ -464,7 +464,7 @@ export class FourwingsClustersLayer extends FourwingsBaseTileLayer<
     }
 
     return [
-      new TileLayer<FourwingsPointFeature, any>(this.props, {
+      new TileLayer<unknown>(this.props, {
         id: `${this.props.id}-tiles`,
         data: tilesUrl,
         maxZoom: POSITIONS_VISUALIZATION_MAX_ZOOM,

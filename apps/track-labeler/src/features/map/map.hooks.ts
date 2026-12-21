@@ -2,7 +2,6 @@ import type { RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import type { Deck, PickingInfo } from '@deck.gl/core'
-import type { DeckGLRef } from '@deck.gl/react'
 import { throttle } from 'es-toolkit'
 import { atom, useAtomValue, useAtomValueRawSync, useSetAtom } from 'jotai'
 
@@ -122,13 +121,13 @@ export const useHiddenLabelsConnect = () => {
   return { dispatchHiddenLabels, hiddenLabels }
 }
 
-const mapInstanceAtom = atom<DeckGLRef | undefined>(undefined)
+const mapInstanceAtom = atom<Deck | undefined>(undefined)
 
-export function useSetMapInstance(mapRef: RefObject<DeckGLRef | null> | undefined) {
+export function useSetMapInstance(mapRef: RefObject<Deck | null> | undefined) {
   const setMapInstance = useSetAtom(mapInstanceAtom)
   useEffect(() => {
-    if (mapRef?.current?.deck) {
-      setMapInstance(mapRef.current.deck)
+    if (mapRef?.current) {
+      setMapInstance(mapRef.current)
     }
   }, [mapRef, setMapInstance])
 }

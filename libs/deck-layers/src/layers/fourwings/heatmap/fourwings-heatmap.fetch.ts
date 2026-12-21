@@ -200,7 +200,7 @@ export async function fetchFourwingsTileData<
   }
 
   const data = await parse(buffers, FourwingsLoader, {
-    worker: !IS_TEST_ENV,
+    core: { worker: !IS_TEST_ENV },
     fourwings: {
       sublayers: 1,
       ...headers,

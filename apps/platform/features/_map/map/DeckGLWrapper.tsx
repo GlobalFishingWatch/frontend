@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import type { FilterContext, MapView, ViewStateChangeParameters } from '@deck.gl/core'
-import type { DeckGLRef } from '@deck.gl/react'
-import DeckGL from '@deck.gl/react'
+import type { FilterContext, ViewStateChangeParameters } from '@deck.gl/core'
+import { DeckGL, Html } from '@deck.gl/react'
 import { _StatsWidget as StatsWidget } from '@deck.gl/widgets'
 import { useSetAtom } from 'jotai'
 
@@ -43,8 +42,7 @@ import styles from './Map.module.css'
 const DeckGLWrapper = () => {
   const viewStateSynced = useMapViewStateUrlSync()
   useUpdateViewStateUrlParams(viewStateSynced)
-  const deckRef = useRef<DeckGLRef<MapView>>(null)
-  useSetMapInstance(deckRef)
+  const onDeckChange = useSetMapInstance()
   // drag-and-drop dataset upload — only while the map is mounted
   useDatasetDrag()
   const setViewState = useMapSetViewState()
@@ -159,10 +157,10 @@ const DeckGLWrapper = () => {
   return (
     <DeckGL
       id={MAP_CANVAS_ID}
-      ref={deckRef}
+      onDeckChange={onDeckChange}
       views={MAP_VIEW}
       deviceProps={DECK_DEVICE_PROPS}
-      layers={deckRef ? layers : []}
+      layers={layers}
       onAfterRender={onAfterRenderHandler}
       style={mapStyles}
       getCursor={getCursor}
@@ -190,8 +188,10 @@ const DeckGLWrapper = () => {
           : []
       }
     >
-      <MapAnnotations />
-      <TrackCorrectionsOverlay />
+      <Html>
+        <MapAnnotations />
+        <TrackCorrectionsOverlay />
+      </Html>
     </DeckGL>
   )
 }

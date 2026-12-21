@@ -1,6 +1,6 @@
 import type { UpdateParameters } from '@deck.gl/core'
 import { TileLayer } from '@deck.gl/geo-layers'
-import { MVTLoader } from '@loaders.gl/mvt'
+import { MVTLoader } from '@loaders.gl/tiles/mvt/bundled'
 import type { RangeResponse, Source } from 'pmtiles'
 import { FetchSource, PMTiles, TileType } from 'pmtiles'
 

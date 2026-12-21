@@ -79,7 +79,7 @@ export type _FourwingsVectorsTileLayerProps<DataT = FourwingsFeature> = Omit<
 
 // TODO: decide if we intergrate it into the generic FourwingsLayer
 export type FourwingsVectorsTileLayerProps = _FourwingsVectorsTileLayerProps &
-  Partial<TileLayerProps>
+  Partial<TileLayerProps<FourwingsFeature[]>>
 
 const defaultProps: DefaultProps<FourwingsVectorsTileLayerProps> = {
   maxRequests: 100,
@@ -255,7 +255,7 @@ export class FourwingsVectorsTileLayer extends FourwingsBaseTileLayer<
     }
 
     const data = await parse(buffers[0], FourwingsVectorsLoader, {
-      worker: !IS_TEST_ENV,
+      core: { worker: !IS_TEST_ENV },
       fourwingsVectors: {
         ...headers,
         bufferedStartDate: chunk.bufferedStart,
@@ -331,7 +331,7 @@ export class FourwingsVectorsTileLayer extends FourwingsBaseTileLayer<
     const cacheKey = this._getTileDataCacheKey()
     const zoomOffset = this.getZoomOffset()
 
-    return new FourwingsTileLayer(
+    return new FourwingsTileLayer<FourwingsFeature[]>(
       this.props,
       this.getSubLayerProps({
         id: `tiles-vectors-${zoomOffset}`,

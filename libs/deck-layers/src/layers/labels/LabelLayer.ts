@@ -3,7 +3,7 @@ import { CompositeLayer } from '@deck.gl/core'
 import type { CollisionFilterExtensionProps, DataFilterExtensionProps } from '@deck.gl/extensions'
 import type { TextLayerProps } from '@deck.gl/layers'
 import { _MultiIconLayer, TextLayer } from '@deck.gl/layers'
-import type { Feature, Point } from '@loaders.gl/schema'
+import type { Feature, Point } from '@loaders.gl/core/schema'
 import type { Position } from 'geojson'
 
 import { BLEND_BACKGROUND } from '#config/colorRamps.config'

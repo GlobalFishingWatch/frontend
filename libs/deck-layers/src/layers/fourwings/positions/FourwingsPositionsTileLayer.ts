@@ -607,7 +607,7 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
       return bearing ? 360 - bearing : 0
     }
     return [
-      new MVTLayer(this.props, {
+      new MVTLayer<FourwingsPositionFeature['properties']>(this.props, {
         id: `${this.props.id}-tiles`,
         data: this._getDataUrl(),
         maxZoom: POSITIONS_VISUALIZATION_MAX_ZOOM,
@@ -621,7 +621,6 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
       ...(vesselTracks.length
         ? [
             new PathLayer<FourwingsPositionsVesselTrack>(
-              this.props,
               this.getSubLayerProps({
                 id: 'tracks',
                 data: vesselTracks,
@@ -650,141 +649,151 @@ export class FourwingsPositionsTileLayer extends CompositeLayer<
             ),
           ]
         : []),
-      new IconLayerClass(this.props, {
-        id: `${this.props.id}-allPositions`,
-        data: positions,
-        iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
-        iconMapping: VESSEL_SPRITE_ICON_MAPPING,
-        getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vessel' : 'circle'),
-        getPosition: (d: any) => d.geometry.coordinates,
-        getColor: this._getFillColor,
-        getHighlighted: this._getIsHighlighted,
-        dimOpacity: this.dimOpacity,
-        ...timeHighlightProps,
-        getHighlightScale: this._getHighlightScale,
-        getSize: this._getIconSize,
-        getAngle: getIconAngle,
-        getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
-        pickable: true,
-        updateTriggers: {
-          getColor: [sublayers],
-          getSize: [sublayers, lastPositionFeatures],
-          getHighlighted: [highlightedFeatureIds, highlightedVesselIds, highlightedScenesHash],
-          getStime: [this.timestampBase],
-          getHighlightScale: [lastPositionFeatures],
-        },
-      }),
+      new IconLayerClass(
+        this.getSubLayerProps({
+          id: 'allPositions',
+          data: positions,
+          iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
+          iconMapping: VESSEL_SPRITE_ICON_MAPPING,
+          getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vessel' : 'circle'),
+          getPosition: (d: any) => d.geometry.coordinates,
+          getColor: this._getFillColor,
+          getHighlighted: this._getIsHighlighted,
+          dimOpacity: this.dimOpacity,
+          ...timeHighlightProps,
+          getHighlightScale: this._getHighlightScale,
+          getSize: this._getIconSize,
+          getAngle: getIconAngle,
+          getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
+          pickable: true,
+          updateTriggers: {
+            getColor: [sublayers],
+            getSize: [sublayers, lastPositionFeatures],
+            getHighlighted: [highlightedFeatureIds, highlightedVesselIds, highlightedScenesHash],
+            getStime: [this.timestampBase],
+            getHighlightScale: [lastPositionFeatures],
+          },
+        })
+      ),
       ...(lastPositionsData.length
         ? [
-            new IconLayerClass(this.props, {
-              id: `${this.props.id}-lastPositionsBackground`,
-              data: lastPositionsData,
-              iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
-              iconMapping: VESSEL_SPRITE_ICON_MAPPING,
-              getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vessel' : 'circle'),
-              getPosition: (d: any) => d.geometry.coordinates,
-              getColor: (d: any) =>
-                this._getIsVisible(d) ? hexToDeckColor(BLEND_BACKGROUND) : COLOR_TRANSPARENT,
-              getHighlighted: this._getIsHighlighted,
-              dimOpacity: this.dimOpacity,
-              ...timeHighlightProps,
-              getSize: this._getIconSize,
-              getAngle: getIconAngle,
-              getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
-              updateTriggers: {
-                getColor: [sublayers],
-                getSize: [sublayers, lastPositionFeatures],
-                getHighlighted: [
-                  highlightedFeatureIds,
-                  highlightedVesselIds,
-                  highlightedScenesHash,
-                ],
-                getStime: [this.timestampBase],
-              },
-            }),
-            new IconLayerClass(this.props, {
-              id: `${this.props.id}-lastPositionsFill`,
-              data: lastPositionsData,
-              iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
-              iconMapping: VESSEL_SPRITE_ICON_MAPPING,
-              getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vessel' : 'circle'),
-              getPosition: (d: any) => d.geometry.coordinates,
-              getColor: this._getFillColor,
-              getHighlighted: this._getIsHighlighted,
-              dimOpacity: this.dimOpacity,
-              ...timeHighlightProps,
-              getSize: this._getIconSize,
-              getAngle: getIconAngle,
-              getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
-              updateTriggers: {
-                getColor: [sublayers],
-                getSize: [sublayers, lastPositionFeatures],
-                getHighlighted: [
-                  highlightedFeatureIds,
-                  highlightedVesselIds,
-                  highlightedScenesHash,
-                ],
-                getStime: [this.timestampBase],
-              },
-            }),
-            new IconLayerClass(this.props, {
-              id: `${this.props.id}-lastPositionsBorder`,
-              data: lastPositionsData,
-              iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
-              iconMapping: VESSEL_SPRITE_ICON_MAPPING,
-              getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vesselHighlight' : 'circle'),
-              getPosition: (d: any) => d.geometry.coordinates,
-              getColor: (d: any) =>
-                this._getIsVisible(d) ? [255, 255, 255, 255] : COLOR_TRANSPARENT,
-              getHighlighted: this._getIsHighlighted,
-              dimOpacity: this.dimOpacity,
-              ...timeHighlightProps,
-              getSize: this._getIconSize,
-              getAngle: getIconAngle,
-              getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
-              updateTriggers: {
-                getColor: [sublayers],
-                getSize: [sublayers, lastPositionFeatures],
-                getHighlighted: [
-                  highlightedFeatureIds,
-                  highlightedVesselIds,
-                  highlightedScenesHash,
-                ],
-                getStime: [this.timestampBase],
-              },
-            }),
+            new IconLayerClass(
+              this.getSubLayerProps({
+                id: 'lastPositionsBackground',
+                data: lastPositionsData,
+                iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
+                iconMapping: VESSEL_SPRITE_ICON_MAPPING,
+                getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vessel' : 'circle'),
+                getPosition: (d: any) => d.geometry.coordinates,
+                getColor: (d: any) =>
+                  this._getIsVisible(d) ? hexToDeckColor(BLEND_BACKGROUND) : COLOR_TRANSPARENT,
+                getHighlighted: this._getIsHighlighted,
+                dimOpacity: this.dimOpacity,
+                ...timeHighlightProps,
+                getSize: this._getIconSize,
+                getAngle: getIconAngle,
+                getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
+                updateTriggers: {
+                  getColor: [sublayers],
+                  getSize: [sublayers, lastPositionFeatures],
+                  getHighlighted: [
+                    highlightedFeatureIds,
+                    highlightedVesselIds,
+                    highlightedScenesHash,
+                  ],
+                  getStime: [this.timestampBase],
+                },
+              })
+            ),
+            new IconLayerClass(
+              this.getSubLayerProps({
+                id: 'lastPositionsFill',
+                data: lastPositionsData,
+                iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
+                iconMapping: VESSEL_SPRITE_ICON_MAPPING,
+                getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vessel' : 'circle'),
+                getPosition: (d: any) => d.geometry.coordinates,
+                getColor: this._getFillColor,
+                getHighlighted: this._getIsHighlighted,
+                dimOpacity: this.dimOpacity,
+                ...timeHighlightProps,
+                getSize: this._getIconSize,
+                getAngle: getIconAngle,
+                getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
+                updateTriggers: {
+                  getColor: [sublayers],
+                  getSize: [sublayers, lastPositionFeatures],
+                  getHighlighted: [
+                    highlightedFeatureIds,
+                    highlightedVesselIds,
+                    highlightedScenesHash,
+                  ],
+                  getStime: [this.timestampBase],
+                },
+              })
+            ),
+            new IconLayerClass(
+              this.getSubLayerProps({
+                id: 'lastPositionsBorder',
+                data: lastPositionsData,
+                iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
+                iconMapping: VESSEL_SPRITE_ICON_MAPPING,
+                getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vesselHighlight' : 'circle'),
+                getPosition: (d: any) => d.geometry.coordinates,
+                getColor: (d: any) =>
+                  this._getIsVisible(d) ? [255, 255, 255, 255] : COLOR_TRANSPARENT,
+                getHighlighted: this._getIsHighlighted,
+                dimOpacity: this.dimOpacity,
+                ...timeHighlightProps,
+                getSize: this._getIconSize,
+                getAngle: getIconAngle,
+                getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
+                updateTriggers: {
+                  getColor: [sublayers],
+                  getSize: [sublayers, lastPositionFeatures],
+                  getHighlighted: [
+                    highlightedFeatureIds,
+                    highlightedVesselIds,
+                    highlightedScenesHash,
+                  ],
+                  getStime: [this.timestampBase],
+                },
+              })
+            ),
           ]
         : []),
-      new IconLayerClass(this.props, {
-        id: `${this.props.id}-allPositionsHighlight`,
-        data: positions,
-        iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
-        iconMapping: VESSEL_SPRITE_ICON_MAPPING,
-        getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vesselHighlight' : 'circle'),
-        getPosition: (d: any) => d.geometry.coordinates,
-        getColor: this._getHighlightColor,
-        // dimOpacity 0 turns the shared shader into "show only what is highlighted"
-        dimOpacity: 0,
-        getHighlighted: this._getIsHighlightedBorder,
-        ...timeHighlightProps,
-        getHighlightScale: this._getHighlightScale,
-        getSize: this._getHighlightedIconSize,
-        getAngle: getIconAngle,
-        getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
-        updateTriggers: {
-          getColor: [sublayers],
-          getHighlighted: [
-            highlightedFeatureIds,
-            highlightedVesselIds,
-            highlightedScenesHash,
-            this.state.highlightedPositionKeys,
-            lastPositionFeatures,
-          ],
-          getStime: [this.timestampBase],
-          getHighlightScale: [lastPositionFeatures],
-          getSize: [sublayers, lastPositionFeatures],
-        },
-      }),
+      new IconLayerClass(
+        this.getSubLayerProps({
+          id: 'allPositionsHighlight',
+          data: positions,
+          iconAtlas: `${PATH_BASENAME}vessel-sprite.png`,
+          iconMapping: VESSEL_SPRITE_ICON_MAPPING,
+          getIcon: (d: any) => (this._canShowVesselIcon(d) ? 'vesselHighlight' : 'circle'),
+          getPosition: (d: any) => d.geometry.coordinates,
+          getColor: this._getHighlightColor,
+          // dimOpacity 0 turns the shared shader into "show only what is highlighted"
+          dimOpacity: 0,
+          getHighlighted: this._getIsHighlightedBorder,
+          ...timeHighlightProps,
+          getHighlightScale: this._getHighlightScale,
+          getSize: this._getHighlightedIconSize,
+          getAngle: getIconAngle,
+          getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.Point, params),
+          updateTriggers: {
+            getColor: [sublayers],
+            getHighlighted: [
+              highlightedFeatureIds,
+              highlightedVesselIds,
+              highlightedScenesHash,
+              this.state.highlightedPositionKeys,
+              lastPositionFeatures,
+            ],
+            getStime: [this.timestampBase],
+            getHighlightScale: [lastPositionFeatures],
+            getSize: [sublayers, lastPositionFeatures],
+          },
+        })
+      ),
       ...(lastPositions?.length < 100
         ? [
             new LabelLayer<FourwingsPositionFeature>(

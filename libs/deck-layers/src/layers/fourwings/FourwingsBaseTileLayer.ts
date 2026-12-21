@@ -24,7 +24,7 @@ export type FourwingsBaseTileLayerState = {
  * Clusters keeps its data in state, so it overrides the readers.
  */
 export abstract class FourwingsBaseTileLayer<
-  PropsT extends Partial<TileLayerProps> = Partial<TileLayerProps>,
+  PropsT extends Partial<TileLayerProps<any>> = Partial<TileLayerProps<FourwingsFeature[]>>,
   StateT extends FourwingsBaseTileLayerState = FourwingsBaseTileLayerState,
   /** What the readers return: cells, or the clusters' points */
   FeatureT = FourwingsFeature,

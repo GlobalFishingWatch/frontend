@@ -336,7 +336,7 @@ export class VesselLayer extends CompositeLayer<VesselLayerProps & LayerProps> {
         }),
         fetch: fetchWithGFWAPI,
         loadOptions: {
-          worker: false,
+          core: { worker: false },
           [VESSEL_TRACKS_LOADER_ID]: {
             computeGaps,
           },

@@ -13,6 +13,7 @@ import type {
 import { scaleLinear } from 'd3-scale'
 import { debounce, isEqual } from 'es-toolkit'
 
+import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 import { getFourwingsInterval, getTimeRangeKey } from '@globalfishingwatch/deck-loaders'
 
 import type { ColorRampId } from '#config/colorRamps.config'
@@ -540,7 +541,7 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
     const { resolution, comparisonMode } = this.props
     const { colorDomain, colorRanges, tilesCache, scales } = this.state
     const cacheKey = this._getTileDataCacheKey()
-    return new FourwingsTileLayer(
+    return new FourwingsTileLayer<FourwingsFeature[]>(
       this.props,
       this.getSubLayerProps({
         id: `tiles-${resolution}`,

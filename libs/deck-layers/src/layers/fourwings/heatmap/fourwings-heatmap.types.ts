@@ -110,7 +110,7 @@ export type _FourwingsHeatmapTileLayerProps<DataT = FourwingsFeature> = BaseFour
 }
 
 export type FourwingsHeatmapTileLayerProps = _FourwingsHeatmapTileLayerProps &
-  Partial<TileLayerProps>
+  Partial<TileLayerProps<FourwingsFeature[]>>
 
 export type FourwingsHeatmapTilesCache = {
   zoom: number
@@ -167,4 +167,4 @@ export type FourwingsVectorsLayerProps = Omit<FourwingsHeatmapTileLayerProps, 's
 export type _FourwingsHeatmapStaticLayerProps = Omit<_FourwingsHeatmapTileLayerProps, 'data'>
 
 export type FourwingsHeatmapStaticLayerProps = _FourwingsHeatmapStaticLayerProps &
-  Partial<TileLayerProps>
+  Partial<TileLayerProps<FourwingsFeature[]>>

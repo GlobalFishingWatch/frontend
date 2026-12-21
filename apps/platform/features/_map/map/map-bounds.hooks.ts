@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { FlyToInterpolator, WebMercatorViewport } from '@deck.gl/core'
-import { fitBounds } from '@math.gl/web-mercator'
+import { fitBounds } from '@math.gl/geospatial/web-mercator'
 import { useAtom, useAtomValue } from 'jotai'
 
 import { useDebounce } from '@globalfishingwatch/react-hooks'

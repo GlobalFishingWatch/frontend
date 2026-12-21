@@ -25,9 +25,9 @@
     "src"
   ],
   "dependencies": {
-    "@deck.gl/geo-layers": "9.x",
+    "@deck.gl/geo-layers": "^10.0.0-rc.2",
     "@globalfishingwatch/api-types": "workspace:^",
-    "@loaders.gl/loader-utils": "4.x",
+    "@loaders.gl/core": "5.x",
     "es-toolkit": "1.x",
     "geojson": "0.x",
     "long": "5.x",

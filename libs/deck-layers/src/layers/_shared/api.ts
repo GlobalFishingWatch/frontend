@@ -1,5 +1,5 @@
 import { parse } from '@loaders.gl/core'
-import { MVTLoader } from '@loaders.gl/mvt'
+import { MVTLoader } from '@loaders.gl/tiles/mvt/bundled'
 
 import { GFWAPI } from '@globalfishingwatch/api-client'
 import { toFiniteNumber } from '@globalfishingwatch/data-transforms'
