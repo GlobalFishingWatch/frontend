@@ -149,7 +149,6 @@ const LonglineSetsGraph = ({
                       <Event
                         key={event.id}
                         event={event as VesselEvent}
-                        className={insightStyles.event}
                         localTime={localTime}
                         onMapHover={onEventHover}
                         onMapClick={onEventMapClick}

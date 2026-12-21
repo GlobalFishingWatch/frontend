@@ -17,7 +17,7 @@ const ReportVesselsIndividualTooltip = ({ data }: { data?: ReportTableVessel }) 
   return (
     <div>
       <div className={styles.title}>
-        <p className={styles.name}>{data.shipName}</p>
+        <p>{data.shipName}</p>
         {data.value && data.value !== -1 && (
           <p className={styles.value}>
             <I18nNumber number={data.value} />{' '}

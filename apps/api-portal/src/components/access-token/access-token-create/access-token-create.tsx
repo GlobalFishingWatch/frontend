@@ -58,9 +58,7 @@ export function AccessTokenCreate() {
               />
             </div>
             <div className={cx([styles.field, styles.fieldsColumn])}>
-              <label className={styles.label} htmlFor="new-token-description">
-                Description (*)
-              </label>
+              <label htmlFor="new-token-description">Description (*)</label>
               <textarea
                 id="new-token-description"
                 value={token?.description}
@@ -81,8 +79,8 @@ export function AccessTokenCreate() {
             </div>
           </div>
           {isError && (
-            <div className={styles.cellNoData}>
-              <div className={styles.content}>Ups, something went wrong. 🙈</div>
+            <div>
+              <div>Ups, something went wrong. 🙈</div>
             </div>
           )}
         </Fragment>

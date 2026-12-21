@@ -108,7 +108,7 @@ function EventReportPorts() {
   }
 
   return (
-    <div className={styles.container}>
+    <div>
       <div className={styles.headerContainer}>
         <label>{t((t) => t.analysis.portsAfterEvents)}</label>
         <InputText
@@ -131,15 +131,9 @@ function EventReportPorts() {
         <Fragment>
           <div className={styles.tableContainer}>
             <div className={styles.portsTable}>
-              <div className={cx(styles.header, styles.spansFirstTwoColumns)}>
-                {t((t) => t.common.name)}
-              </div>
-              <div className={cx(styles.header, styles.spansFirstTwoColumns)}>
-                {t((t) => t.common.country)}
-              </div>
-              <div className={cx(styles.header, styles.spansFirstTwoColumns)}>
-                {t((t) => t.common.visits)}
-              </div>
+              <div className={styles.header}>{t((t) => t.common.name)}</div>
+              <div className={styles.header}>{t((t) => t.common.country)}</div>
+              <div className={styles.header}>{t((t) => t.common.visits)}</div>
               {reportEventsPortsPaginated?.map((port, index) => {
                 const isPortInFilter = eventsDataview.config?.filters?.next_port_id?.includes(
                   port.id
@@ -175,7 +169,6 @@ function EventReportPorts() {
                 <IconButton
                   icon="arrow-left"
                   disabled={pagination?.page === 0}
-                  className={cx({ [styles.disabled]: pagination?.page === 0 })}
                   onClick={onPrevPageClick}
                   size="medium"
                 />
@@ -190,9 +183,6 @@ function EventReportPorts() {
                   icon="arrow-right"
                   onClick={onNextPageClick}
                   disabled={isLastPaginationPage || hasLessPortsThanAPage}
-                  className={cx({
-                    [styles.disabled]: isLastPaginationPage || hasLessPortsThanAPage,
-                  })}
                   size="medium"
                 />
               </div>

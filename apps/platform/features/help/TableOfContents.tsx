@@ -108,10 +108,7 @@ function TableOfContents({
       }))
   }, [searchableSections, query])
   return (
-    <div
-      className={cx(styles.tableOfContentsContainer, styles.notranslate, className)}
-      translate="no"
-    >
+    <div className={cx(styles.tableOfContentsContainer, className)} translate="no">
       <ul>
         {listItems.map((item) => {
           const isCollapsed = !expandedIds.has(item.id)

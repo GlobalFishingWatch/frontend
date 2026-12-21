@@ -16,7 +16,7 @@ import TopBar from '../../components/topBar/topBar'
 import { getUTCString } from '../../utils/dates.js'
 import { buildFileTree, formatBytes } from '../../utils/folderConfig'
 
-import styles from './dataset.module.scss'
+import styles from './dataset.module.css'
 
 const columns = [
   {

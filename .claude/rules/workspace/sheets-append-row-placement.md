@@ -23,9 +23,10 @@ reads as an inexplicable integration failure with a `200` returned.
 Google picks the _last_ table and anchors on _its_ first column, so a fully empty row inside or
 below the block sends the next submission under the wrong headers. Partially filled rows are fine.
 
-`routes/api/corrections.ts` can create that blank row itself: `mapDataToHeader` returns `''` for
-every header when `data.source` is neither `Registry` nor `SelfReported`, and the only guard is a
-truthiness check. **Validate `source` against the enum before writing.**
+`routes/api/corrections.ts` could create that blank row itself: `mapDataToHeader` returns `''`
+for every header when `data.source` is neither `Registry` nor `SelfReported`. The route now
+rejects any other `source` with a 400 before writing. **A new sheet route must validate the same
+way.**
 
 ## Failure 2 — formula-filled rows extend the table (append lands far below)
 

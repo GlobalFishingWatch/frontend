@@ -291,10 +291,7 @@ export const TimebarHighlighter = ({
                           {item.icon ? (
                             <Icon icon={item.icon as IconType} style={{ color: item.color }}></Icon>
                           ) : (
-                            <span
-                              className={styles.tooltipColor}
-                              style={{ backgroundColor: item.color }}
-                            ></span>
+                            <span style={{ backgroundColor: item.color }}></span>
                           )}
                           <div>
                             {item.defaultLabel && (

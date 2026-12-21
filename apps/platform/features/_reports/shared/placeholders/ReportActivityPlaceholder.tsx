@@ -22,15 +22,21 @@ export default function ReportActivityPlaceholder({
   animate?: boolean
   children?: React.ReactNode
 }) {
-  // Randomize the delay indices for each path
-  const [delayIndices] = useState(() => {
-    const indices = [0, 1, 2, 3, 4]
+  // Randomize the animation delay class for each path
+  const [delayClasses] = useState(() => {
+    const classes = [
+      styles.wavePath0,
+      styles.wavePath1,
+      styles.wavePath2,
+      styles.wavePath3,
+      styles.wavePath4,
+    ]
     // Fisher-Yates shuffle
-    for (let i = indices.length - 1; i > 0; i--) {
+    for (let i = classes.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
-      ;[indices[i], indices[j]] = [indices[j], indices[i]]
+      ;[classes[i], classes[j]] = [classes[j], classes[i]]
     }
-    return indices
+    return classes
   })
 
   return (
@@ -117,7 +123,7 @@ export default function ReportActivityPlaceholder({
                 fill="none"
                 stroke="rgba(var(--primary-blue-rgb), 0.6)"
                 strokeWidth="2"
-                className={cx(styles.wavePath, styles[`wavePath${delayIndices[index]}`])}
+                className={cx(styles.wavePath, delayClasses[index])}
                 d={path}
               />
             ))}

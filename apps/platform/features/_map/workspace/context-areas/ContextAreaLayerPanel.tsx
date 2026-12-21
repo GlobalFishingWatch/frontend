@@ -283,7 +283,7 @@ function LayerPanel({
                 onClickOutside={closeExpandedContainer}
                 component={<Filters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />}
               >
-                <div className={styles.filterButtonWrapper}>
+                <div>
                   <IconButton
                     icon={filterOpen ? 'filter-on' : 'filter-off'}
                     size="small"

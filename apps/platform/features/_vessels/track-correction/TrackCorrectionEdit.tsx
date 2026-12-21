@@ -249,7 +249,6 @@ const TrackCorrectionEdit = () => {
                 inputSize="small"
                 placeholder={t((t) => t.trackCorrection.replyPlaceholder)}
                 value={issueComment}
-                className={styles.input}
                 onChange={(e) => {
                   dispatch(setTrackIssueComment(e.target.value))
                 }}

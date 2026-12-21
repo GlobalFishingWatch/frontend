@@ -9,7 +9,7 @@ import { projectApi, projectCreateApi, projectEditApi, projectsListApi, taskApi 
 import { routeTree } from './routeTree.gen'
 
 import '@globalfishingwatch/ui-components/base.css'
-import styles from './main.module.css'
+import './main.module.css'
 
 // Create a new router instance
 export const router = createRouter({ routeTree })
@@ -45,7 +45,7 @@ if (!rootElement?.innerHTML) {
   root.render(
     <StrictMode>
       <Provider store={store}>
-        <div className={styles.app}>
+        <div>
           <RouterProvider router={router} />
         </div>
       </Provider>

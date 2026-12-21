@@ -39,7 +39,7 @@ function ReportEnvironmentMigramar() {
   const dataOwnerUrl = graphData?.data_owner_website?.trim()
   const dataSource = graphData?.data_owner && (
     <span>
-      {t((t) => t.analysis.dataSource)}:{' '}
+      {t((t) => t.analysis.migramar.dataSource)}:{' '}
       {dataOwnerUrl && /^https?:\/\//.test(dataOwnerUrl) ? (
         <a
           className={styles.migramarLink}
@@ -179,8 +179,8 @@ function ReportEnvironmentMigramar() {
             dispersionType={dispersionTypeData}
             models={models}
             model={modelData}
+            dataSource={dataSource}
           />
-          {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}
         </div>
       ) : (
         <ReportActivityPlaceholder showHeader={false} loading={loading} animate={loading}>

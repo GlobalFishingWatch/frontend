@@ -48,11 +48,7 @@ export function Radio(props: RadioProps) {
           <span className={styles.nib}></span>
         </button>
         {label && (
-          <label
-            role="button"
-            onClick={onClick}
-            className={cx(styles.Label, { [styles.active]: active }, labelClassname)}
-          >
+          <label role="button" onClick={onClick} className={cx(styles.Label, labelClassname)}>
             {label}
           </label>
         )}

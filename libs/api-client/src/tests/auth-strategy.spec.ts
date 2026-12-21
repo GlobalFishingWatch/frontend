@@ -4,6 +4,28 @@ import { createApiClient, it } from './helpers'
 
 describe('GFW_API_CLASS', () => {
   describe('configure / SSR auth model', () => {
+    it('should not share one refresh between concurrent server requests', async ({ client }) => {
+      vi.stubGlobal('window', undefined)
+      const pending: (() => void)[] = []
+      const refreshStrategy = vi.fn(
+        () =>
+          new Promise<{ token: string; refreshToken: string }>((resolve) => {
+            const n = refreshStrategy.mock.calls.length
+            pending.push(() => resolve({ token: `token-${n}`, refreshToken: `refresh-${n}` }))
+          })
+      )
+      client.configure({ refreshStrategy })
+
+      const userA = client.refreshAPIToken()
+      const userB = client.refreshAPIToken()
+      await vi.waitFor(() => expect(refreshStrategy).toHaveBeenCalled())
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      pending.forEach((resolve) => resolve())
+
+      await expect(userA).resolves.toMatchObject({ token: 'token-1' })
+      await expect(userB).resolves.toMatchObject({ token: 'token-2' })
+    })
+
     it('should use a per-request token for the bearer without touching the stored token', async ({
       client,
       fetchMock,

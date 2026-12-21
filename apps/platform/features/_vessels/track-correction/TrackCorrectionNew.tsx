@@ -276,7 +276,6 @@ const TrackCorrectionNew = () => {
           inputSize="small"
           placeholder={t((t) => t.trackCorrection.commentPlaceholder)}
           value={issueComment}
-          className={styles.input}
           onChange={(e) => dispatch(setTrackIssueComment(e.target.value))}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !isImeComposing(e)) {

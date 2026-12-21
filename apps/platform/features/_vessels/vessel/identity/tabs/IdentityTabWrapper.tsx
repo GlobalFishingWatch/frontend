@@ -166,7 +166,7 @@ const IdentityTabWrapper = ({ children }: { children: ReactNode }) => {
           />
         </div>
       </div>
-      <div className={styles.fields}>
+      <div>
         {children}
         {vesselIdentity && hasSsvid && (
           <VesselExternalToolLinks

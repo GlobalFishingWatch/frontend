@@ -66,14 +66,13 @@ export const Route = createFileRoute('/api/track-corrections/$workspaceId/$issue
         }
 
         const { addCommentToIssue } = await import('server/api/track-corrections/post-comment')
-        const { getWorkspaceIssueDetail } = await import('server/api/track-corrections/get-one')
-        // `user` is the issue author, `reviewer` the verified commenter
+        // `user` is the issue author, `reviewer` the verified commenter; the URL picks the issue
         const commentBody: TrackCorrectionComment = {
           ...body.commentBody,
+          issueId,
           reviewer: getUserFullName(user),
         }
-        await addCommentToIssue(issueId, commentBody, workspaceId)
-        await getWorkspaceIssueDetail(workspaceId, issueId)
+        await addCommentToIssue(commentBody, workspaceId)
 
         return Response.json({
           success: true,

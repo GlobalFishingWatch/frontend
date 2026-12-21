@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import cx from 'classnames'
 import formatcoords from 'formatcoords'
 
 import type { MiniglobeBounds } from '@globalfishingwatch/ui-components'
@@ -22,7 +21,6 @@ const MapControls = ({ bounds }: { bounds: MiniglobeBounds | undefined }) => {
   return (
     <div className={styles.mapControls}>
       <div
-        className={styles.miniglobe}
         onMouseEnter={() => setShowCoords(true)}
         onMouseLeave={() => setShowCoords(false)}
         onClick={() => setPinned(!pinned)}
@@ -53,10 +51,7 @@ const MapControls = ({ bounds }: { bounds: MiniglobeBounds | undefined }) => {
       />
 
       {(pinned || showCoords) && (
-        <div
-          className={cx(styles.coords, { [styles._pinned]: pinned })}
-          onClick={() => setShowDMS(!showDMS)}
-        >
+        <div onClick={() => setShowDMS(!showDMS)}>
           {showDMS
             ? formatcoords(viewport.latitude, viewport.longitude).format('DDMMssX', {
                 latLonSeparator: '',

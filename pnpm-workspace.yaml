@@ -15,26 +15,32 @@ overrides:
   brace-expansion@5: 5.0.12
   fast-uri@3: 3.1.9
   fflate@0.7: 0.7.5
-  glob@13: 14.0.3
+  # rimraf 3 is only used by broadcast-channel's own npm scripts, never at runtime.
+  broadcast-channel>rimraf: '-'
+  # glob 8 is protobufjs-cli's (pbjs/pbts): it only calls glob.sync and glob.hasMagic.
+  glob@8: 14.0.6
+  glob@13: 14.0.6
   http-proxy-middleware@3: 3.0.7
-  minimatch@10: 11.0.4
-  minimatch@9: 11.0.4
-  # nx 24 calls minimatch.makeRe, removed in 11: forcing 11 crashes `nx --exclude` globs.
-  # GHSA-g3hv-75wg-m249 has no 10.x fix, but nx only matches our own config globs.
-  # Drop once nx depends on minimatch >= 11.0.1.
-  nx>minimatch: 10.2.5
-  # Same for @actions/glob 0.7 (calls minimatch's matchOne, also removed in 11), used by
-  # @actions/cache in .github/actions/nx-cache. It only matches that action's cache path.
+  minimatch@10: 11.0.19
+  minimatch@11: 11.0.19
+  minimatch@9: 11.0.19
+  # @actions/glob 0.7 (latest) calls minimatch's matchOne, removed in 11. Used only by
+  # @actions/cache in .github/actions/nx-cache, matching that action's own cache path, so
+  # GHSA-g3hv-75wg-m249 / GHSA-c859-jr93-m5j4 are accepted there. Drop once it moves to 11.
   '@actions/glob>minimatch': 10.2.5
   nanoid@3: 3.3.18
   piscina@4: 4.9.4
   postcss@8: 8.5.25
   protobufjs@7: 7.6.5
-  qs@6: 6.17.1
+  qs@6: 6.17.2
+  semver@7: 7.8.6
   serialize-javascript@6: 7.0.7
   seroval-plugins@1: 1.6.12
   seroval@1: 1.6.12
   svgo@3: 3.3.4
+  # Never imported: loaders.gl only shells out to its CLI via `npx` from a Node-only writer
+  # we don't use. Dropping it removes image-size 0.7 (GHSA-w3rx-r6r6-pgpr).
+  texture-compressor: '-'
   undici@7: 7.30.1
 
 allowBuilds:

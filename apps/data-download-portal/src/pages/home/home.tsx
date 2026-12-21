@@ -107,7 +107,7 @@ function HomePage() {
                   {/* {lastUpdated && <Tag className={styles.tag}>MONTHLY UPDATES</Tag>} */}
                 </div>
                 <div className={styles.cardFooter}>
-                  <div className={styles.lastUpdate}>
+                  <div>
                     <label>Last Update</label>
                     <span>{lastUpdated ? getUTCString(lastUpdated) : '---'}</span>
                   </div>

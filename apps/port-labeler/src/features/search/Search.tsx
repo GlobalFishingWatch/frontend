@@ -72,7 +72,6 @@ const Search: React.FC = () => {
           <li>
             <InputText
               value={searchValue}
-              className={styles.full}
               placeholder={'search term...'}
               onChange={(e) => {
                 setSearchValue(e.target.value)

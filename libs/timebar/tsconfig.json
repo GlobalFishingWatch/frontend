@@ -1,5 +1,6 @@
 {
   "extends": "../tsconfig.lib.base.json",
   "compilerOptions": { "outDir": "./dist" },
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
+  "contentMappers": [{ "package": "css-modules-content-mapper" }],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.module.css"]
 }

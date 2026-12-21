@@ -1,3 +1,4 @@
+import type { CSSProperties, ReactNode } from 'react'
 import { Fragment, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
@@ -78,6 +79,7 @@ const DISPERSION_CAP_WIDTH = 4
 const NOT_APPLICABLE_DISPERSION_ID = 'not_applicable'
 
 const TIME_RANGE_BAR_HEIGHT = 2
+const CHART_HEIGHT = 320
 
 // Marks the years of the current time range along the x axis
 function TimeRangeBar({
@@ -104,10 +106,20 @@ function TimeRangeBar({
   )
 }
 
-function DispersionBar({ x1, y1, y2 }: { x1?: number; y1?: number; y2?: number }) {
+function DispersionBar({
+  x1,
+  y1,
+  y2,
+  className,
+}: {
+  x1?: number
+  y1?: number
+  y2?: number
+  className?: string
+}) {
   if (x1 === undefined || y1 === undefined || y2 === undefined) return <g />
   return (
-    <g stroke="var(--color-secondary-blue)" strokeWidth={1.5}>
+    <g stroke="rgba(var(--primary-blue-rgb), 0.4)" strokeWidth={1.5} className={className}>
       <line x1={x1} y1={y1} x2={x1} y2={y2} />
       <line x1={x1 - DISPERSION_CAP_WIDTH} y1={y1} x2={x1 + DISPERSION_CAP_WIDTH} y2={y1} />
       <line x1={x1 - DISPERSION_CAP_WIDTH} y1={y2} x2={x1 + DISPERSION_CAP_WIDTH} y2={y2} />
@@ -195,8 +207,11 @@ function ReportEnvironmentMigramarGraph({
   dispersionType,
   models,
   model,
+  dataSource,
 }: {
   models: RowModel[]
+  /** data owner line, shown last in the analysis box */
+  dataSource?: ReactNode
   /** the row's statistical model, which predicted the model line */
   model?: RowModel
   row: MigramarRow
@@ -288,11 +303,23 @@ function ReportEnvironmentMigramarGraph({
     : []
 
   const [activeYear, setActiveYear] = useState<number | null>(null)
+  // print scales the svg drawn at screen width, the container needs its proportions
+  const [chartWidth, setChartWidth] = useState<number>()
   const activePoint = data.find((p) => p.year === activeYear && p.dispersionLow !== null)
 
   return (
     <>
-      <ResponsiveContainer width="100%" height={320}>
+      <ResponsiveContainer
+        width="100%"
+        height={CHART_HEIGHT}
+        className={styles.migramarChart}
+        onResize={setChartWidth}
+        style={
+          chartWidth
+            ? ({ '--migramar-chart-ratio': `${chartWidth} / ${CHART_HEIGHT}` } as CSSProperties)
+            : undefined
+        }
+      >
         <LineChart
           data={data}
           margin={{ top: 12, right: 16, left: yAxisLabel ? -16 : -32, bottom: 0 }}
@@ -371,6 +398,22 @@ function ReportEnvironmentMigramarGraph({
               isAnimationActive={false}
             />
           ))}
+          {/* every bar at once in print and in the image download, which show .print-only */}
+          {data.map(
+            (point) =>
+              point.dispersionLow !== null &&
+              point.dispersionHigh !== null && (
+                <ReferenceLine
+                  key={point.year}
+                  segment={[
+                    { x: point.year, y: point.dispersionLow },
+                    { x: point.year, y: point.dispersionHigh },
+                  ]}
+                  ifOverflow="visible"
+                  shape={(props: any) => <DispersionBar {...props} className="print-only" />}
+                />
+              )
+          )}
           {activePoint && (
             <ReferenceLine
               segment={[
@@ -465,9 +508,9 @@ function ReportEnvironmentMigramarGraph({
           {t((t) => t.analysis.migramar.mapColorYear, { year: mapValue.year })}
         </p>
       )}
-      {models.length > 0 && (
+      {(models.length > 0 || comments || dataSource) && (
         <div className={styles.migramarModels}>
-          <label>{t((t) => t.analysis.migramar.model, { count: models.length })}</label>
+          <label>{t((t) => t.analysis.migramar.analysis)}</label>
           {models.map((model) => {
             const description = getMigramarText(model, 'description', i18n.language)
             return (
@@ -510,12 +553,13 @@ function ReportEnvironmentMigramarGraph({
               )}
             </dl>
           )}
+          {comments && (
+            <p className={styles.migramarModel}>
+              {t((t) => t.analysis.migramar.comments)}: {comments}
+            </p>
+          )}
+          {dataSource && <p className={styles.migramarModel}>{dataSource}</p>}
         </div>
-      )}
-      {comments && (
-        <p className={styles.migramarModel}>
-          {t((t) => t.analysis.migramar.comments)}: {comments}
-        </p>
       )}
     </>
   )

@@ -287,7 +287,7 @@ function LayerSchemaFilter({
   if (type === 'range') {
     const values = getRangeBySchema(schemaFilter)
     return (
-      <div className={styles.rangeContainer}>
+      <div>
         <SliderRange
           thumbsSize="mini"
           range={values}

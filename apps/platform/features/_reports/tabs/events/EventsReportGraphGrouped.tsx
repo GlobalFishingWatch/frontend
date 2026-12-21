@@ -61,13 +61,12 @@ const AggregatedGraphTooltip = (props: any) => {
   const { active, payload: tooltipPayload, label } = props as EventsReportGraphGroupedTooltipProps
   const { t } = useTranslation()
   const getReportAreaLabel = useGetEventReportGraphLabel()
-  const isOthersCategory = tooltipPayload?.some((p) => p.label === OTHERS_CATEGORY_LABEL)
   let otherLabelCounted = false
   if (active && tooltipPayload && tooltipPayload.length) {
     return (
       <div className={styles.tooltipContainer}>
         <p className={styles.tooltipLabel}>{getReportAreaLabel(label?.toString())}</p>
-        <ul className={isOthersCategory ? styles.maxHeight : ''}>
+        <ul>
           {tooltipPayload
             .map(({ value, color, payload }, index) => {
               if (value === 0 || otherLabelCounted) {
@@ -85,12 +84,12 @@ const AggregatedGraphTooltip = (props: any) => {
                 return (
                   <Fragment key={label}>
                     {top.map(({ label, value }: { label: string; value: number }) => (
-                      <li key={label} className={styles.tooltipValue}>
+                      <li key={label}>
                         {getReportAreaLabel(label)}: <I18nNumber number={value} />
                       </li>
                     ))}
                     {restValue !== 0 && (
-                      <li key="others" className={styles.tooltipValue}>
+                      <li key="others">
                         {t((t) => t.common.others)}: {restValue}
                       </li>
                     )}
@@ -98,7 +97,7 @@ const AggregatedGraphTooltip = (props: any) => {
                 )
               }
               return (
-                <li key={index} className={styles.tooltipValue}>
+                <li key={index}>
                   {tooltipPayload.length > 1 && (
                     <span className={styles.tooltipValueDot} style={{ color }}></span>
                   )}

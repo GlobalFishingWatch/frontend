@@ -24,6 +24,9 @@
       "@vitest/browser-playwright"
     ]
   },
+  // Type-checks CSS Modules class names; tsc needs --runExternalCode.
+  // See .claude/rules/platform/css-modules-content-mapper.md
+  "contentMappers": [{ "package": "css-modules-content-mapper" }],
   "include": ["${configDir}/src/**/*.ts", "${configDir}/src/**/*.tsx"],
   "exclude": [
     "${configDir}/node_modules",

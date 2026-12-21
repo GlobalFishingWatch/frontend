@@ -104,25 +104,20 @@ const MapControls = ({ bounds }: { bounds: MiniglobeBounds | null }) => {
 
       {showContextLayers && (
         <div className={styles.contextLayersContainer}>
-          <div className={styles.contextLayers}>
+          <div>
             {layers !== null &&
               layers.map((layer) => {
                 const label = layer.datasets?.[0]?.name
                 // const description = layer.datasets?.[0]?.description
                 return (
-                  <label
-                    className={cx(styles.contextLayer, {
-                      [styles.disabled]: layer.config.visible === true,
-                    })}
-                    key={layer.id}
-                  >
+                  <label className={styles.contextLayer} key={layer.id}>
                     <input
                       type="checkbox"
                       style={{ color: layer.config.color }}
                       checked={layer.config.visible}
                       onChange={() => handleLayerToggle(layer)}
                     />
-                    <span className={styles.label}>
+                    <span>
                       {label}
                       {/* {description && (
                         <Tooltip content={description}>

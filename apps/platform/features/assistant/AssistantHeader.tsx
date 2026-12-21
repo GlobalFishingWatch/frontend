@@ -109,7 +109,7 @@ function AssistantHeader() {
           }
           className={styles.history}
         >
-          <div className={styles.historyBtn}>
+          <div>
             <IconButton
               icon="history"
               loading={threadsLoading}

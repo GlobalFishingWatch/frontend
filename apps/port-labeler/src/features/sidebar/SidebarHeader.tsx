@@ -27,14 +27,13 @@ function SidebarHeader(props: HeaderProps) {
       <a href="https://globalfishingwatch.org" className={styles.logoLink}>
         <Logo className={styles.logo} subBrand={SubBrands.PortLabeler} />
       </a>
-      <div className={styles.actionButtons}>
+      <div>
         <Search />
         <IconButton
           type="default"
           icon="split"
           tooltip="Sort selectors"
           tooltipPlacement="bottom"
-          className={styles.actionButton}
           onClick={() => dispatch(sortOptions())}
         />
         <label className={styles.importButton}>
@@ -52,7 +51,6 @@ function SidebarHeader(props: HeaderProps) {
           icon="save"
           tooltip="Save file"
           tooltipPlacement="bottom"
-          className={styles.actionButton}
           onClick={() => dispatchDownload()}
         />
       </div>

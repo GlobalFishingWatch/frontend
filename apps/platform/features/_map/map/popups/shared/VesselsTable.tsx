@@ -238,9 +238,7 @@ function VesselsTable({
                           </VesselLink>
                         )}
 
-                        {otherVesselsLabel && (
-                          <span className={styles.secondary}>{otherVesselsLabel}</span>
-                        )}
+                        {otherVesselsLabel && <span>{otherVesselsLabel}</span>}
                       </Fragment>
                     ) : (
                       vesselName

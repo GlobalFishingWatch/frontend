@@ -27,6 +27,9 @@
 pnpm only (`preinstall` runs `only-allow pnpm`), pinned `pnpm@12.10.1`. Never use npm/yarn here.
 pnpm 12 is a native binary — Corepack and Homebrew cannot install it.
 
+Never `git commit` or `git push` without asking first, worktrees included. Finish the edit, show
+the diff (or `git diff --stat` plus the relevant hunks) and wait for an explicit yes.
+
 Apps in `apps/*`, shared libs in `libs/*`. pnpm workspace members: `linting`, `apps/*`,
 `apps/platform/config`, `libs/*`. Apps resolve `@globalfishingwatch/*` through real pnpm symlinks.
 App manifests list **only** `workspace:` deps; npm packages go in the root `package.json`.

@@ -218,7 +218,7 @@ function EnvironmentalLayerPanel({ dataview, onToggle }: LayerPanelProps): React
                 <LayerFilters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
               }
             >
-              <div className={styles.filterButtonWrapper}>
+              <div>
                 <IconButton
                   icon={filterOpen ? 'filter-on' : 'filter-off'}
                   loading={isPending}

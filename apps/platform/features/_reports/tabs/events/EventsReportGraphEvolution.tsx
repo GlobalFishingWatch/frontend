@@ -59,7 +59,7 @@ const AggregatedGraphTooltip = (props: any) => {
             .sort((a: any, b: any) => b.value - a.value)
             .map(({ value, color }: any, index: number) => {
               return (
-                <li key={index} className={styles.tooltipValue}>
+                <li key={index}>
                   <span className={styles.tooltipValueDot} style={{ color }}></span>
                   {formatTooltipValue(value, t((t) => t.common.events).toLowerCase())}
                 </li>
