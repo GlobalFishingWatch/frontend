@@ -17,8 +17,9 @@ overrides:
   fflate@0.7: 0.7.5
   glob@13: 14.0.3
   http-proxy-middleware@3: 3.0.7
-  minimatch@10: 11.0.4
-  minimatch@9: 11.0.4
+  minimatch@10: 11.0.19
+  minimatch@11: 11.0.19
+  minimatch@9: 11.0.19
   # nx 24 calls minimatch.makeRe, removed in 11: forcing 11 crashes `nx --exclude` globs.
   # GHSA-g3hv-75wg-m249 has no 10.x fix, but nx only matches our own config globs.
   # Drop once nx depends on minimatch >= 11.0.1.
@@ -30,7 +31,8 @@ overrides:
   piscina@4: 4.9.4
   postcss@8: 8.5.25
   protobufjs@7: 7.6.5
-  qs@6: 6.17.1
+  qs@6: 6.17.2
+  semver@7: 7.8.6
   serialize-javascript@6: 7.0.7
   seroval-plugins@1: 1.6.12
   seroval@1: 1.6.12
