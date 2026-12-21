@@ -46,6 +46,21 @@ and land in call order.
 **How to apply:** never throttle or debounce `viewStateAtom` writes. If a hot path needs it, use
 one writer shared by every caller.
 
+## 4. Transition echoes re-target fly-to flights (deck 10, 2026-12-21)
+
+During a `FlyToInterpolator` flight, each `onViewStateChange` frame reaches deck again as a prop
+about one frame late. The merged atom still carries `transitionInterpolator`, so with the default
+`BREAK` interruption deck treats the stale frame as a new target and the flight stops near its
+start (cluster click "doesn't zoom").
+
+**How to apply:** a programmatic flight sets `transitionInterruption: TRANSITION_EVENTS.IGNORE`
+(see `useMapFitBounds`) and clears it in `onTransitionEnd`.
+
+Controlled deck also _draws_ the `viewState` prop, and the deck-react 10 reconciler re-sends it on
+every React render. Without help, the first frame of a flight draws the target, then snaps back to
+the start. `DeckGLWrapper.onViewStateChange` therefore passes each transition frame straight to
+`deck.setProps`.
+
 ## General
 
 - Don't "fix" a stuck report by loosening `isAreaCenterInViewport` tolerances (1e-6 lon/lat,
