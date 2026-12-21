@@ -59,7 +59,8 @@ const DatasetType = ({
 
   return (
     <div
-      className={cx(styles.geometryTypeContainer, styles[style], {
+      className={cx(styles.geometryTypeContainer, {
+        [styles.transparent]: style === 'transparent',
         [styles.current]: isDragActive && !dragError,
         [styles.error]: dragError,
       })}

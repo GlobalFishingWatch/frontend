@@ -30,7 +30,7 @@ function UserWorkspaces() {
   }
 
   return (
-    <div className={styles.userWorkspaces}>
+    <div>
       <div className={styles.search}>
         <InputText
           className={styles.searchInput}

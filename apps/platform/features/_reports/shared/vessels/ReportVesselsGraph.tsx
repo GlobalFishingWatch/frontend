@@ -61,7 +61,6 @@ const ReportBarTooltip = (props: any) => {
   const { active, payload: tooltipPayload, label, type } = props as ReportGraphTooltipProps
   const { t } = useTranslation()
 
-  const isOthersCategory = tooltipPayload?.some((p) => p.name === OTHERS_CATEGORY_LABEL)
   let otherLabelCounted = false
   let parsedLabel = label
   if (label === EMPTY_FIELD_PLACEHOLDER) {
@@ -77,7 +76,7 @@ const ReportBarTooltip = (props: any) => {
     return (
       <div className={styles.tooltipContainer}>
         <p className={styles.tooltipLabel}>{parsedLabel}</p>
-        <ul className={isOthersCategory ? styles.maxHeight : ''}>
+        <ul>
           {tooltipPayload
             .map(({ value, color, payload }, index) => {
               if (!value || otherLabelCounted) {
@@ -96,12 +95,12 @@ const ReportBarTooltip = (props: any) => {
                 return (
                   <Fragment key={index}>
                     {top.map(({ name, value }: { name: string; value: number }) => (
-                      <li key={name} className={styles.tooltipValue}>
+                      <li key={name}>
                         {name}: <I18nNumber number={value} />
                       </li>
                     ))}
                     {restValue !== 0 && (
-                      <li key="others" className={styles.tooltipValue}>
+                      <li key="others">
                         {t((t) => t.common.others)}: {restValue}
                       </li>
                     )}
@@ -109,7 +108,7 @@ const ReportBarTooltip = (props: any) => {
                 )
               }
               return (
-                <li key={index} className={styles.tooltipValue}>
+                <li key={index}>
                   {tooltipPayload.length > 1 && (
                     <span className={styles.tooltipValueDot} style={{ color }}></span>
                   )}

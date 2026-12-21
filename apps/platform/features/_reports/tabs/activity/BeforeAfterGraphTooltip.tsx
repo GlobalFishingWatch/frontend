@@ -32,7 +32,7 @@ export default function BeforeAfterGraphTooltip(props: any) {
     return (
       <div className={styles.tooltipContainer}>
         <p className={styles.tooltipLabel}>{formatDate(date, timeChunkInterval)}</p>
-        <span className={styles.tooltipValue}>
+        <span>
           {formatTooltipValue(
             avgLineValue.payload.avg as number,
             avgLineValue.payload,

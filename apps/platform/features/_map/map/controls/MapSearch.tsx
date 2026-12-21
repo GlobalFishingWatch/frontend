@@ -185,7 +185,7 @@ const MapSearch = () => {
                   <span className={styles.resultType}>
                     {t((t) => t.search.searchTypes[type], { defaultValue: type })}
                   </span>
-                  <span className={styles.resultName}>
+                  <span>
                     {`${formatInfoField(name, 'name')}${
                       flag ? ` (${formatInfoField(flag, 'flag')})` : ''
                     }`}

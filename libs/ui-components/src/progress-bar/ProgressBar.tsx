@@ -52,14 +52,9 @@ export function ProgressBar(props: ProgressBarProps) {
                 icon="info"
                 size={'tiny'}
                 type={'default'}
-                className={cx(styles.infoButton)}
                 onClick={() => setShowModal(true)}
               />
-              <Modal
-                isOpen={showModal}
-                onClose={closeModal}
-                title={label}
-              >
+              <Modal isOpen={showModal} onClose={closeModal} title={label}>
                 {helpText}
               </Modal>
             </Fragment>

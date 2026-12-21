@@ -10,11 +10,11 @@ function EmptyContent() {
 
   return (
     <div className={cx(styles.container)}>
-      <div className={cx(styles.header)}>
+      <div>
         <ContentHeader />
       </div>
       <div className={cx(styles.scrollContainer)}>
-        <div className={cx(styles.content)}>
+        <div>
           <p>
             {t((t) => t.common.noData, {
               ns: 'translations',

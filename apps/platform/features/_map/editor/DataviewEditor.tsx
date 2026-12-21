@@ -284,7 +284,7 @@ const DataviewEditor = ({ editDataview, onCancelClick }: DataviewEditorProps) =>
         (isEditingDataview || dataviewDatasets.length > 0) && (
           <Fragment>
             <div className={styles.row}>
-              <div className={styles.rowContent}>
+              <div>
                 <label>Breaks *</label>
                 <div className={styles.rangeContainer}>
                   {[...new Array(COLOR_RAMP_DEFAULT_NUM_STEPS)].map((_, i) => (

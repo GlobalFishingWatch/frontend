@@ -205,9 +205,7 @@ function TrackFootprint({
           height={footprintHeight}
           ref={highlightCanvasRef}
         />
-        {!trackData && !error && vesselIds?.length > 0 && (
-          <Spinner size="small" className={styles.spinner} />
-        )}
+        {!trackData && !error && vesselIds?.length > 0 && <Spinner size="small" />}
         {error && <Icon icon="warning" type="warning" />}
       </div>
     </Tooltip>

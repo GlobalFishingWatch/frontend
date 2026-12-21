@@ -179,7 +179,7 @@ export function UserAdditionalFields() {
           active={termsAccepted}
           onClick={onToggleAcceptTOU}
         />
-        <div className={styles.span}>
+        <div>
           I agree to the Global Fishing Watch API{' '}
           <a
             href="https://globalfishingwatch.org/our-apis/documentation#terms-of-use"

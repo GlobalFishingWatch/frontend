@@ -8,8 +8,6 @@ import { ActivityEventSubType } from 'features/_vessels/vessel/vessel.types'
 import I18nDate from 'features/i18n/i18nDate'
 import { getSolarTimeZone } from 'utils/dates'
 
-import styles from './Event.module.css'
-
 interface ActivityDateProps {
   event: ActivityEvent
   localTime?: boolean
@@ -33,7 +31,7 @@ const ActivityDate: React.FC<ActivityDateProps> = ({
   return (
     <Fragment>
       {event.start && (
-        <label className={styles.date}>
+        <label>
           <I18nDate date={date as number} format={DateTime.DATETIME_SHORT} timeZone={timeZone} />
           {durationDescription && (
             <span>

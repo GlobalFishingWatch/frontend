@@ -205,7 +205,7 @@ function ActivityLayerPanel({
   return (
     <div
       data-test={`activity-layer-panel-${dataview.id}`}
-      className={cx(styles.LayerPanel, activityStyles.layerPanel, {
+      className={cx(styles.LayerPanel, {
         [styles.expandedContainerOpen]: filterOpen || colorOpen,
         [styles.noBorder]: !showBorder || bivariateDataviews?.[0] === dataview.id,
         'print-hidden': !layerActive,
@@ -261,7 +261,7 @@ function ActivityLayerPanel({
                   </Fragment>
                 }
               >
-                <div className={styles.filterButtonWrapper}>
+                <div>
                   <IconButton
                     testId={`activity-layer-panel-btn-filter-${dataview.id}`}
                     icon={filterOpen ? 'filter-on' : 'filter-off'}

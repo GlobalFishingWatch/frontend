@@ -43,7 +43,7 @@ export function ProjectForm({
   const { name, labels, bqQuery, bqTable, gcsThumbnails, scale } = projectInfo
 
   return (
-    <div className={styles.projectEdit}>
+    <div>
       <div className={styles.projectEditProperty}>
         <label>Name</label>
         <InputText

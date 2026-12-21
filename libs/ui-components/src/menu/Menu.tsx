@@ -47,9 +47,9 @@ export function Menu(props: MenuProps) {
         <Dialog className={styles.dialog} aria-label={ariaLabel}>
           <div className={styles.header}>
             <a href="https://globalfishingwatch.org">
-              <Logo type="invert" className={styles.logo} />
+              <Logo type="invert" />
             </a>
-            <IconButton className={styles.closeBtn} icon="close" type="invert" onClick={onClose} />
+            <IconButton icon="close" type="invert" onClick={onClose} />
           </div>
           {links?.length > 0 && (
             <ul>

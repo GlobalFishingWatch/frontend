@@ -16,7 +16,6 @@ import VesselEventToggle from 'features/_map/workspace/vessels/VesselEventToggle
 import { getDatasetSourceTranslated } from 'features/i18n/utils.datasets'
 
 import layerStyles from './VesselEventsLegend.module.css'
-import styles from 'features/_map/workspace/shared/Section.module.css'
 
 type VesselEventsLegendProps = {
   dataviews: UrlDataviewInstance[]
@@ -81,9 +80,7 @@ function VesselEventsLegend({
             </label>
             <div className={cx(layerStyles.iconWrapper, layerStyles[eventType])}>
               <div
-                className={cx(layerStyles.icon, {
-                  [styles.active]: active,
-                })}
+                className={layerStyles.icon}
                 style={
                   {
                     '--color': color,

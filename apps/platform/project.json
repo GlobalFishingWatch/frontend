@@ -337,16 +337,22 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "dependsOn": ["i18n:types", "^proto:generate"],
-      "inputs": ["typecheckSources", "^default", { "externalDependencies": ["typescript"] }],
+      "inputs": [
+        "typecheckSources",
+        "^default",
+        {
+          "externalDependencies": ["typescript", "@typescript/native", "css-modules-content-mapper"]
+        }
+      ],
       "options": {
-        "command": "tsc --noEmit --project  apps/platform/tsconfig.typecheck.json"
+        "command": "tsc --noEmit --runExternalCode --project apps/platform/tsconfig.typecheck.json"
       }
     },
     "typecheck-watch": {
       "executor": "nx:run-commands",
       "continuous": true,
       "options": {
-        "command": "tsc --noEmit --watch --project apps/platform/tsconfig.json"
+        "command": "tsc --noEmit --runExternalCode --watch --project apps/platform/tsconfig.json"
       }
     }
   }

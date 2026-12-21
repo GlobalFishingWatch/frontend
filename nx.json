@@ -176,11 +176,11 @@
         "default",
         "^default",
         {
-          "externalDependencies": ["typescript"]
+          "externalDependencies": ["typescript", "@typescript/native", "css-modules-content-mapper"]
         }
       ],
       "options": {
-        "command": "tsc --noEmit --project {projectRoot}/tsconfig.json"
+        "command": "tsc --noEmit --runExternalCode --project {projectRoot}/tsconfig.json"
       }
     },
     "typecheck-watch": {

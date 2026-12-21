@@ -106,7 +106,7 @@ function ReportEnvironment() {
             <div className={styles.comparisonContainer}>
               <ReportActivityDatasetComparison />
             </div>
-            <div className={styles.graphContainer}>
+            <div>
               <ReportEnvironmentGraph
                 dataview={comparisonDataviews[0]}
                 GraphComponent={ReportActivityDatasetComparisonGraph}

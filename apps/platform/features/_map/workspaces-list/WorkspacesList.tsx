@@ -66,11 +66,11 @@ function WorkspacesList() {
   }
 
   return (
-    <div className={styles.container}>
+    <div>
       {locationCategory === WorkspaceCategory.MarineManager && <WorkspaceWizard />}
       <ul className={cx('card', styles.list)}>
         {locationCategory === WorkspaceCategory.MarineManager && (
-          <label className={styles.listTitle}>{t((t) => t.common.partnerSites)}</label>
+          <label>{t((t) => t.common.partnerSites)}</label>
         )}
         {highlightedWorkspaces?.map((highlightedWorkspace) => {
           const {

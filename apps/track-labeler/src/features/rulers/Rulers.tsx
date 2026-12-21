@@ -33,10 +33,8 @@ const Rulers = () => {
         }}
         aria-label="Add rulers"
       >
-        <Icon icon="ruler" className={styles.mapControl} />
-        {numRulers > 0 && (
-          <div className={cx(styles.num, { [styles._active]: editing })}>{numRulers}</div>
-        )}
+        <Icon icon="ruler" />
+        {numRulers > 0 && <div className={styles.num}>{numRulers}</div>}
       </button>
       {deleteVisible && numRulers > 0 && (
         <button

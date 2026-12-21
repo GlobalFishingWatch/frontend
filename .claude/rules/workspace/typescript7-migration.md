@@ -10,13 +10,13 @@ paths:
 
 # TypeScript 7 is aliased, not plainly installed
 
-TS 7.0 is a native Go port with **no** programmatic compiler API until 7.1. Anything that does
+TS 7.0 is a native Go port with **no** programmatic compiler API until 7.1, and 7.1's API (`typescript/sync`, `typescript/ast`) is new, not the old `ts.*` one. Anything that does
 `require('typescript')` (Nx's project graph, typescript-eslint) breaks on a naive bump. Root
 `package.json` uses Nx's aliasing scheme:
 
 ```json
 "typescript": "npm:@typescript/typescript6@6.0.2",
-"@typescript/native": "npm:typescript@7.0.2"
+"@typescript/native": "npm:typescript@7.1.2"
 ```
 
 **Do not "fix" these aliases — they read backwards and are correct.** In `node_modules/.bin/`,
@@ -35,7 +35,11 @@ identical diagnostics (2026-08).
 
 **How to apply:**
 
-- Read this before recommending "just bump typescript". Re-check Nx and typescript-eslint
+- Typecheck targets list `@typescript/native` in `externalDependencies`; `typescript` alone is TS 6
+  and a native bump would hit a stale cache.
+- Read this before recommending "just bump typescript". As of 2026-12-21 (TS 7.1.2 stable),
+  typescript-eslint 8.76 still peers `typescript <6.1.0` and Nx 24.1 `^5.8.0 || ^6.0.0`, so TS 6
+  cannot be removed yet. Re-check Nx and typescript-eslint
   changelogs for native TS 7 support before removing the aliases.
 - Each `libs/*/project.json` keeps an empty `"typecheck": {}`. `@nx/js/typescript` skips
   projects whose `build` already type-checks, so removing it removes the lib's typecheck.

@@ -97,7 +97,6 @@ const ReferenceLayersControl = () => {
                   onClick={() => updateAreaLayersVisibility(layer.id, !layer.visible)}
                   id={layer.id}
                   color={layer.color}
-                  className={styles.switch}
                   disabled={layer.locked}
                 />
                 <p

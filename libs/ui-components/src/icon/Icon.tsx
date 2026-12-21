@@ -47,7 +47,7 @@ export function Icon(props: IconProps) {
     <Tooltip content={tooltip as React.ReactNode} placement="top">
       {Component
         ? React.createElement(Component, {
-            className: cx(styles.icon, styles[type], className),
+            className: cx(styles.icon, type !== 'original-colors' && styles[type], className),
             style,
             ...(testId && { 'data-test': testId }),
           })

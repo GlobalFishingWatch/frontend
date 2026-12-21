@@ -70,7 +70,7 @@ function UserGuideLink({
     >
       <IconButton size="small" icon="help" className={styles.icon} />
       <span className={styles.labelContainer}>
-        <span className={styles.label}>{label}</span>
+        <span>{label}</span>
         {hasArticleLabel ? (
           <span>{t((t) => t.userGuide[articleKey as keyof typeof t.userGuide])}</span>
         ) : (

@@ -39,9 +39,7 @@ export function ProjectsList() {
       {data?.entries?.map((project: LabellingProject) => (
         <ProjectItem project={project} key={project.id} />
       ))}
-      <Button className={styles.createProjectBtn} onClick={() => setCreateOpen(true)}>
-        Create new project
-      </Button>
+      <Button onClick={() => setCreateOpen(true)}>Create new project</Button>
       <Modal
         contentClassName={styles.editModal}
         title="Create new project"

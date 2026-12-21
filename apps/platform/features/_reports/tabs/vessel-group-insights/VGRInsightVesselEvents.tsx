@@ -51,12 +51,7 @@ const VesselGroupReportInsightVesselEvents = ({
   return (
     <ul className={styles.eventDetailsList}>
       {data.map(removeNonTunaRFMO).map((event) => (
-        <Event
-          key={event.id}
-          event={event}
-          className={styles.event}
-          regionsPriority={regionsPriority}
-        />
+        <Event key={event.id} event={event} regionsPriority={regionsPriority} />
       ))}
     </ul>
   )

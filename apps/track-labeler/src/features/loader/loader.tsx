@@ -2,7 +2,7 @@ import React from 'react'
 
 import brand from '../../assets/images/brand.png'
 
-import styles from './loader.module.scss'
+import styles from './loader.module.css'
 
 interface LoaderProps {
   invert?: boolean
