@@ -92,9 +92,7 @@ export function AccessTokenList() {
             {!isLoading &&
               data?.entries?.map((row, index) => (
                 <tr key={`row-token-${index}`}>
-                  <td data-aria-label="Application Name" className={styles.cellApplication}>
-                    {row.name}
-                  </td>
+                  <td data-aria-label="Application Name">{row.name}</td>
                   <td data-aria-label="Description" className={styles.cellDescription}>
                     {row.description}
                   </td>
@@ -135,7 +133,6 @@ export function AccessTokenList() {
                         type="warning"
                         size="default"
                         icon="delete"
-                        className={styles.delete}
                         onClick={() => onDeleteClick(row)}
                       />
                     </div>
@@ -169,12 +166,16 @@ export function AccessTokenList() {
         </table>
       )}
       {!!actionMessage && (
-        <div className={cx([styles.actionMessage, styles[`${actionMessage.type}Message`]])}>
+        <div
+          className={cx([
+            styles.actionMessage,
+            actionMessage.type === 'error' && styles.errorMessage,
+          ])}
+        >
           <div className={styles.content}>{actionMessage.message}</div>
           <IconButton
             icon="close"
             onClick={clearActionMessage}
-            className={styles.actionMessageClose}
             tooltip="Close"
             type={actionMessage?.type === 'error' ? 'warning' : 'default'}
           ></IconButton>

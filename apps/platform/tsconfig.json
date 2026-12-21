@@ -25,7 +25,6 @@
       "utils/*": ["./utils/*"]
     }
   },
-  "contentMappers": [{ "package": "css-modules-content-mapper" }],
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules", "dist", "exported", ".output", ".tanstack", "**/__traces__/**"]
 }

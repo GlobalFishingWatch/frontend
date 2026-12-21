@@ -1,6 +1,3 @@
-$loader-size: 30px;
-$loader-size-mini: 10px;
-
 .loaderContainer {
   display: flex;
   text-align: center;
@@ -19,8 +16,8 @@ $loader-size-mini: 10px;
 
 .spinner {
   margin: 20px;
-  height: $loader-size;
-  width: $loader-size;
+  height: 30px;
+  width: 30px;
   color: var(--color-brand);
   position: relative;
   display: inline-block;

@@ -1,14 +1,14 @@
 .twoColumns {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
-  grid-gap: 3rem;
+  gap: 3rem;
 }
 
 .files {
   position: relative;
 }
 
-@media screen and (max-width: 1000px) {
+@media screen and (width <= 1000px) {
   .twoColumns {
     grid-template-columns: 1fr;
   }

@@ -5,7 +5,7 @@ import { GFWAPI } from '@globalfishingwatch/api-client'
 
 import Loader from '../../components/loader/loader'
 
-import styles from './report.module.scss'
+import styles from './report.module.css'
 
 function ReportPage() {
   const { reportId } = useParams({ from: '/report/$reportId' })

@@ -92,7 +92,7 @@ export function Task({
       })}
     >
       {Object.keys(task.metadata).length > 0 && (
-        <div className={cx(styles.metadata, { [styles.hidden]: !open })}>
+        <div className={cx({ [styles.hidden]: !open })}>
           <label>
             {Object.entries(task.metadata).map(([key, value], index) => {
               if (key === 'lon') return null

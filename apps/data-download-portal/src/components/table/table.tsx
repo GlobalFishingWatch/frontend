@@ -49,7 +49,7 @@ import { getFlattenedFiles } from '../../utils/folderConfig'
 import type { DownloadRequest } from '../download-modal/download-modal'
 import DownloadModal from '../download-modal/download-modal'
 
-import styles from './table.module.scss'
+import styles from './table.module.css'
 
 export type TableData = {
   name: string
