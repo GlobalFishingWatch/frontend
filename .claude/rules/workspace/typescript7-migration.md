@@ -16,7 +16,7 @@ TS 7.0 is a native Go port with **no** programmatic compiler API until 7.1, and 
 
 ```json
 "typescript": "npm:@typescript/typescript6@6.0.2",
-"@typescript/native": "npm:typescript@7.1.1-rc"
+"@typescript/native": "npm:typescript@7.1.2"
 ```
 
 **Do not "fix" these aliases — they read backwards and are correct.** In `node_modules/.bin/`,

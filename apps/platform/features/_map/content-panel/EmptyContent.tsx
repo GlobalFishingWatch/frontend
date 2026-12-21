@@ -9,7 +9,7 @@ function EmptyContent() {
   const { t } = useTranslation()
 
   return (
-    <div className={cx(styles.container3)}>
+    <div className={cx(styles.container)}>
       <div>
         <ContentHeader />
       </div>
