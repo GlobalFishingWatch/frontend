@@ -3,11 +3,7 @@ import { COMMENTS_SPREADSHEET_TITLE, getSheetTab } from 'server/api/track-correc
 import { sanitizeSheetRow } from 'server/api/utils/sanitize'
 import { loadSpreadsheetDocByWorkspace } from 'server/api/utils/spreadsheets'
 
-export async function addCommentToIssue(
-  issueId: string,
-  commentBody: TrackCorrectionComment,
-  workspaceId: string
-) {
+export async function addCommentToIssue(commentBody: TrackCorrectionComment, workspaceId: string) {
   const spreadsheetDoc = await loadSpreadsheetDocByWorkspace(workspaceId)
   const commentsSheet = getSheetTab(COMMENTS_SPREADSHEET_TITLE, spreadsheetDoc)
 

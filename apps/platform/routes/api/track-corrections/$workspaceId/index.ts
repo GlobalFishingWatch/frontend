@@ -69,7 +69,7 @@ export const Route = createFileRoute('/api/track-corrections/$workspaceId/')({
               success: false,
               message: error instanceof Error ? error.message : 'An unknown error occurred',
             },
-            { status: 500 }
+            { status: (error as { status?: number })?.status ?? 500 }
           )
         }
       },

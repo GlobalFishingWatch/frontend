@@ -10,11 +10,17 @@ import {
 import { escapeFormulaString, sanitizeSheetRow } from 'server/api/utils/sanitize'
 import { loadSpreadsheetDocByWorkspace } from 'server/api/utils/spreadsheets'
 
+// The client makes ids with Date.now(); they go unquoted into the formulas below, so digits only
+const ISSUE_ID_REGEX = /^\d+$/
+
 export async function createNewIssue(
   issueBody: TrackCorrection,
   commentBody: TrackCorrectionComment,
   workspaceId: string
 ) {
+  if (typeof issueBody.issueId !== 'string' || !ISSUE_ID_REGEX.test(issueBody.issueId)) {
+    throw Object.assign(new Error('Invalid issueId'), { status: 400 })
+  }
   const spreadsheetDoc = await loadSpreadsheetDocByWorkspace(workspaceId)
 
   const issuesSheet = getSheetTab(ISSUES_SPREADSHEET_TITLE, spreadsheetDoc)
