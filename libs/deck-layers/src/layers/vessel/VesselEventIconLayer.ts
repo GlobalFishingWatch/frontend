@@ -1,4 +1,4 @@
-import type { Accessor, ChangeFlags, DefaultProps, Position } from '@deck.gl/core'
+import type { Accessor, ChangeFlags, DefaultProps } from '@deck.gl/core'
 import { type DataFilterExtensionProps } from '@deck.gl/extensions'
 import type { ScatterplotLayerProps } from '@deck.gl/layers'
 import { ScatterplotLayer } from '@deck.gl/layers'
@@ -20,7 +20,6 @@ export type _VesselEventIconLayerProps<DataT = any> = DataFilterExtensionProps &
   getShape?: Accessor<DataT, number>
   getStart?: Accessor<DataT, number>
   getEnd?: Accessor<DataT, number>
-  getPosition?: Accessor<DataT, Position> | Position
   getPickingInfo?: Accessor<DataT, string>
   onDataChange?: (dataChange: ChangeFlags['dataChanged']) => void
 }
@@ -107,8 +106,12 @@ export class VesselEventIconLayer<
   getShaders() {
     const shaders = super.getShaders()
     shaders.modules = [...(shaders.modules || []), eventsLayerUniforms]
-    shaders.inject = {
-      'vs:#decl': /*glsl*/ `
+    shaders.plugins = [
+      ...(shaders.plugins || []),
+      {
+        name: 'VesselEventIconLayer',
+        injections: {
+          'glsl:vs:#decl': /*glsl*/ `
         in float instanceShapes;
         in float instanceId;
         in float instanceStart;
@@ -118,7 +121,7 @@ export class VesselEventIconLayer<
         out float vEnd;
         out float vShape;
       `,
-      'vs:#main-end': /*glsl*/ `
+          'glsl:vs:#main-end': /*glsl*/ `
         vShape = instanceShapes;
         vStart = instanceStart;
         vEnd = instanceEnd;
@@ -126,7 +129,7 @@ export class VesselEventIconLayer<
           gl_Position.z = 1.0;
         }
       `,
-      'fs:#decl': /*glsl*/ `
+          'glsl:fs:#decl': /*glsl*/ `
         in float vShape;
         in float vStart;
         in float vEnd;
@@ -136,7 +139,7 @@ export class VesselEventIconLayer<
         const int SHAPE_X = ${SHAPES_ORDINALS.x};
         const int SHAPE_PLUS = ${SHAPES_ORDINALS.plus};
       `,
-      'fs:DECKGL_FILTER_COLOR': /*glsl*/ `
+          'glsl:fs:DECKGL_FILTER_COLOR': /*glsl*/ `
         vec2 uv = abs(geometry.uv);
         vec2 uvOriginal = geometry.uv;
         int shape = int(vShape);
@@ -171,7 +174,9 @@ export class VesselEventIconLayer<
           }
         }
       `,
-    }
+        },
+      },
+    ]
     return shaders
   }
 
