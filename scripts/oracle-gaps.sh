@@ -3,8 +3,8 @@
 # oracle-gaps itself exits 0 whenever the check completes, gaps or not, so the gap count is read
 # from its last `oracle-gaps: done` line.
 #
-# The owned source files are the ones the package's oracles name in their `owns:` entries
-# ('src/x.ts#fn'), so the list never drifts from the oracles.
+# Without --source, oracle-gaps checks every file the package's oracles name in their `owns:`
+# entries, so the list never drifts from the oracles.
 #
 # Usage: scripts/oracle-gaps.sh <package dir> [oracle-gaps flags...]
 # Extra flags go to oracle-gaps as they are, e.g. --diff-base=<rev> to judge changed lines only.
@@ -14,18 +14,10 @@ set -uo pipefail
 package=$1
 shift
 
-sources=$(cd "$package" && grep -rhoE "['\"]src/[^'\"#]+\.ts#" src --include='*.oracle.test.ts' |
-  tr -d "'\"#" | sort -u | paste -sd, -)
-if [ -z "$sources" ]; then
-  echo "oracle-gaps.sh: no owns: entries in $package/src/**/*.oracle.test.ts" >&2
-  exit 1
-fi
-echo "oracle-gaps.sh: owned sources $sources"
-
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
-pnpm exec oracle-gaps --package "$package" --source "$sources" --seed 20261215 "$@" 2>&1 | tee "$log"
+pnpm exec oracle-gaps --package "$package" --seed 20261215 "$@" 2>&1 | tee "$log"
 status=${PIPESTATUS[0]}
 # 2 refused, 3 internal error, 130/143 stopped
 [ "$status" -eq 0 ] || exit "$status"

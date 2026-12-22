@@ -702,11 +702,11 @@ importers:
         specifier: 1.66.1
         version: 1.66.1
       '@tanstack/eslint-plugin-oracles':
-        specifier: 0.0.1
-        version: 0.0.1(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))
+        specifier: 0.0.2
+        version: 0.0.2(@tanstack/oracles@0.0.8(fast-check@4.11.0)(vitest@5.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))
       '@tanstack/oracles':
-        specifier: 0.0.7
-        version: 0.0.7(fast-check@4.11.0)(vitest@5.1.2)
+        specifier: 0.0.8
+        version: 0.0.8(fast-check@4.11.0)(vitest@5.1.2)
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -5301,10 +5301,11 @@ packages:
     resolution: {integrity: sha512-Ga64Q5aClZPe7GyhhfHFjs4y5jqB5AVW+1xY5IVwyx2dyY1QF9W8CjbRtNgRK7I2qeqNKPmN9TB1oSeFYX3SMw==}
     engines: {node: '>=18'}
 
-  '@tanstack/eslint-plugin-oracles@0.0.1':
-    resolution: {integrity: sha512-bhBDnQpqvoqpG6uS8DTE2Q8b6MjhRUF1u1BPDxm0kxOvQVeyOBPdG+Id2Hxm+4Sb9pcgWz5l2cruRdU7rkL4Mw==}
+  '@tanstack/eslint-plugin-oracles@0.0.2':
+    resolution: {integrity: sha512-Ahtae1jZc2tJgic5hvC2wX5GkWGr22+rr308hQ7Zi3aUjCQU9XSuJhtVSHVfWJNM8Z/mEsVOe89+pLSY/uNC0Q==}
     engines: {node: '>=20'}
     peerDependencies:
+      '@tanstack/oracles': '>=0.0.7 <1.0.0'
       eslint: ^9.0.0 || ^10.0.0
 
   '@tanstack/highlight@1.2.12':
@@ -5326,8 +5327,8 @@ packages:
       react:
         optional: true
 
-  '@tanstack/oracles@0.0.7':
-    resolution: {integrity: sha512-50AswcGeqU695++Rse0XB++MUJAzAJ2yukWU0ZGwJ/8EM4IuwEjF8dNvra1fWfcYsilI8GUKMEX2Zj26fi29Tw==}
+  '@tanstack/oracles@0.0.8':
+    resolution: {integrity: sha512-T4qeNCMoXS3Avjkqxu4fRPrNvLZqcVXMw9sI4N+bC2Y0iFw2MGH7RPNktZChDvEhhVWTD7xmFP01/7LATlOmdw==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -16297,8 +16298,9 @@ snapshots:
       - csstype
       - utf-8-validate
 
-  '@tanstack/eslint-plugin-oracles@0.0.1(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))':
+  '@tanstack/eslint-plugin-oracles@0.0.2(@tanstack/oracles@0.0.8(fast-check@4.11.0)(vitest@5.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))':
     dependencies:
+      '@tanstack/oracles': 0.0.8(fast-check@4.11.0)(vitest@5.1.2)
       eslint: 10.17.0(jiti@2.7.0)(supports-color@7.2.0)
 
   '@tanstack/highlight@1.2.12': {}
@@ -16309,7 +16311,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@tanstack/oracles@0.0.7(fast-check@4.11.0)(vitest@5.1.2)':
+  '@tanstack/oracles@0.0.8(fast-check@4.11.0)(vitest@5.1.2)':
     dependencies:
       fast-check: 4.11.0
       vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-istanbul@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.3.0)(vite@8.4.4)
