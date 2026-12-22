@@ -163,7 +163,6 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
 
     return [
       new SolidPolygonLayer(
-        this.props,
         this.getSubLayerProps({
           id: `fourwings-vectors${PICK_ONLY_LAYER_ID_SUFFIX}`,
           data,
@@ -176,8 +175,7 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
           getPolygonOffset: (params: any) => getLayerGroupOffset(LayerGroup.HeatmapStatic, params),
         })
       ),
-      new VectorsLayer(
-        this.props,
+      new VectorsLayer<FourwingsFeature>(
         this.getSubLayerProps({
           ...vectorLayerProps,
           pickable: false,
@@ -185,8 +183,7 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
       ),
       ...(tileHighlightedFeatures?.length
         ? [
-            new VectorsLayer(
-              this.props,
+            new VectorsLayer<FourwingsFeature>(
               this.getSubLayerProps({
                 ...vectorLayerProps,
                 pickable: false,
@@ -201,8 +198,8 @@ export class FourwingsVectorsLayer extends CompositeLayer<FourwingsVectorsLayerP
       ...(this.props.debugTiles
         ? [
             new PathLayer(
-              this.props,
               this.getSubLayerProps({
+                data: this.props.data,
                 pickable: false,
                 material: false,
                 _normalize: false,

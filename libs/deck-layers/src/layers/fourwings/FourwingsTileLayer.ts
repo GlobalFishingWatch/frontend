@@ -1,9 +1,5 @@
-import type { DefaultProps, LayerProps } from '@deck.gl/core'
-import type {
-  _Tile2DHeader as Tile2DHeader,
-  _Tileset2DProps as Tileset2DProps,
-  TileLayerProps,
-} from '@deck.gl/geo-layers'
+import type { DefaultProps, LayerProps, Viewport } from '@deck.gl/core'
+import type { _Tile2DHeader as Tile2DHeader, TileLayerProps } from '@deck.gl/geo-layers'
 import { _Tileset2D as Tileset2D, TileLayer } from '@deck.gl/geo-layers'
 
 import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
@@ -28,9 +24,13 @@ export type FourwingsTileLayerExtraProps = {
 
 export type FourwingsTileLayerProps = TileLayerProps & FourwingsTileLayerExtraProps
 
-class DebounceUpdatingTileset2D extends Tileset2D {
-  setOptions(opts: Tileset2DProps) {
-    super.setOptions(opts)
+class DebounceUpdatingTileset2D<DataT = any, ViewStateT = Viewport> extends Tileset2D<
+  DataT,
+  ViewStateT
+> {
+  setOptions(...args: Parameters<Tileset2D<DataT, ViewStateT>['setOptions']>) {
+    super.setOptions(...args)
+    const [opts] = args
     const scheduler = (this as unknown as { _requestScheduler?: RequestSchedulerLike })
       ._requestScheduler
     if (opts.debounceTime !== undefined) {

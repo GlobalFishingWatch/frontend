@@ -115,15 +115,18 @@ class BathymetryContourPathLayer<DataT = any> extends PathLayer<
   getShaders() {
     const shaders = super.getShaders()
     shaders.modules = [...(shaders.modules || []), bathymetryLayerUniforms]
-    shaders.inject = {
-      ...(shaders.inject || {}),
-      'vs:#decl': /*glsl*/ `
+    shaders.plugins = [
+      ...(shaders.plugins || []),
+      {
+        name: 'BathymetryContourLayer',
+        injections: {
+          'glsl:vs:#decl': /*glsl*/ `
         in float instanceElevations;
         bool bathymetry_isHighlighted() {
           return abs(instanceElevations - bathymetry.highlightedElevation) < 0.5;
         }
       `,
-      'vs:DECKGL_FILTER_SIZE': /*glsl*/ `
+          'glsl:vs:DECKGL_FILTER_SIZE': /*glsl*/ `
         if (bathymetry_isHighlighted()) {
           size.xy = max(size.xy, project_pixel_size(vec2(bathymetry.highlightWidth * 0.5)));
         }
@@ -132,14 +135,16 @@ class BathymetryContourPathLayer<DataT = any> extends PathLayer<
           size.xy = max(size.xy, project_pixel_size(vec2(${(PICK_TARGET_WIDTH / 2).toFixed(1)})));
         }
       `,
-      'vs:DECKGL_FILTER_COLOR': /*glsl*/ `
+          'glsl:vs:DECKGL_FILTER_COLOR': /*glsl*/ `
         if (bathymetry_isHighlighted()) {
           color = bathymetry.highlightColor;
         } else {
           color.a *= bathymetry.zoomOpacity;
         }
       `,
-    }
+        },
+      },
+    ]
     return shaders
   }
 

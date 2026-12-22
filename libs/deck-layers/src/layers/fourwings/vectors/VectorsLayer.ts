@@ -38,7 +38,7 @@ const vectorsLayerUniforms = {
 export default class VectorsLayer<
   DataT = unknown,
   ExtraPropsT extends object = object,
-> extends ScatterplotLayer<ExtraPropsT & Required<_VectorsLayerProps<DataT>>> {
+> extends ScatterplotLayer<DataT, ExtraPropsT & Required<_VectorsLayerProps<DataT>>> {
   static defaultProps = defaultProps
   static layerName: string = 'CurrentsLayer'
 
@@ -103,8 +103,12 @@ export default class VectorsLayer<
     shaders.modules = [...(shaders.modules || []), vectorsLayerUniforms]
     return {
       ...shaders,
-      inject: {
-        'vs:#decl': `
+      plugins: [
+        ...(shaders.plugins || []),
+        {
+          name: 'VectorsLayer',
+          injections: {
+            'glsl:vs:#decl': `
           in float instanceDirections;
           in float instanceVelocity;
           out float vVelocity;
@@ -118,7 +122,7 @@ export default class VectorsLayer<
             return rotationMatrix * vertex;
           }
         `,
-        'vs:DECKGL_FILTER_SIZE': `
+            'glsl:vs:DECKGL_FILTER_SIZE': `
           // Don't render triangles with invalid or zero velocity
           if (instanceVelocity <= 0.0) {
             size.xy = vec2(0.0);
@@ -140,17 +144,17 @@ export default class VectorsLayer<
           float normalizedDirection = mod(instanceDirections, 360.0);
           size.xy = rotate_by_angle(size.xy, normalizedDirection);
         `,
-        'vs:#main-end': `
+            'glsl:vs:#main-end': `
           // Normalize velocity and pass to fragment shader
           float normalizedVelocity = instanceVelocity > 0.0 ? clamp(instanceVelocity / vectors.maxVelocity, 0.0, 1.0) : 0.0;
           vNormalizedVelocity = normalizedVelocity;
           vVelocity = normalizedVelocity;
         `,
-        'fs:#decl': `
+            'glsl:fs:#decl': `
           in float vVelocity;
           in float vNormalizedVelocity;
         `,
-        'fs:DECKGL_FILTER_COLOR': `
+            'glsl:fs:DECKGL_FILTER_COLOR': `
           // Don't render if velocity is invalid or zero
           if (vNormalizedVelocity <= 0.0) {
             discard;
@@ -168,12 +172,14 @@ export default class VectorsLayer<
           color.a *= baseSpeedOpacity * gradientFactor;
           color.a = clamp(color.a, 0.0, 1.0);
         `,
-      },
+          },
+        },
+      ],
     }
   }
 
   draw(params: any) {
-    const maxVelocity = (this.props as any).maxVelocity ?? 1.0
+    const maxVelocity = this.props.maxVelocity ?? 1.0
 
     if (this.state.model) {
       this.state.model.shaderInputs.setProps({

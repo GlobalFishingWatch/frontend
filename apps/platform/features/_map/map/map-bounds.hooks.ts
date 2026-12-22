@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { FlyToInterpolator, WebMercatorViewport } from '@deck.gl/core'
-import { fitBounds } from '@math.gl/web-mercator'
+import { FlyToInterpolator, TRANSITION_EVENTS, WebMercatorViewport } from '@deck.gl/core'
+import { fitBounds } from '@math.gl/geospatial/web-mercator'
 import { useAtom, useAtomValue } from 'jotai'
 
 import { useDebounce } from '@globalfishingwatch/react-hooks'
 import type { MiniglobeBounds } from '@globalfishingwatch/ui-components'
+import { MAP_CANVAS_ID } from '@platform/config/selectors/map'
 
 import { FOOTER_HEIGHT } from 'features/_map/footer/Footer'
 import { boundsAtom, mapSizeAtom } from 'features/_map/map/map.atoms'
@@ -13,8 +14,6 @@ import { useMapViewport, useMapViewState } from 'features/_map/map/map-viewport.
 import { DEFAULT_TIMEBAR_HEIGHT } from 'features/_map/timebar/timebar.config'
 import type { Bbox } from 'types'
 import { getIsBrowser, getSafeElementById } from 'utils/dom'
-
-import { MAP_CANVAS_ID } from './map.config'
 
 export const useMapBounds = (): { bounds: MiniglobeBounds } => {
   const [bounds, setBounds] = useAtom(boundsAtom)
@@ -106,10 +105,14 @@ export function useMapFitBounds() {
           !isTransitioning && {
             transitionInterpolator,
             transitionDuration: 'auto',
+            // onViewStateChange echoes reach deck a frame late; with the default BREAK a stale echo
+            // re-targets the flight to the start (cluster click didn't zoom). Drags wait for the end.
+            transitionInterruption: TRANSITION_EVENTS.IGNORE,
             onTransitionEnd: () => {
               setMapViewState({
                 transitionInterpolator: undefined,
                 transitionDuration: 0,
+                transitionInterruption: undefined,
                 onTransitionEnd: undefined,
               })
               setIsTransitioning((prev) => ({ ...prev, isTransitioning: false }))

@@ -1,7 +1,7 @@
 import type { AccessorFunction, ChangeFlags, DefaultProps, UpdateParameters } from '@deck.gl/core'
 import type { PathLayerProps } from '@deck.gl/layers'
 import { PathLayer } from '@deck.gl/layers'
-import type { NumericArray } from '@math.gl/core'
+import type { NumericArray } from '@math.gl/core/types'
 
 import type { ThinningLevels } from '@globalfishingwatch/api-client'
 import type { VesselTrackData, VesselTrackGraphExtent } from '@globalfishingwatch/deck-loaders'
@@ -318,9 +318,12 @@ export class VesselTrackPathLayer<
     const shaders = super.getShaders()
     const { includeSpeed, includeElevation, includeGap } = getTrackShaderAttributeFlags(this.props)
     shaders.modules = [...(shaders.modules || []), trackLayerUniforms]
-    shaders.inject = {
-      ...(shaders.inject || {}),
-      'vs:#decl': /*glsl*/ `
+    shaders.plugins = [
+      ...(shaders.plugins || []),
+      {
+        name: 'VesselTrackPathLayer',
+        injections: {
+          'glsl:vs:#decl': /*glsl*/ `
         in float instanceTimestamps;
         ${includeSpeed ? 'in float instanceSpeeds;' : ''}
         ${includeElevation ? 'in float instanceElevations;' : ''}
@@ -330,7 +333,7 @@ export class VesselTrackPathLayer<
         out float vElevation;
         out float vGap;
         `,
-      'vs:DECKGL_FILTER_SIZE': /*glsl*/ `
+          'glsl:vs:DECKGL_FILTER_SIZE': /*glsl*/ `
         vTime = instanceTimestamps;
         ${includeSpeed ? 'vSpeed = instanceSpeeds;' : 'vSpeed = 0.0;'}
         ${includeElevation ? 'vElevation = instanceElevations;' : 'vElevation = 0.0;'}
@@ -344,24 +347,24 @@ export class VesselTrackPathLayer<
           size *= track.pickWidthRatio;
         }
         `,
-      'vs:#main-end': /*glsl*/ `
+          'glsl:vs:#main-end': /*glsl*/ `
         if(vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
           gl_Position.z = 1.0;
         }
       `,
-      'fs:#decl': /*glsl*/ `
+          'glsl:fs:#decl': /*glsl*/ `
         in float vTime;
         in float vSpeed;
         in float vElevation;
         in float vGap;
       `,
-      // Drop the segments outside of the time window
-      'fs:#main-start': /*glsl*/ `
+          // Drop the segments outside of the time window
+          'glsl:fs:#main-start': /*glsl*/ `
         if (vTime <= track.startTime || vTime >= track.endTime) {
           discard;
         }
       `,
-      'fs:DECKGL_FILTER_COLOR': /*glsl*/ `
+          'glsl:fs:DECKGL_FILTER_COLOR': /*glsl*/ `
         if(track.colorBy == ${COLOR_BY.speed}.0) {
           ${generateShaderColorSteps({
             property: 'vSpeed',
@@ -402,7 +405,9 @@ export class VesselTrackPathLayer<
           color = vec4(${DEFAULT_HIGHLIGHT_COLOR_VEC.join(',')});
         }
       `,
-    }
+        },
+      },
+    ]
     return shaders
   }
 

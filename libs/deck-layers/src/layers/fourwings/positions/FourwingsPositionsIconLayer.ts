@@ -90,28 +90,34 @@ export class FourwingsPositionsIconLayer<
   getShaders() {
     const shaders = super.getShaders()
     shaders.modules = [...(shaders.modules || []), positionsHighlightUniforms]
-    shaders.inject = {
-      'vs:#decl': /* glsl */ `
+    shaders.plugins = [
+      ...(shaders.plugins || []),
+      {
+        name: 'FourwingsPositionsIconLayer',
+        injections: {
+          'glsl:vs:#decl': /* glsl */ `
         in float instanceHighlighted;
         in float instanceStime;
         in float instanceHighlightScale;
         out float vHighlighted;
       `,
-      // luma emits #decl before the hook functions, so the hook can read the instance attributes
-      'vs:DECKGL_FILTER_SIZE': /* glsl */ `
+          // luma emits #decl before the hook functions, so the hook can read the instance attributes
+          'glsl:vs:DECKGL_FILTER_SIZE': /* glsl */ `
         size *= mix(1.0, instanceHighlightScale,
           positions_isHighlighted(instanceHighlighted, instanceStime));
       `,
-      'vs:#main-end': /* glsl */ `
+          'glsl:vs:#main-end': /* glsl */ `
         vHighlighted = positions_isHighlighted(instanceHighlighted, instanceStime);
       `,
-      'fs:#decl': /* glsl */ `
+          'glsl:fs:#decl': /* glsl */ `
         in float vHighlighted;
       `,
-      'fs:DECKGL_FILTER_COLOR': /* glsl */ `
+          'glsl:fs:DECKGL_FILTER_COLOR': /* glsl */ `
         color.a *= mix(positionsHighlight.dimOpacity, 1.0, vHighlighted);
       `,
-    }
+        },
+      },
+    ]
     return shaders
   }
 

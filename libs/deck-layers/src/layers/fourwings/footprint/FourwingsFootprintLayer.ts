@@ -8,7 +8,10 @@ import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 import { COLOR_HIGHLIGHT_LINE } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
 import { FOOTPRINT_ID } from '#layers/fourwings/fourwings.config'
-import type { FourwingsHeatmapPickingInfo } from '#layers/fourwings/fourwings.types'
+import type {
+  FourwingsHeatmapPickingInfo,
+  FourwingsPickingObject,
+} from '#layers/fourwings/fourwings.types'
 import { FourwingsAggregationOperation } from '#layers/fourwings/fourwings.types'
 import { getCellLayerFrames, getCellPickingInfo } from '#layers/fourwings/fourwings-tile.utils'
 import { aggregateCell, EMPTY_CELL_COLOR } from '#layers/fourwings/heatmap/fourwings-heatmap.utils'
@@ -66,9 +69,9 @@ export class FourwingsFootprintLayer extends CompositeLayer<FourwingsFootprintLa
     this.endFrame = endFrame
 
     const layers = [
-      new SolidPolygonLayer(
-        this.props,
+      new SolidPolygonLayer<FourwingsFeature>(
         this.getSubLayerProps({
+          data: this.props.data,
           id: `fourwings-tile`,
           pickable: true,
           material: false,
@@ -89,8 +92,7 @@ export class FourwingsFootprintLayer extends CompositeLayer<FourwingsFootprintLa
     if (layerHighlightedFeatures) {
       layerHighlightedFeatures.forEach((highlightedFeature, index) => {
         layers.push(
-          new PathLayer(
-            this.props,
+          new PathLayer<FourwingsPickingObject>(
             this.getSubLayerProps({
               material: false,
               _normalize: false,

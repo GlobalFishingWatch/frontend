@@ -7,6 +7,7 @@ import { scaleLinear } from 'd3-scale'
 import { debounce } from 'es-toolkit'
 import { stringify } from 'qs'
 
+import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 import { TEMPORAL_AGGREGATED_TIME_RANGE_KEY } from '@globalfishingwatch/deck-loaders'
 
 import type { ColorRampId } from '#config/colorRamps.config'
@@ -210,8 +211,8 @@ export class FourwingsHeatmapStaticLayer extends FourwingsBaseTileLayer<
     const { resolution = 'default', maxZoom, group = LayerGroup.HeatmapStatic } = this.props
     const { colorDomain, colorRanges, scales } = this.state
 
-    return new FourwingsTileLayer(
-      this.props as any,
+    return new FourwingsTileLayer<FourwingsFeature[]>(
+      this.props,
       this.getSubLayerProps({
         id: `static-${resolution}-${this.props.aggregationOperation}`,
         deferredProps: HEATMAP_DEFERRED_PROPS,

@@ -11,6 +11,7 @@ import {
   geoJSONToSegments,
 } from '@globalfishingwatch/data-transforms'
 import type {
+  UserTrackData,
   UserTrackFeature,
   UserTrackLod,
   UserTrackRawData,
@@ -89,41 +90,46 @@ export class UserTracksPathLayer<
   getShaders() {
     const shaders = super.getShaders()
     shaders.modules = [...(shaders.modules || []), trackLayerUniforms]
-    shaders.inject = {
-      ...(shaders.inject || {}),
-      'vs:#decl': /*glsl*/ `
+    shaders.plugins = [
+      ...(shaders.plugins || []),
+      {
+        name: 'UserTracksLayer',
+        injections: {
+          'glsl:vs:#decl': /*glsl*/ `
         in float instanceTimestamps;
         out float vTime;
       `,
-      // Widen the stroke to the hover target, but only in the picking pass. Keeps one layer
-      // doing both jobs without paying for the wide band's fragments on every drawn frame.
-      'vs:DECKGL_FILTER_SIZE': /*glsl*/ `
+          // Widen the stroke to the hover target, but only in the picking pass. Keeps one layer
+          // doing both jobs without paying for the wide band's fragments on every drawn frame.
+          'glsl:vs:DECKGL_FILTER_SIZE': /*glsl*/ `
         if (picking.isActive > 0.5) {
           size *= track.pickWidthRatio;
         }
       `,
-      // Timestamp of the vertex
-      'vs:#main-end': /*glsl*/ `
+          // Timestamp of the vertex
+          'glsl:vs:#main-end': /*glsl*/ `
         vTime = instanceTimestamps;
         if(vTime > 0.0 && vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
           gl_Position.z = 1.0;
         }
       `,
-      'fs:#decl': /*glsl*/ `
+          'glsl:fs:#decl': /*glsl*/ `
         in float vTime;
       `,
-      'fs:#main-start': /*glsl*/ `
+          'glsl:fs:#main-start': /*glsl*/ `
       // Drop the segments outside of the time window
         if(vTime > 0.0 && (vTime < track.startTime || vTime > track.endTime)) {
           discard;
         }
       `,
-      'fs:DECKGL_FILTER_COLOR': /*glsl*/ `
+          'glsl:fs:DECKGL_FILTER_COLOR': /*glsl*/ `
         if (vTime > 0.0 && vTime > track.highlightStartTime && vTime < track.highlightEndTime) {
           color = vec4(${DEFAULT_HIGHLIGHT_COLOR_VEC.join(',')});
         }
       `,
-    }
+        },
+      },
+    ]
     return shaders
   }
 
@@ -396,7 +402,13 @@ export class UserTracksLayer extends CompositeLayer<LayerProps & UserTrackLayerP
           : [],
       },
     }
-    const { data, lods } = await parse(response, UserTrackLoader, userTracksLoadOptions)
+    // shortcut: loaders.gl 5 LoaderReturnType infers never for loaders with typed options,
+    // drop the cast once upstream infers with `any` options
+    const { data, lods } = (await parse(
+      response,
+      UserTrackLoader,
+      userTracksLoadOptions
+    )) as unknown as UserTrackData
     let totalCoordinatesLength = 0
     const rawDataIndexes = data.features.reduce(
       (acc: RawDataIndex[], feature: any, index: number) => {

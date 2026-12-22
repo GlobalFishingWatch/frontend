@@ -4,6 +4,7 @@ import type {
   _TileLoadProps as TileLoadProps,
 } from '@deck.gl/geo-layers'
 
+import type { FourwingsFeature } from '@globalfishingwatch/deck-loaders'
 import { getFourwingsInterval } from '@globalfishingwatch/deck-loaders'
 
 import { FOURWINGS_MAX_ZOOM, HEATMAP_API_TILES_URL } from '#layers/fourwings/fourwings.config'
@@ -109,7 +110,7 @@ export class FourwingsFootprintTileLayer extends FourwingsBaseTileLayer<
     const { resolution = 'default' } = this.props
     const cacheKey = this._getTileDataCacheKey()
 
-    return new FourwingsTileLayer(
+    return new FourwingsTileLayer<FourwingsFeature[]>(
       this.props,
       this.getSubLayerProps({
         id: `tiles-footprint`,

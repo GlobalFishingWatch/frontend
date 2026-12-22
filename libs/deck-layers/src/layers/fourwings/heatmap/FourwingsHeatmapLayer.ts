@@ -9,6 +9,7 @@ import { getTimeRangeKey } from '@globalfishingwatch/deck-loaders'
 
 import { COLOR_HIGHLIGHT_LINE } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'
+import type { FourwingsPickingObject } from '#layers/fourwings/fourwings.types'
 import { getCellLayerFrames, getCellPickingInfo } from '#layers/fourwings/fourwings-tile.utils'
 import { EMPTY_RGBA_COLOR, getLayerGroupOffset } from '#utils'
 
@@ -209,9 +210,9 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
 
     const layerHighlightedFeatures = highlightedFeatures?.filter((f) => f.layerId === this.root.id)
     return [
-      new SolidPolygonLayer(
-        this.props,
+      new SolidPolygonLayer<FourwingsFeature>(
         this.getSubLayerProps({
+          data: this.props.data,
           id: `fourwings-tile`,
           pickable: true,
           material: false,
@@ -241,8 +242,7 @@ export class FourwingsHeatmapLayer extends CompositeLayer<FourwingsHeatmapLayerP
           },
         })
       ),
-      new PathLayer(
-        this.props,
+      new PathLayer<FourwingsPickingObject>(
         this.getSubLayerProps({
           pickable: false,
           material: false,

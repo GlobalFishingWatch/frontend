@@ -1,7 +1,9 @@
 export const MAP_POPUP_TESTID = 'map-popup-wrapper'
 export const MAP_LOADING_SPINNER_TESTID = 'map-loading-spinner'
-/** deck.gl view id; the rendered element id is `view-${MAP_VIEW_ID}` */
+/** deck.gl view id. deck 10 renders no `view-${MAP_VIEW_ID}` element; query the canvas instead */
 export const MAP_VIEW_ID = 'mapViewport'
+/** id of the deck.gl canvas */
+export const MAP_CANVAS_ID = 'map'
 export const SIDEBAR_CONTAINER_TESTID = 'sidebar-container'
 export const ACTIVITY_SECTION_TESTID = 'activity-section'
 /** `Choice` appends `-${option.id}` to each option, e.g. `activity-visualizations-change-positions` */

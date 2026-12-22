@@ -27,7 +27,7 @@
     "src"
   ],
   "dependencies": {
-    "@deck.gl/core": "9.x",
+    "@deck.gl/core": "^10.0.0-rc.2",
     "@globalfishingwatch/api-client": "workspace:^",
     "@globalfishingwatch/api-types": "workspace:^",
     "@globalfishingwatch/datasets-client": "workspace:^",

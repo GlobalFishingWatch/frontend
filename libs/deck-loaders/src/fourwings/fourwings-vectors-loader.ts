@@ -1,4 +1,4 @@
-import type { Loader, LoaderWithParser } from '@loaders.gl/loader-utils'
+import type { Loader, LoaderWithParser } from '@loaders.gl/core/loader-utils'
 
 import { getWorkerUrl } from '../loaders.config'
 import { VERSION } from '../version'

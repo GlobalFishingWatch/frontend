@@ -1,21 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
-import type { FilterContext, MapView, ViewStateChangeParameters } from '@deck.gl/core'
-import type { DeckGLRef } from '@deck.gl/react'
-import DeckGL from '@deck.gl/react'
+import type { FilterContext, ViewStateChangeParameters } from '@deck.gl/core'
+import { DeckGL, Html } from '@deck.gl/react'
 import { _StatsWidget as StatsWidget } from '@deck.gl/widgets'
 import { useSetAtom } from 'jotai'
 
 import { useSetDeckLayerLoadedState } from '@globalfishingwatch/deck-layer-composer'
 import { PICK_ONLY_LAYER_ID_SUFFIX } from '@globalfishingwatch/deck-layers/config'
+import { MAP_CANVAS_ID } from '@platform/config/selectors/map'
 
 import { DECK_DEVICE_PROPS } from 'data/map/config'
 import { useDatasetDrag } from 'features/_map/map/drag-dataset.hooks'
 import { mapSizeAtom } from 'features/_map/map/map.atoms'
-import { MAP_CANVAS_ID } from 'features/_map/map/map.config'
 import { setMapLoaded } from 'features/_map/map/map.slice'
-import { useSetMapInstance } from 'features/_map/map/map-context.hooks'
+import { useDeckMap, useSetMapInstance } from 'features/_map/map/map-context.hooks'
 import {
   useMapCursor,
   useMapDrag,
@@ -43,11 +42,11 @@ import styles from './Map.module.css'
 const DeckGLWrapper = () => {
   const viewStateSynced = useMapViewStateUrlSync()
   useUpdateViewStateUrlParams(viewStateSynced)
-  const deckRef = useRef<DeckGLRef<MapView>>(null)
-  useSetMapInstance(deckRef)
+  const onDeckChange = useSetMapInstance()
   // drag-and-drop dataset upload — only while the map is mounted
   useDatasetDrag()
   const setViewState = useMapSetViewState()
+  const deckMap = useDeckMap()
   const dispatch = useAppDispatch()
   const viewState = useMapViewState()
   const showDeckStats = useSelector(selectDebugOptions)?.deckStats
@@ -81,9 +80,13 @@ const DeckGLWrapper = () => {
         setViewState({ ...params.viewState, transitionDuration: 0 })
       } else {
         setViewState(params.viewState)
+        // Controlled deck draws its viewState prop, which React commits a frame or two later: the
+        // first frame of a flight would show the target, then jump back. Hand deck the frame now;
+        // it equals the transition's own state, so the TransitionManager ignores it.
+        deckMap?.setProps({ viewState: params.viewState })
       }
     },
-    [setViewState]
+    [deckMap, setViewState]
   )
 
   const onMapClick = useMapMouseClick()
@@ -159,10 +162,10 @@ const DeckGLWrapper = () => {
   return (
     <DeckGL
       id={MAP_CANVAS_ID}
-      ref={deckRef}
+      onDeckChange={onDeckChange}
       views={MAP_VIEW}
       deviceProps={DECK_DEVICE_PROPS}
-      layers={deckRef ? layers : []}
+      layers={layers}
       onAfterRender={onAfterRenderHandler}
       style={mapStyles}
       getCursor={getCursor}
@@ -190,8 +193,10 @@ const DeckGLWrapper = () => {
           : []
       }
     >
-      <MapAnnotations />
-      <TrackCorrectionsOverlay />
+      <Html>
+        <MapAnnotations />
+        <TrackCorrectionsOverlay />
+      </Html>
     </DeckGL>
   )
 }

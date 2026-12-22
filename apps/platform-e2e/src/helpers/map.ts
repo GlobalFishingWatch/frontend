@@ -1,11 +1,11 @@
 import type { Locator, Page } from 'playwright/test'
 import { expect } from 'playwright/test'
 
-import { MAP_LOADING_SPINNER_TESTID, MAP_VIEW_ID } from '@platform/config/selectors/map'
+import { MAP_CANVAS_ID, MAP_LOADING_SPINNER_TESTID } from '@platform/config/selectors/map'
 
 import { TIMEOUTS } from './timeouts'
 
-export const MAP_VIEWPORT = `#view-${MAP_VIEW_ID}`
+export const MAP_VIEWPORT = `canvas#${MAP_CANVAS_ID}`
 const MAP_SEARCH_LABEL = 'Search an area of interest e.g. ocean, sea, port, MPA, EEZ, RFMO'
 
 export async function setLowResActivityTiles(page: Page) {
@@ -79,8 +79,7 @@ export async function searchMapArea(page: Page, areaName: string) {
 export async function clickMapCenter(page: Page) {
   await waitForMapIdle(page)
 
-  // The view div is pointer-events: none (see Map.module.css), so the canvas under it takes the
-  // click. force skips Playwright's hit-target check, which would otherwise wait forever.
+  // force skips Playwright's hit-target check: map overlays can sit above the canvas.
   await page.click(MAP_VIEWPORT, { force: true })
 }
 

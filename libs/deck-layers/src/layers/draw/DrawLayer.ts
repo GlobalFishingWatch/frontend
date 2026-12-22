@@ -1,18 +1,14 @@
 import type { LayerContext, PickingInfo } from '@deck.gl/core'
 import { CompositeLayer } from '@deck.gl/core'
 import { PathStyleExtension } from '@deck.gl/extensions'
-import type {
-  EditAction,
-  FeatureCollection,
-  SimpleFeatureCollection,
-} from '@deck.gl-community/editable-layers'
+import type { EditAction, SimpleFeatureCollection } from '@deck.gl-community/editable-layers'
 import {
   CompositeMode,
   EditableGeoJsonLayer,
   ImmutableFeatureCollection,
 } from '@deck.gl-community/editable-layers'
 import { kinks } from '@turf/turf'
-import type { Feature, Point, Polygon, Position } from 'geojson'
+import type { Feature, FeatureCollection, Point, Polygon, Position } from 'geojson'
 
 import { COLOR_HIGHLIGHT_LINE } from '#config/colors.config'
 import { LayerGroup } from '#config/sort.config'

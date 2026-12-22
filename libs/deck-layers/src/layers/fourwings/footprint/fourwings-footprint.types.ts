@@ -19,7 +19,7 @@ export type _FourwingsFootprintTileLayerProps<DataT = FourwingsFeature> =
   }
 
 export type FourwingsFootprintTileLayerProps = _FourwingsFootprintTileLayerProps &
-  Partial<TileLayerProps>
+  Partial<TileLayerProps<FourwingsFeature[]>>
 
 export type FourwingsFootprintTileLayerState = {
   error: string

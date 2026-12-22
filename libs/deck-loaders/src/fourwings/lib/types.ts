@@ -1,5 +1,5 @@
 import type { _TileLoadProps as TileLoadProps } from '@deck.gl/geo-layers'
-import type { StrictLoaderOptions } from '@loaders.gl/loader-utils'
+import type { StrictLoaderOptions } from '@loaders.gl/core/loader-utils'
 import type { Feature, Point } from 'geojson'
 
 export type FourwingsTileData = {

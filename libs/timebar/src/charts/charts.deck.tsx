@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { DeckProps, OrthographicViewState } from '@deck.gl/core'
 import { OrthographicView } from '@deck.gl/core'
-import DeckGL from '@deck.gl/react'
+import { DeckGL } from '@deck.gl/react'
 import { _StatsWidget as StatsWidget } from '@deck.gl/widgets'
 import cx from 'classnames'
 import { useAtomValue } from 'jotai'

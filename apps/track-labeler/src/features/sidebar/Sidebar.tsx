@@ -3,7 +3,7 @@ import Hotkeys from 'react-hot-keys'
 import { useSelector } from 'react-redux'
 import type { RowComponentProps } from 'react-window'
 import { List } from 'react-window'
-import { fitBounds } from '@math.gl/web-mercator'
+import { fitBounds } from '@math.gl/geospatial/web-mercator'
 import cx from 'classnames'
 import { DateTime } from 'luxon'
 

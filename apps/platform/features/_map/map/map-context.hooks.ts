@@ -1,7 +1,5 @@
-import type { RefObject } from 'react'
-import { useEffect } from 'react'
+import { useCallback } from 'react'
 import type { Deck, MapView } from '@deck.gl/core'
-import type { DeckGLRef } from '@deck.gl/react'
 import { useAtomValueRawSync, useSetAtom } from 'jotai'
 import { selectAtom } from 'jotai/utils'
 
@@ -10,15 +8,12 @@ import { mapInstanceAtom } from 'features/_map/map/map.atoms'
 const mapInstanceAtomSelector = (map: typeof mapInstanceAtom) => map
 const selectMapInstance = selectAtom(mapInstanceAtom, mapInstanceAtomSelector as any)
 
-export function useSetMapInstance(mapRef: RefObject<DeckGLRef<MapView> | null> | undefined) {
+export function useSetMapInstance() {
   const setMapInstance = useSetAtom(mapInstanceAtom)
-  useEffect(() => {
-    const deck = mapRef?.current?.deck
-    if (deck) {
-      setMapInstance(deck)
-    }
-  })
-  useEffect(() => () => setMapInstance(undefined), [setMapInstance])
+  return useCallback(
+    (deck: Deck<MapView> | null) => setMapInstance(deck ?? undefined),
+    [setMapInstance]
+  )
 }
 
 export function useDeckMap(): Deck {

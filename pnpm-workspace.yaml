@@ -63,3 +63,12 @@ patchedDependencies:
 
 minimumReleaseAgeExclude:
   - i18next-cli@1.82.2
+  - '@deck.gl/core@10.0.0-rc.2'
+  - '@deck.gl/extensions@10.0.0-rc.2'
+  - '@deck.gl/geo-layers@10.0.0-rc.2'
+  - '@deck.gl/layers@10.0.0-rc.2'
+  - '@deck.gl/mesh-layers@10.0.0-rc.2'
+  - '@deck.gl/react@10.0.0-rc.2'
+  - '@deck.gl/test-utils@10.0.0-rc.2'
+  - '@deck.gl/widgets@10.0.0-rc.2'
+  - '@vis.gl/react-fiber@1.0.0-alpha.3'

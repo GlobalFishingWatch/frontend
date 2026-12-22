@@ -6,7 +6,7 @@ import type {
   TileLayerProps,
 } from '@deck.gl/geo-layers'
 import { TileLayer } from '@deck.gl/geo-layers'
-import { lerp, Matrix4 } from '@math.gl/core'
+import { lerp, Matrix4 } from '@math.gl/core/matrix'
 import type { Feature } from 'geojson'
 
 import type { Bounds } from '@globalfishingwatch/data-transforms'
