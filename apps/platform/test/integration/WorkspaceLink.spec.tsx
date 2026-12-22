@@ -10,18 +10,18 @@ import type { QueryParams } from 'types'
 
 const TIME_RANGE_FIX = 'url-time-range-fix'
 
-const makeStoreWithDates = (dates: Pick<QueryParams, 'start' | 'end'>) =>
+const makeStoreWithQuery = (query: QueryParams) =>
   makeStore({
     ...defaultState,
     location: {
       ...defaultState.location,
-      query: { ...defaultState.location.query, ...dates },
+      query: { ...defaultState.location.query, ...query },
     },
   } as typeof defaultState)
 
 describe('Workspace links with problems', () => {
   it('blocks until the user fixes dates in the wrong order', async () => {
-    const store = makeStoreWithDates({
+    const store = makeStoreWithQuery({
       start: '2025-07-01T00:00:00.000Z',
       end: '2025-01-01T00:00:00.000Z',
     })
@@ -34,7 +34,7 @@ describe('Workspace links with problems', () => {
     await expect.element(getByTestId('timebar-wrapper')).not.toBeInTheDocument()
     expect(document.querySelector('#map')).toBeNull()
 
-    await getByRole('button', { name: /urlTimeRangeFix|Adjust dates/ }).click()
+    await getByRole('button', { name: /linkTimeRangeFix|Adjust dates/ }).click()
     await expect.element(getByTestId('activity-add-layer-button')).toBeVisible()
     await expect.element(fix).not.toBeInTheDocument()
     await expect.element(getByTestId('timebar-wrapper')).toBeVisible()
@@ -46,16 +46,16 @@ describe('Workspace links with problems', () => {
   })
 
   it('offers the workspace dates when the ones in the link are not valid', async () => {
-    const store = makeStoreWithDates({ start: 'foo', end: '2025-01-01T00:00:00.000Z' })
+    const store = makeStoreWithQuery({ start: 'foo', end: '2025-01-01T00:00:00.000Z' })
     const { getByTestId, getByRole } = await render({ store })
 
     await expect.element(getByTestId(TIME_RANGE_FIX)).toBeVisible()
-    await getByRole('button', { name: /urlTimeRangeFix|Adjust dates/ }).click()
+    await getByRole('button', { name: /linkTimeRangeFix|Adjust dates/ }).click()
     await expect.element(getByTestId('activity-add-layer-button')).toBeVisible()
   })
 
   it('does not block dates that only need aligning', async () => {
-    const store = makeStoreWithDates({
+    const store = makeStoreWithQuery({
       start: '2025-01-15T00:00:00.000Z',
       end: '2025-07-15T00:00:00.000Z',
     })
@@ -63,6 +63,35 @@ describe('Workspace links with problems', () => {
 
     await expect.element(getByTestId('activity-add-layer-button')).toBeVisible()
     await expect.element(getByTestId(TIME_RANGE_FIX)).not.toBeInTheDocument()
+  })
+
+  it('lets the user ignore broken annotations and rulers', async () => {
+    const store = makeStoreWithQuery({ linkErrors: ['rulers', 'annotations'] })
+    const { getByTestId, getByRole, router } = await render({ store })
+    const error = getByTestId('link-error')
+
+    await expect.element(error).toBeVisible()
+    await expect.element(getByTestId('activity-add-layer-button')).not.toBeInTheDocument()
+    expect(document.querySelector('#map')).toBeNull()
+
+    await getByRole('button', { name: /linkErrorIgnore|Ignore/ }).click()
+    await expect.element(getByTestId('activity-add-layer-button')).toBeVisible()
+    await expect.element(error).not.toBeInTheDocument()
+    await expect.poll(() => document.querySelector('#map')).not.toBeNull()
+    expect(router.state.location.search).not.toHaveProperty('linkErrors')
+  })
+
+  it('only offers the default workspace when the layers are broken', async () => {
+    const store = makeStoreWithQuery({ linkErrors: ['layers', 'rulers'] })
+    const { getByTestId, getByRole } = await render({ store })
+
+    await expect.element(getByTestId('link-error')).toBeVisible()
+    await expect
+      .element(getByRole('link', { name: 'Load default workspace' }))
+      .toHaveAttribute('href', '/platform/map')
+    await expect
+      .element(getByRole('button', { name: /linkErrorIgnore|Ignore/ }))
+      .not.toBeInTheDocument()
   })
 
   it('offers the default workspace when the workspace fails to load', async () => {

@@ -19,6 +19,7 @@ import {
   selectIsPortReportLocation,
   selectIsVesselGroupReportLocation,
   selectIsWorkspaceLocation,
+  selectLinkErrors,
   selectLocationType,
 } from 'router/routes.selectors'
 import { AsyncReducerStatus } from 'utils/async-slice'
@@ -51,7 +52,8 @@ const Main = () => {
     (reportLocation && !isTimeComparisonReport)
   const isWorkspaceReady = useSelector(selectIsWorkspaceReady)
   const hasUrlTimeRangeError = useSelector(selectUrlTimeRangeFix) !== null
-  const isMapReady = isWorkspaceReady && !hasUrlTimeRangeError
+  const hasLinkErrors = !!useSelector(selectLinkErrors)?.length && isWorkspaceLocation
+  const isMapReady = isWorkspaceReady && !hasUrlTimeRangeError && !hasLinkErrors
   const isClientHydrated = useIsClientHydrated()
   const showTimebar =
     isRouteWithTimebar ||

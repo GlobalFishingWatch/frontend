@@ -53,11 +53,14 @@
 }
 
 .wrongDates {
-  margin-bottom: var(--space-S);
   opacity: var(--opacity-secondary);
 }
 
-.fixDatesButton {
+.linkErrorActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-S);
   margin-top: var(--space-M);
 }
 

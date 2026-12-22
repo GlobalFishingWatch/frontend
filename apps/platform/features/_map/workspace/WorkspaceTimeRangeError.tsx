@@ -8,7 +8,7 @@ import { useSetTimerange } from 'features/_map/timebar/timerange.hooks'
 import I18nDate from 'features/i18n/i18nDate'
 import { selectUrlTimeRange } from 'router/routes.selectors'
 
-import ErrorPlaceholder from './ErrorPlaceholder'
+import LinkErrorPlaceholder from './LinkErrorPlaceholder'
 
 import styles from './Workspace.module.css'
 
@@ -19,7 +19,7 @@ export default function WorkspaceTimeRangeError({ fix }: { fix: TimeRange }) {
   const urlTimeRange = useSelector(selectUrlTimeRange)
 
   return (
-    <ErrorPlaceholder title={t((t) => t.errors.urlTimeRange)}>
+    <LinkErrorPlaceholder cause={t((t) => t.errors.linkDates)}>
       {urlTimeRange && (
         <p className={styles.wrongDates}>
           <del>
@@ -28,12 +28,10 @@ export default function WorkspaceTimeRangeError({ fix }: { fix: TimeRange }) {
         </p>
       )}
       <p data-testid="url-time-range-fix">
-        {t((t) => t.errors.urlTimeRangeSuggestion)}: <br />
+        {t((t) => t.errors.linkTimeRangeSuggestion)}: <br />
         <I18nDate date={fix.start} /> - <I18nDate date={fix.end} />
       </p>
-      <Button className={styles.fixDatesButton} onClick={() => setTimerange(fix)}>
-        {t((t) => t.errors.urlTimeRangeFix)}
-      </Button>
-    </ErrorPlaceholder>
+      <Button onClick={() => setTimerange(fix)}>{t((t) => t.errors.linkTimeRangeFix)}</Button>
+    </LinkErrorPlaceholder>
   )
 }

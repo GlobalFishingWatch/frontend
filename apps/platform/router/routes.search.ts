@@ -45,6 +45,8 @@ import {
   UserTab,
 } from 'types'
 
+import { LINK_ERRORS } from './link-errors'
+
 const optionalNumber = () => fallback(z.coerce.number().optional(), undefined)
 const optionalBoolean = () => fallback(z.union([z.boolean(), z.stringbool()]).optional(), undefined)
 // ponytail: fallback on every helper so a malformed param drops to undefined instead of throwing a
@@ -157,6 +159,7 @@ export const rootSearchSchema = z
       undefined
     ),
     sidePanelActive: optionalLiteralUnion(SIDE_PANEL_TYPES),
+    linkErrors: fallback(z.array(z.enum(LINK_ERRORS)).optional(), undefined),
 
     // ── RedirectParam ─────────────────────────────────────────────────────
     'access-token': optionalString(),

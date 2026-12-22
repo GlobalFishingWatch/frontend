@@ -22,6 +22,7 @@ import type {
   VesselProfileState,
   VesselProfileStateProperty,
 } from 'features/_vessels/vessel/vessel.types'
+import type { LinkError } from 'router/link-errors'
 
 export { Locale } from '@globalfishingwatch/api-types'
 
@@ -44,6 +45,7 @@ export type WorkspaceParam =
   | ReportStateProperty
   | VesselProfileStateProperty
   | VesselSearchStateProperty
+  | keyof LinkErrorsParam
 
 export type WorkspaceViewport = Record<WorkspaceViewportParam, number>
 type WorkspaceTimeRange = Record<WorkspaceTimeRangeParam, string>
@@ -127,6 +129,11 @@ export interface WorkspaceState extends BaseUrlWorkspace {
 
 export type AnyWorkspaceState = Partial<WorkspaceState & ReportState & VesselProfileState>
 
+type LinkErrorsParam = {
+  /** Parts of the opened link that could not be read, until the user continues without them */
+  linkErrors?: LinkError[]
+}
+
 type RedirectParam = {
   isPopup?: boolean
   'access-token'?: string
@@ -198,6 +205,7 @@ export type QueryParams = Partial<WorkspaceViewport> &
   Partial<ReportState> &
   AppState &
   RedirectParam &
+  LinkErrorsParam &
   VesselSearchState &
   PlacesSearchState
 
