@@ -202,7 +202,6 @@ overrides:
   minimatch@10: 11.0.19
   minimatch@11: 11.0.19
   minimatch@9: 11.0.19
-  '@actions/glob>minimatch': 10.2.5
   nanoid@3: 3.3.18
   piscina@4: 4.9.4
   postcss@8: 8.5.25
@@ -217,6 +216,7 @@ overrides:
   undici@7: 7.30.1
 
 patchedDependencies:
+  '@actions/glob@0.7.0': 49b68de52ccc5c4d8088a4c095e338944d5f22aa1afe70255d637422a447e937
   mdast-util-gfm-autolink-literal@2.0.1: f666bea6fc810a9fb94265fd5a3c810320751c8a74ea37a8d26423c9d7310469
 
 importers:
@@ -1423,9 +1423,6 @@ importers:
       prettier:
         specifier: 3.10.1
         version: 3.10.1
-      rimraf:
-        specifier: 6.1.4
-        version: 6.1.4
 
   libs/ocean-areas:
     dependencies:
@@ -10161,10 +10158,6 @@ packages:
     resolution: {integrity: sha512-I9jwMn07Sy/IwOj3zVkVik2JTvgpaykDZEigL6Rx6N9LbMywwUSMtxET+7lVoDLLd3O3IXwJwvuuns8UB/HeAg==}
     engines: {node: '>=4'}
 
-  minimatch@10.2.5:
-    resolution: {integrity: sha512-MULkVLfKGYDFYejP07QOurDLLQpcjk7Fw+7jXS2R2czRQzR56yHRveU5NDJEOviH+hETZKSkIk5c+T23GjFUMg==}
-    engines: {node: 18 || 20 || >=22}
-
   minimatch@11.0.19:
     resolution: {integrity: sha512-k74Kq8GIMPEh/ygepGxIYNv/AMT1lf98ckFRB9HnSAkGdEjyXih2Y+kb/jGLU8myZtadZa2ldDunKROH4rEn6Q==}
     engines: {node: 20 || >=22}
@@ -11162,11 +11155,6 @@ packages:
   reusify@1.1.0:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
-
-  rimraf@6.1.4:
-    resolution: {integrity: sha512-Fk3reQDVPZUMbEm7Zwxz03BWQMW3V5buSk9aU8OckTrO8A1nQtbqvYsAantGNermwsIsXcuOBqcoJ3HuMELctw==}
-    engines: {node: 20 || >=22}
-    hasBin: true
 
   rimraf@6.1.6:
     resolution: {integrity: sha512-pM3zwgzD1R0teSBwc/fPtyCmfdrU/xz6eS/3zK0obbTmDV1Pg50ep2qnSiXO4On71AMBgsSSrnET5U12OtYdlw==}
@@ -12622,7 +12610,7 @@ snapshots:
     dependencies:
       '@actions/core': 3.0.1
       '@actions/exec': 3.0.0
-      '@actions/glob': 0.7.0
+      '@actions/glob': 0.7.0(patch_hash=49b68de52ccc5c4d8088a4c095e338944d5f22aa1afe70255d637422a447e937)
       '@actions/http-client': 4.0.1
       '@actions/io': 3.0.2
       '@azure/core-rest-pipeline': 1.23.0(supports-color@7.2.0)
@@ -12641,10 +12629,10 @@ snapshots:
     dependencies:
       '@actions/io': 3.0.2
 
-  '@actions/glob@0.7.0':
+  '@actions/glob@0.7.0(patch_hash=49b68de52ccc5c4d8088a4c095e338944d5f22aa1afe70255d637422a447e937)':
     dependencies:
       '@actions/core': 3.0.1
-      minimatch: 10.2.5
+      minimatch: 11.0.19
 
   '@actions/http-client@4.0.1':
     dependencies:
@@ -23870,10 +23858,6 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  minimatch@10.2.5:
-    dependencies:
-      brace-expansion: 5.0.12
-
   minimatch@11.0.19:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.9
@@ -25130,11 +25114,6 @@ snapshots:
       signal-exit: 3.0.7
 
   reusify@1.1.0: {}
-
-  rimraf@6.1.4:
-    dependencies:
-      glob: 14.0.6
-      package-json-from-dist: 1.0.1
 
   rimraf@6.1.6:
     dependencies:

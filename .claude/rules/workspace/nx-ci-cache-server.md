@@ -23,8 +23,8 @@ caches a failed task.
 
 - The action imports `@actions/cache` / `@actions/core` from root `node_modules`, so it must run
   **after** `pnpm install`.
-- `pnpm-workspace.yaml` pins `@actions/glob>minimatch` to 10; 11 removes `matchOne` and saving
-  fails with `this.minimatch.matchOne is not a function`.
+- `patches/@actions__glob@0.7.0.patch` replaces `matchOne`, which minimatch 11 removed. Without it,
+  saving fails with `this.minimatch.matchOne is not a function`.
 - Key is `<key>-<sha>-<run attempt>` so a re-run can save; restore falls back to the newest
   `<key>-`. The post step drops entries the run did not touch.
 - PR runs read their own PR's caches and the base branch's, never another PR's.
