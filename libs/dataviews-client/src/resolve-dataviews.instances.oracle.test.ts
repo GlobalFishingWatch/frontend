@@ -29,7 +29,8 @@ also the same dataset id, ignoring its version).
 - selection (C1): for every list of instances, the output keeps, in input order, each instance that
   has an id, is not deleted, and names a template: its `dataviewId` equals the template's slug, or
   equals its id as a string or a number (`'12abc'` and an absent `dataviewId` name none). The first
-  such template is used.
+  such template is used. Each instance dropped only because it names no template is reported by one
+  console warning, in input order, that contains its id and its `dataviewId`.
 - overlay (C2): for every kept instance, `config` is the template's config (none when the
   template, which comes from the API, has no config) overlaid by the instance's, with `filters` merged key by key and `visible` defaulting to true; `id` is the
   instance's, `dataviewId` the template's slug, `category` the instance's if set, else the
@@ -61,7 +62,7 @@ empty; an absent workspace list merges as an empty one.
 
 How the oracle knows: the model rebuilds each expected instance from the plan's templates,
 instances, datasets and groups. The driver records each resolved instance as data (datasets and
-vessel group by id). Each law compares its own fields: C1 the ids in order, C2 the overlay fields,
+vessel group by id). Each law compares its own fields: C1 the ids in order and the warnings, C2 the overlay fields,
 C3 the dataset configs (query and params as sets by id) and dataset ids, C4 the two derived config
 keys, with the filter's clauses as a multiset. Histories draw up to three templates and five
 instances over shared pools of ids, slugs, filters, endpoints and versioned dataset ids.
@@ -433,7 +434,12 @@ const clausesOf = (config: AnyConfig, category: string | undefined) =>
         : `${column} IN (${list})`
     })
 
-type Expected = { resolved: Resolved[]; clauses: (string[] | null)[] }
+type Expected = {
+  resolved: Resolved[]
+  clauses: (string[] | null)[]
+  /** The id and dataviewId of each instance that names no template */
+  unnamed: string[][]
+}
 
 const model = (plan: Plan): Expected => {
   const kept = plan.instances.flatMap((instance) => {
@@ -472,14 +478,22 @@ const model = (plan: Plan): Expected => {
       clauses,
     }
   })
-  return { resolved: json(resolved.map((r) => r.item)), clauses: resolved.map((r) => r.clauses) }
+  const unnamed = plan.instances
+    .filter((i) => i.id && !i.deleted && !plan.templates.some((t) => names(t, i.dataviewId)))
+    .map((i) => [i.id, String(i.dataviewId)])
+  return {
+    resolved: json(resolved.map((r) => r.item)),
+    clauses: resolved.map((r) => r.clauses),
+    unnamed,
+  }
 }
 
 // ─── Resolve: driver ─────────────────────────────────────────────────────────
 
 const driver = (plan: Plan, observe: (checkpoint: string, value: unknown) => void) => {
   const warn = console.warn
-  console.warn = () => undefined
+  const warnings: string[] = []
+  console.warn = (...args: unknown[]) => void warnings.push(args.join(' '))
   try {
     const { templates, instances, datasets, vesselGroups } = structuredClone(plan)
     const result = resolveDataviews(instances, templates, datasets, vesselGroups)
@@ -502,6 +516,7 @@ const driver = (plan: Plan, observe: (checkpoint: string, value: unknown) => voi
   } finally {
     console.warn = warn
   }
+  observe('warnings', warnings)
 }
 
 // ─── Resolve: check ──────────────────────────────────────────────────────────
@@ -509,8 +524,11 @@ const driver = (plan: Plan, observe: (checkpoint: string, value: unknown) => voi
 const observed = (observations: readonly Observation[]) =>
   observations.find((o) => o.checkpoint === 'resolved')?.value
 
-const byId = (list?: Query[]) =>
-  list && [...list].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+// A wrong result can hold a null entry: sort it too, so the law rejects it instead of throwing
+const byId = (list?: (Query | null)[]) => {
+  const idOf = (q: Query | null) => q?.id ?? ''
+  return list && [...list].sort((a, b) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : 0))
+}
 const datasetConfigView = (configs: DatasetConfig[] = []) =>
   configs.map((dc) => ({ ...dc, query: byId(dc.query), params: byId(dc.params) }))
 
@@ -538,6 +556,21 @@ const views: Record<
   }),
 }
 
+/** One warning per instance that names no template, with its id and dataviewId; the wording is free. */
+const checkWarnings = (observations: readonly Observation[], unnamed: string[][]) => {
+  const warnings = observations.find((o) => o.checkpoint === 'warnings')?.value as string[]
+  const matches =
+    warnings.length === unnamed.length &&
+    unnamed.every((parts, i) => parts.every((part) => warnings[i].includes(part)))
+  return matches
+    ? undefined
+    : violation(
+        'warnings',
+        `got ${JSON.stringify(warnings)}, expected one naming each of ${JSON.stringify(unnamed)}`,
+        'selection'
+      )
+}
+
 /**
  * Selection owns the list itself: a throw, and the ids in order. The other laws compare their own
  * fields of each instance, and leave a list that selection rejects to selection.
@@ -556,7 +589,9 @@ const checkSelection = (
       'selection',
       value.map((r: Resolved) => r.id),
       expected.resolved.map((r) => r.id)
-    ) ?? pass
+    ) ??
+    checkWarnings(observations, expected.unnamed) ??
+    pass
   )
 }
 
@@ -983,9 +1018,10 @@ oracleProperty({
   id: 'resolve-instances/selection',
   law: {
     statement:
-      "For every list of instances, the output keeps, in input order, each instance that has an id, is not deleted, and names a template: its dataviewId equals the template's slug, or its id as a string or a number; the first such template is used.",
-    authority: `${AUTHORITY} A template is named only by its slug or its exact id: '12abc' and an absent dataviewId name none.`,
-    limits: 'Template ids are integers; slugs never look like another template id.',
+      "For every list of instances, the output keeps, in input order, each instance that has an id, is not deleted, and names a template: its dataviewId equals the template's slug, or its id as a string or a number; the first such template is used. Each instance with an id, not deleted, that names no template is reported by one console warning, in input order, that contains its id and its dataviewId.",
+    authority: `${AUTHORITY} A template is named only by its slug or its exact id: '12abc' and an absent dataviewId name none. The warning is the one resolveDataviews writes.`,
+    limits:
+      'Template ids are integers; slugs never look like another template id. The wording of the warning is free.',
   },
   owns: ['src/resolve-dataviews.ts#resolveDataviews'],
   histories: resolveHistories,
@@ -1008,6 +1044,15 @@ oracleProperty({
       corrupt: (trace) =>
         trace.map((o) =>
           o.checkpoint === 'resolved' ? { ...o, value: (o.value as Resolved[]).slice(1) } : o
+        ),
+    },
+    {
+      name: 'a warning lost',
+      law: 'selection',
+      history: { constructed: 'dropped' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'warnings' ? { ...o, value: (o.value as string[]).slice(1) } : o
         ),
     },
   ],

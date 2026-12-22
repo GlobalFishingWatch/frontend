@@ -580,6 +580,17 @@ const constructed = [
       ]),
   },
   {
+    // `_1` is taken by the second name's suffix, not by a name of the collection
+    name: 'three names one id',
+    enters: ['two names one id', 'suffix skips a taken id'],
+    build: () =>
+      history([
+        vesselName,
+        vesselNameCamel,
+        words(tk('lower', 'vessel'), ['_', tk('lower', 'name')]),
+      ]),
+  },
+  {
     name: 'symbols and other numbers',
     enters: ['symbols kept', 'other numbers kept', 'digits beside letters'],
     build: () =>

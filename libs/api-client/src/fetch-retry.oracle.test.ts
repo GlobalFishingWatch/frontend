@@ -35,7 +35,9 @@ refresh token that another tab rotated is used instead of the one the refresh st
   visitor with no refresh token gets no refresh challenge.
 - one refresh at a time: every 401 that lands while a refresh runs joins it, a direct
   `refreshAPIToken()` call gets the refreshed tokens (or the refresh's failure), and every data
-  call carries the access token stored when it is sent.
+  call carries the access token stored when it is sent. On a server with a `refreshStrategy`, no
+  request joins another's refresh, whose tokens may be another user's: each 401 or 403, and each
+  direct call, calls the strategy once itself, with no captcha and no cross-tab lock.
 - session wipe: a refresh failure clears the stored tokens, calls `sessionInvalidateStrategy` and
   sets `refreshError` iff it is a session rejection (a 401 or 402, or a message naming a missing or
   invalid token, and not a captcha rejection, a 403 or a network failure), in a browser.
@@ -429,6 +431,7 @@ function model(plan: History): Expected {
   let inTimer = false
   let refresh: Refresh | null = null
   let refreshes = 0
+  let serverRefreshes = 0 // running now, one per caller
   let refreshCalls = 0
   let rotated = false
   const steps: Step[] = []
@@ -513,6 +516,12 @@ function model(plan: History): Expected {
 
   /** one refresh at a time: join the running refresh, or start one */
   function needRefresh(w: Waiter) {
+    // a server client serves every user: each caller has a strategy call of its own
+    if (plan.auth === 'strategy' && !plan.browser) {
+      if (serverRefreshes > 0) states.add('concurrent server refreshes')
+      serverRefreshes++
+      return callStrategy([w], null)
+    }
     if (refresh) {
       refresh.waiters.push(w)
       states.add('shared refresh')
@@ -527,11 +536,7 @@ function model(plan: History): Expected {
       refresh = { waiters: [w], start: '', transientRetries: 0, rotationRetried: false }
       const captcha = solve(REFRESH_ACTION)
       lock()
-      step.calls.push({ call: 'strategy', captcha, inLock: withLock })
-      const n = ++refreshCalls
-      pending.set('r', () => onStrategy(n, plan.refreshReplies[n - 1] ?? 'ok'))
-      states.add('strategy refresh')
-      return
+      return callStrategy(refresh.waiters, captcha)
     }
     if (!store.refresh) {
       states.add('no refresh token')
@@ -600,18 +605,28 @@ function model(plan: History): Expected {
     failRefresh(f.waiters, reply)
   }
 
-  function onStrategy(n: number, reply: RefreshReply) {
+  function callStrategy(waiters: Waiter[], captcha: Captcha) {
+    step.calls.push({ call: 'strategy', captcha, inLock: withLock })
+    const n = ++refreshCalls
+    pending.set(`r${n}`, () => onStrategy(n, waiters, plan.refreshReplies[n - 1] ?? 'ok'))
+    states.add('strategy refresh')
+  }
+
+  function onStrategy(n: number, waiters: Waiter[], reply: RefreshReply) {
+    if (!plan.browser) serverRefreshes--
     if (reply === 'ok') {
       // the app's strategy stores the new access token where the client reads it
       store.access = `ts${n}`
-      return succeed({ token: `ts${n}`, refreshToken: `rs${n}` })
+      return succeed({ token: `ts${n}`, refreshToken: `rs${n}` }, waiters)
     }
-    failRefresh(refresh!.waiters, reply)
+    failRefresh(waiters, reply)
   }
 
   /** one refresh at a time: every waiter retries, a direct caller gets the refreshed tokens */
-  function succeed(tokens: { token: string | null; refreshToken: string | null }) {
-    const waiters = refresh!.waiters
+  function succeed(
+    tokens: { token: string | null; refreshToken: string | null },
+    waiters = refresh!.waiters
+  ) {
     refresh = null
     for (const w of waiters)
       if ('direct' in w) settle({ req: DIRECT, resolved: tokens })
@@ -850,7 +865,7 @@ async function driver(plan: History, observe: (checkpoint: string, value: unknow
           const d = deferred<{ token: string; refreshToken: string }>()
           const n = ++refreshCalls
           hold(
-            'r',
+            `r${n}`,
             { call: 'strategy', captcha: captchaOf(captchaToken), inLock: inLock > 0 },
             {
               kind: 'strategy',
@@ -958,7 +973,11 @@ async function driver(plan: History, observe: (checkpoint: string, value: unknow
         if (h.kind === 'data') {
           const req = Number(key.slice(1))
           h.answer(plan.requests[req].replies[dataCalls[req] - 1] ?? 'json')
-        } else h.answer(plan.refreshReplies[refreshCalls - 1] ?? 'ok')
+        } else {
+          // several strategy calls can be held on a server: each has the reply of its own number
+          const n = h.kind === 'strategy' ? Number(key.slice(1)) : refreshCalls
+          h.answer(plan.refreshReplies[n - 1] ?? 'ok')
+        }
       } else if (vi.getTimerCount() > 0) {
         await vi.advanceTimersToNextTimerAsync()
       } else break
@@ -1277,6 +1296,24 @@ const constructed: { name: string; enters: string[]; build: (h: History) => Hist
       base(h, { auth: 'strategy', hasRefresh: 'throws', requests: [req(['s401']), req(['s403'])] }),
   },
   {
+    // answered last call first: each request still retries with its own refresh's result
+    name: 'concurrent server refreshes',
+    enters: ['strategy refresh', 'concurrent server refreshes'],
+    build: (h) =>
+      base(h, {
+        auth: 'strategy',
+        browser: false,
+        requests: [req(['s401']), req(['s403'])],
+        schedule: [0, 0, 1, 0],
+      }),
+  },
+  {
+    name: 'a direct server refresh',
+    enters: ['direct refresh', 'strategy refresh'],
+    build: (h) =>
+      base(h, { auth: 'strategy', browser: false, direct: true, requests: [req(['s401'])] }),
+  },
+  {
     name: 'no refresh token',
     enters: ['no refresh token'],
     build: (h) => base(h, { auth: 'strategy', hasRefresh: 'no', requests: [req(['s401'])] }),
@@ -1493,14 +1530,26 @@ oracleProperty({
   ],
   law: {
     statement:
-      'For every set of requests whose 401 or 403 lands while a refresh runs, they all join that one refresh (one reload chain or one refreshStrategy call); a direct refreshAPIToken() call gets the refreshed tokens or the refresh failure; and every data call carries the access token stored when it is sent, so each retry uses the refreshed one.',
+      "For every set of requests whose 401 or 403 lands while a refresh runs, they all join that one refresh (one reload chain or one refreshStrategy call); a direct refreshAPIToken() call gets the refreshed tokens or the refresh failure; and every data call carries the access token stored when it is sent, so each retry uses the refreshed one. On a server with a refreshStrategy no request joins another's refresh: each 401 or 403, and each direct refreshAPIToken() call, calls the strategy once itself, with no captcha and no cross-tab lock.",
     authority:
-      'fetch.spec.ts "should share one token refresh across concurrent auth retries"; token-refresh.spec.ts "should refresh token and update storage", "should return the active refresh when already refreshing"; auth-strategy.spec.ts "should share one refresh-strategy call across concurrent auth retries (dedup)" and "retry with the rotated token".',
+      'Decision by Jose Angel (GitHub j8seangel), 2026-12-22: the server exception; auth-strategy.spec.ts "should not share one refresh between concurrent server requests". fetch.spec.ts "should share one token refresh across concurrent auth retries"; token-refresh.spec.ts "should refresh token and update storage", "should return the active refresh when already refreshing"; auth-strategy.spec.ts "should share one refresh-strategy call across concurrent auth retries (dedup)" and "retry with the rotated token".',
     limits: SHARED_LIMITS,
   },
   ...shared,
   check: (_plan, trace, e) => oneRefresh(trace, e),
   calibrations: [
+    {
+      name: 'a server request joined to the refresh of another',
+      law: 'one refresh at a time',
+      history: { constructed: 'concurrent server refreshes' },
+      corrupt: (trace) => {
+        const calls = stepsOf(trace).map((s) => refreshCallsOf(s).length)
+        return corruptStep(calls.lastIndexOf(1), (s) => ({
+          ...s,
+          calls: s.calls.filter((c) => c.call !== 'strategy'),
+        }))(trace)
+      },
+    },
     {
       name: 'two reloads for concurrent 401s',
       law: 'one refresh at a time',

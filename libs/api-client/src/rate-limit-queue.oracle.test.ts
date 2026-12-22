@@ -45,6 +45,8 @@ since, kept after a cancel so that `startRateLimitChallenge()` can reset them ag
   dataset, even when one throws.
 - no container, no parking: for every 429 without a container, on a URL that is not
   `…/vessels/<id>/tracks`, or without a dataset, the request rejects with it at once.
+- debug lines: with `rate-limit` debug on, a user retry writes one `[rate-limit]` console line, and
+  so does each parked request when it resumes or is aborted. The wording is free.
 
 Authority: `rate-limit.spec.ts` (parking, failure and retry, one challenge per dataset, listeners,
 cancel, no container, replaced and removed containers), the comments on `rateLimitResets`,
@@ -53,7 +55,8 @@ cancel, no container, replaced and removed containers), the comments on `rateLim
 Jose Angel (GitHub j8seangel), 2026-12-16: an aborted parked request rejects with the abort reason,
 as the captcha path does (`captcha.spec.ts` "an aborted request gives up its widget"); the parked
 retry shares the request's retry budget, at most 2 data calls per request; after a cancel,
-clearing the container leaves the state `cancelled`.
+clearing the container leaves the state `cancelled`. Decision by Jose Angel (GitHub j8seangel),
+2026-12-22: the debug lines.
 
 How the oracle knows: the driver holds every network call and every captcha widget open and
 answers one at a time, picked by the history, then lets the client go quiet and records one step:
@@ -68,8 +71,10 @@ the end what never settled; a call that throws breaks every law.
 Limits: a queued dataset whose last waiter aborts stays queued today, and whether it should is
 open; from that step on only the settlements of that step are judged. Track replies other than
 200, 429 and 500 are not generated, nor `responseType` other than `json`, nor an abort reason of
-`null`. Debug logging, the `Ratelimit-*` header parsing that only feeds it, and the captcha state
-are not judged.
+`null`. The other debug lines, the `Ratelimit-*` header parsing that only feeds them, and the
+captcha state are not judged. A retry that restarts a reset also writes the reset's own lines, so
+at least one line is judged there; a request's lines are the ones with its URL, and they are not
+judged in the step that parks it.
 */
 
 import type { Observation, Verdict } from '@tanstack/oracles'
@@ -303,7 +308,10 @@ type Expected = {
   // Requests that park: the first law judges them, the last law judges every other request
   parked: number[]
   states: string[]
+  logged: Logged[]
 }
+/** The debug lines a step owes: of a user retry, and of the parked requests that go on or abort */
+type Logged = { retry: 'alone' | 'restarts' | null; requests: number[] }
 
 type Held =
   | { kind: 'data'; req: number; attempt: number }
@@ -351,6 +359,8 @@ function model(plan: Plan): Expected {
   const listeners: { throws: boolean; active: boolean }[] = []
   let cut = false
   let step = emptyStep(state)
+  const logged: Logged[] = []
+  let lines: Logged = { retry: null, requests: [] }
 
   const settleReq = (
     req: number,
@@ -378,6 +388,7 @@ function model(plan: Plan): Expected {
       rejectAborted(req)
     } else if (r.phase === 'parked') {
       states.add('aborted parked request')
+      lines.requests.push(req)
       const dataset = plan.requests[req].url
       const w = waiters.get(dataset)!
       w.reqs.splice(w.reqs.indexOf(req), 1)
@@ -571,7 +582,11 @@ function model(plan: Plan): Expected {
       case 'retry':
         if (state === 'failed' && container) {
           states.add('retried by the user')
+          lines.retry = 'restarts'
           run()
+        } else {
+          states.add('retry with nothing failed')
+          lines.retry = 'alone'
         }
         return
       case 'cancel':
@@ -635,6 +650,7 @@ function model(plan: Plan): Expected {
     // rejects with its abort reason; a reset released it first, so its retry is still sent, and
     // fetch refuses it at once
     releasing.forEach((outcome, req) => {
+      if (outcome === 'retry' || requests[req].aborted) lines.requests.push(req)
       if (outcome === 'retry') sendData(req)
       if (!requests[req].aborted) {
         if (outcome === 'limit') settleReq(req, { rejected: LIMIT })
@@ -648,6 +664,8 @@ function model(plan: Plan): Expected {
     judged.push(wasCut ? 'none' : cut ? 'settlements' : 'all')
     steps.push(normalizeStep({ ...step, state }))
     step = emptyStep(state)
+    logged.push(lines)
+    lines = { retry: null, requests: [] }
   }
   for (const ev of plan.events) {
     act(ev)
@@ -668,6 +686,7 @@ function model(plan: Plan): Expected {
         },
     parked: [...parked],
     states: [...states],
+    logged,
   }
 }
 
@@ -697,6 +716,8 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
   const tokens = new Set<string>()
   const dataCalls = plan.requests.map(() => 0)
   let step = emptyStep('idle')
+  let lines: string[] = []
+  const { log } = console
   let activity = 0
   let widgets = 0
   let resets = 0
@@ -798,8 +819,11 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
       removeItem: (k: string) => storage.delete(k),
     })
     vi.stubGlobal('fetch', fetchStub)
+    console.log = (...args: unknown[]) => {
+      if (String(args[0]).startsWith('[rate-limit]')) lines.push(JSON.stringify(args))
+    }
 
-    const client = createApiClient()
+    const client = createApiClient({ debug: 'rate-limit' })
     let last: State = client.getRateLimitChallengeState()
     client.subscribeChallengeState(() => {
       const s = client.getRateLimitChallengeState()
@@ -926,6 +950,8 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
     const flush = () => {
       observe('step', normalizeStep({ ...step, state: client.getRateLimitChallengeState() }))
       step = emptyStep('idle')
+      observe('lines', lines)
+      lines = []
     }
     for (const ev of plan.events) {
       tryAct(() => act(ev))
@@ -942,6 +968,7 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
       starts: Array.from({ length: starts }, (_, i) => i).filter((i) => !settledStarts.has(i)),
     } satisfies End)
   } finally {
+    console.log = log
     vi.unstubAllGlobals()
   }
 }
@@ -1020,6 +1047,29 @@ const noParking = (trace: readonly Observation[], e: Expected) =>
     (x) => ({ requests: x.requests.filter((r) => !e.parked.includes(r)) })
   )
 
+const linesOf = (trace: readonly Observation[]) =>
+  trace.filter((o) => o.checkpoint === 'lines').map((o) => o.value as string[])
+const debugLines = (trace: readonly Observation[], e: Expected): Verdict => {
+  const law = 'debug lines'
+  const actual = linesOf(trace)
+  for (let i = 0; i < e.logged.length && e.judged[i] !== 'none'; i++) {
+    const { retry, requests } = e.logged[i]
+    const lines = actual[i] ?? []
+    const count = retry === 'restarts' ? Math.min(lines.length, 1) : lines.length
+    const v =
+      (retry && differs(`step ${i}`, law, count, 1, 'the lines of a user retry')) ||
+      differs(
+        `step ${i}`,
+        law,
+        requests.map((req) => [req, lines.filter((l) => l.includes(`/vessels/v${req}/`)).length]),
+        requests.map((req) => [req, 1]),
+        'the lines of each parked request that resumes or is aborted'
+      )
+    if (v) return v
+  }
+  return pass
+}
+
 // ---------------------------------------------------------------------------
 // Constructed histories: each enters the states a law needs, then explores from there
 // ---------------------------------------------------------------------------
@@ -1087,6 +1137,11 @@ const constructed: { name: string; enters: string[]; build: (h: History) => Hist
       resetReplies: ['s500', 'ok'],
       events: [ask('a', 's429'), next(), next(), user('retry'), next(), next()],
     }),
+  },
+  {
+    name: 'a retry with nothing failed',
+    enters: ['retry with nothing failed'],
+    build: build({ events: [user('retry')] }),
   },
   {
     name: 'failed, cancelled, then the challenge again',
@@ -1312,7 +1367,7 @@ const corruptStep =
   }
 
 const LIMITS =
-  'A queued dataset whose last waiter aborts: from that step on only its settlements are judged (open). Track replies other than 200, 429 and 500, response types other than json, a null abort reason, debug logging, the Ratelimit-* header parsing that feeds it, and the captcha state are not judged.'
+  'A queued dataset whose last waiter aborts: from that step on only its settlements are judged (open). Track replies other than 200, 429 and 500, response types other than json, a null abort reason, the debug lines no law names, the Ratelimit-* header parsing that feeds them, and the captcha state are not judged.'
 const shared = { histories, resolve, model, driver, reached, timeout: 240_000 }
 
 // ---------------------------------------------------------------------------
@@ -1520,6 +1575,45 @@ oracleProperty({
         (s) => s.settled.some((x) => 'req' in x),
         (s) => ({ ...s, settled: s.settled.filter((x) => !('req' in x)) })
       ),
+    },
+  ],
+})
+
+oracleProperty({
+  id: 'rate-limit-debug-lines',
+  owns: [
+    'src/api-client.ts#GFW_API_CLASS._fetchAttempt',
+    'src/api-client.ts#GFW_API_CLASS.retryRateLimitChallenge',
+  ],
+  law: {
+    statement:
+      'For every history with rate-limit debug on, a user retry writes one [rate-limit] console line, and so does each parked request when it resumes or is aborted.',
+    authority:
+      'Decision by Jose Angel (GitHub j8seangel), 2026-12-22: these debug lines are a promise, their wording is not.',
+    limits: `${LIMITS} The wording is free. A retry that restarts a reset also writes the reset's lines, so at least one line is judged there. A request's lines are the ones with its URL, not judged in the step that parks it.`,
+  },
+  ...shared,
+  check: (_plan, trace, e) => debugLines(trace, e),
+  calibrations: [
+    {
+      name: 'a silent user retry',
+      law: 'debug lines',
+      history: { constructed: 'a retry with nothing failed' },
+      corrupt: (trace) =>
+        trace.map((o, i) =>
+          i === trace.findIndex((x) => x.checkpoint === 'lines') ? { ...o, value: [] } : o
+        ),
+    },
+    {
+      name: 'a parked request resumed in silence',
+      law: 'debug lines',
+      history: { constructed: 'parked, reset, retried' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'lines'
+            ? { ...o, value: (o.value as string[]).filter((l) => !l.includes('/vessels/v0/')) }
+            : o
+        ),
     },
   ],
 })

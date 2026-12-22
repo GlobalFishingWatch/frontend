@@ -8,9 +8,9 @@ parser.
 
 ```ts
 parseFourwings(tile with cell 3 = frames 2..5 → [4, noData, 0, 6], { aggregationOperation: 'avg' })
-// cell 3: values [4, NaN, 0, 6], startOffsets [2],
-//         sums [0, 4, 4, 4, 10], counts [0, 1, 1, 2, 3], nonZeroCounts [0, 1, 1, 1, 2]
-getFourwingsCellTotals([[4, null, 0, 6]])   // the same values, sums and counts
+// → cell 3: values [4, NaN, 0, 6], startOffsets [2],
+//           sums [0, 4, 4, 4, 10], counts [0, 1, 1, 2, 3], nonZeroCounts [0, 1, 1, 1, 2]
+getFourwingsCellTotals([[4, null, 0, 6]])   // → the same values, sums and counts
 ```
 
 A tile holds thousands of cells, and their totals are views into a few shared

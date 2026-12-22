@@ -25,7 +25,7 @@ start to the latest end plus one day.
 How the oracle knows: histories hold dates as epoch milliseconds and a shape (a full ISO string,
 seconds with `Z`, or a date only at UTC midnight); `resolve` renders them. The model takes the
 minimum and maximum of the milliseconds and renders them with `toISOString`. The driver records
-both fields; the check compares them exactly.
+both fields, with a local time zone that is not UTC; the check compares them exactly.
 
 Limits: an invalid date string is not generated: whether it is skipped or makes the extent
 `null` is not decided. Dates lie between 1970 and 2100, in UTC.
@@ -34,6 +34,7 @@ Limits: an invalid date string is not generated: whether it is skipped or makes 
 import type { Observation, Verdict } from '@tanstack/oracles'
 import { differs, oracleProperty, pass } from '@tanstack/oracles'
 import fc from 'fast-check'
+import { Settings } from 'luxon'
 
 import type { Dataset } from '@globalfishingwatch/api-types'
 
@@ -198,6 +199,9 @@ oracleProperty({
         'ends from two datasets',
     ].filter((s): s is string => typeof s === 'string'),
   driver: (plan, observe) => {
+    // The local zone is never UTC, so a date read or written in it shows on a UTC machine (CI) too
+    const zone = Settings.defaultZone
+    Settings.defaultZone = 'America/New_York'
     try {
       const { extentStart, extentEnd } = getDatasetsExtent(
         plan.datasets,
@@ -206,6 +210,8 @@ oracleProperty({
       observe('extent', { extentStart: extentStart ?? null, extentEnd: extentEnd ?? null })
     } catch (error) {
       observe('extent', { thrown: error instanceof Error ? error.message : String(error) })
+    } finally {
+      Settings.defaultZone = zone
     }
   },
   check,
