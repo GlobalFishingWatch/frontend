@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 
 import { isAuthError } from '@globalfishingwatch/api-client'
 import { Button } from '@globalfishingwatch/ui-components'
+import { ROUTE_PATHS } from '@platform/config/routes'
 
 import { selectWorkspace, selectWorkspaceError } from 'features/_map/workspace/workspace.selectors'
 import { selectWorkspaceVesselGroupsError } from 'features/_user/vessel-groups/vessel-groups.slice'
@@ -34,15 +35,23 @@ export default function WorkspaceError() {
     )
   }
 
+  const defaultWorkspaceLink = (
+    <Link to={ROUTE_PATHS.MAP} search={{}} replace>
+      <Button>{t((t) => t.errors.loadDefaultWorkspace)}</Button>
+    </Link>
+  )
+
   if (error.status === 404) {
     return (
       <ErrorPlaceholder title={t((t) => t.errors.workspaceNotFound)}>
-        <Link to="/" search={{}} replace>
-          <Button>{t((t) => t.errors.loadDefaultWorkspace)}</Button>
-        </Link>
+        {defaultWorkspaceLink}
       </ErrorPlaceholder>
     )
   }
 
-  return <ErrorPlaceholder title={t((t) => t.errors.workspaceLoad)} />
+  return (
+    <ErrorPlaceholder title={t((t) => t.errors.workspaceLoad)}>
+      {defaultWorkspaceLink}
+    </ErrorPlaceholder>
+  )
 }

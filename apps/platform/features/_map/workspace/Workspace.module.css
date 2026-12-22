@@ -52,6 +52,15 @@
   margin-bottom: var(--space-S);
 }
 
+.wrongDates {
+  margin-bottom: var(--space-S);
+  opacity: var(--opacity-secondary);
+}
+
+.fixDatesButton {
+  margin-top: var(--space-M);
+}
+
 .error {
   color: var(--color-danger-red);
 }

@@ -21,8 +21,10 @@ import {
 import { isPrivateWorkspaceNotAllowed } from 'features/_map/workspace/workspace.utils'
 import { useMigrateWorkspaceToast } from 'features/_map/workspace/workspace-migration.hooks'
 import { useReadOnlyWorkspaceToast } from 'features/_map/workspace/workspace-read-only.hooks'
+import { selectUrlTimeRangeFix } from 'features/_map/workspace/workspace-time-range.selectors'
 import WorkspaceError from 'features/_map/workspace/WorkspaceError'
 import WorkspacePassword from 'features/_map/workspace/WorkspacePassword'
+import WorkspaceTimeRangeError from 'features/_map/workspace/WorkspaceTimeRangeError'
 import WorkspaceTitle from 'features/_map/workspace/WorkspaceTitle'
 import { useUserExpiredToast } from 'features/_user/user-expired.hooks'
 import { selectWorkspaceVessselGroupsIds } from 'features/_user/vessel-groups/vessel-groups.selectors'
@@ -59,6 +61,7 @@ function Workspace() {
   const workspaceVesselGroupsStatus = useSelector(selectWorkspaceVesselGroupsStatus)
   const workspaceVesselGroupsIds = useSelector(selectWorkspaceVessselGroupsIds)
   const readOnly = useSelector(selectReadOnly)
+  const urlTimeRangeFix = useSelector(selectUrlTimeRangeFix)
 
   useFetchDataviewResources()
 
@@ -104,6 +107,10 @@ function Workspace() {
     workspaceVesselGroupsStatus === AsyncReducerStatus.Error
   ) {
     return <WorkspaceError />
+  }
+
+  if (urlTimeRangeFix) {
+    return <WorkspaceTimeRangeError fix={urlTimeRangeFix} />
   }
 
   return (

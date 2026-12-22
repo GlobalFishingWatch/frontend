@@ -57,6 +57,7 @@ export function syncInitialLocation(router: AnyRouter, store: AppStore) {
   const search = router.latestLocation.search as unknown as QueryParams
   store.dispatch(
     setLocation({
+      openedTimeRange: { start: search.start, end: search.end },
       type: routeType,
       payload: params,
       query: search,

@@ -2,6 +2,7 @@ import { createSelector } from '@reduxjs/toolkit'
 
 import { WorkspaceCategory } from '@platform/config/map/workspaces'
 
+import { parseUrlTimeRange } from 'features/_map/timebar/timerange-url.utils'
 import type { RootState } from 'reducers'
 import type { QueryParams, WorkspaceParam } from 'types'
 import { createDeepEqualSelector } from 'utils/selectors'
@@ -25,6 +26,7 @@ import {
 } from './routes'
 
 const selectLocation = (state: RootState) => state.location
+export const selectOpenedTimeRange = (state: RootState) => state.location.openedTimeRange
 
 export const selectLocationType = createSelector([selectLocation], (location) => {
   return location.type as ROUTE_TYPES
@@ -245,11 +247,5 @@ export const selectUrlViewport = createSelector(
 
 export const selectUrlTimeRange = createSelector(
   [selectUrlStartQuery, selectUrlEndQuery],
-  (start, end) => {
-    if (!start || !end) return null
-    return {
-      start: decodeURIComponent(start),
-      end: decodeURIComponent(end),
-    }
-  }
+  (start, end) => parseUrlTimeRange(start, end)
 )

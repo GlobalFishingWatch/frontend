@@ -10,6 +10,7 @@ import {
   selectIsWorkspaceReady,
   selectWorkspaceStatus,
 } from 'features/_map/workspace/workspace.selectors'
+import { selectUrlTimeRangeFix } from 'features/_map/workspace/workspace-time-range.selectors'
 import { selectShowTimeComparison } from 'features/_reports/report-area/area-reports.selectors'
 import { useIsClientHydrated } from 'hooks/ssr.hooks'
 import { SEARCH, VESSEL, WORKSPACE_VESSEL } from 'router/routes'
@@ -49,6 +50,8 @@ const Main = () => {
     (isVesselGroupReportLocation && !isTimeComparisonReport) ||
     (reportLocation && !isTimeComparisonReport)
   const isWorkspaceReady = useSelector(selectIsWorkspaceReady)
+  const hasUrlTimeRangeError = useSelector(selectUrlTimeRangeFix) !== null
+  const isMapReady = isWorkspaceReady && !hasUrlTimeRangeError
   const isClientHydrated = useIsClientHydrated()
   const showTimebar =
     isRouteWithTimebar ||
@@ -71,19 +74,19 @@ const Main = () => {
       {isRouteWithMap && (
         <div
           className={cx(styles.mapContainer, {
-            [styles.withTimebar]: showTimebar && isWorkspaceReady,
+            [styles.withTimebar]: showTimebar && isMapReady,
             [styles.withSmallScreenSwitch]: isSmallScreen,
             [styles.withTimebarAndSmallScreenSwitch]: showTimebar && isSmallScreen,
           })}
         >
-          {isWorkspaceReady && isClientHydrated && (
+          {isMapReady && isClientHydrated && (
             <Suspense fallback={null}>
               <Map />
             </Suspense>
           )}
         </div>
       )}
-      {showTimebar && isWorkspaceReady && isClientHydrated && (
+      {showTimebar && isMapReady && isClientHydrated && (
         <Suspense fallback={null}>
           <Timebar />
         </Suspense>
