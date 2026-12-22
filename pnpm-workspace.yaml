@@ -24,10 +24,6 @@ overrides:
   minimatch@10: 11.0.19
   minimatch@11: 11.0.19
   minimatch@9: 11.0.19
-  # @actions/glob 0.7 (latest) calls minimatch's matchOne, removed in 11. Used only by
-  # @actions/cache in .github/actions/nx-cache, matching that action's own cache path, so
-  # GHSA-g3hv-75wg-m249 / GHSA-c859-jr93-m5j4 are accepted there. Drop once it moves to 11.
-  '@actions/glob>minimatch': 10.2.5
   nanoid@3: 3.3.18
   piscina@4: 4.9.4
   postcss@8: 8.5.25
@@ -57,6 +53,9 @@ allowBuilds:
   unrs-resolver: true
 
 patchedDependencies:
+  # Calls matchOne, removed in minimatch 11 (10.x has no fix for GHSA-g3hv-75wg-m249 /
+  # GHSA-c859-jr93-m5j4). Drop once @actions/glob depends on minimatch >= 11.0.8.
+  '@actions/glob@0.7.0': patches/@actions__glob@0.7.0.patch
   # Removes a lookbehind from the email-autolink regex. Safari/iOS <16.4 can't parse
   # lookbehind regex literals, so the whole bundle chunk fails to load and crashes the
   # app for those users. Remove once we drop support for Safari <16.4.
