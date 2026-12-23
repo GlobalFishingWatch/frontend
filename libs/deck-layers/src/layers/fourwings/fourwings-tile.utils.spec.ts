@@ -177,7 +177,7 @@ describe('getSublayersCacheKey', () => {
     datasets: ['ds-a'],
     filter: "flag IN ('ESP')",
     vesselGroups: ['vg-1'],
-    vesselGroupsLength: 2,
+    vesselGroupsUpdatedAt: '2026-01-01T00:00:00.000Z',
   }
 
   it('is the same for the same sublayers', () => {
@@ -189,7 +189,7 @@ describe('getSublayersCacheKey', () => {
     ['datasets', ['ds-b']],
     ['filter', "flag IN ('FRA')"],
     ['vesselGroups', ['vg-2']],
-    ['vesselGroupsLength', 3],
+    ['vesselGroupsUpdatedAt', '2026-01-02T00:00:00.000Z'],
   ])('changes when %s changes', (field, value) => {
     expect(getSublayersCacheKey([{ ...sublayer, [field]: value }])).not.toBe(
       getSublayersCacheKey([sublayer])

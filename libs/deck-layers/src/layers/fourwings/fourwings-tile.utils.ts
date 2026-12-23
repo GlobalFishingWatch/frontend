@@ -183,7 +183,10 @@ export function getAreTilePositionsAvailable({
 }
 
 type CacheKeySublayer = Partial<
-  Pick<FourwingsDeckSublayer, 'id' | 'datasets' | 'filter' | 'vesselGroups' | 'vesselGroupsLength'>
+  Pick<
+    FourwingsDeckSublayer,
+    'id' | 'datasets' | 'filter' | 'vesselGroups' | 'vesselGroupsUpdatedAt'
+  >
 >
 
 /** Everything about the sublayers that changes the tile request, so a change refetches the tiles */
@@ -196,7 +199,7 @@ export function getSublayersCacheKey(
     list.flatMap((s) => s.datasets || []).join(','),
     list.flatMap((s) => s.filter || []).join(','),
     list.map((s) => s.vesselGroups || []).join(','),
-    list.map((s) => s.vesselGroupsLength || []).join(','),
+    list.map((s) => s.vesselGroupsUpdatedAt || []).join(','),
   ].join('-')
 }
 

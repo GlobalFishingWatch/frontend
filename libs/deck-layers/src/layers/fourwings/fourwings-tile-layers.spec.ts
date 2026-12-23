@@ -72,7 +72,7 @@ const CASES: LayerCase[] = [
     name: 'FourwingsHeatmapTileLayer',
     Layer: FourwingsHeatmapTileLayer,
     props: { startTime, endTime, sublayers: heatmapSublayers },
-    requestFields: ['datasets', 'filter', 'vesselGroups', 'vesselGroupsLength'],
+    requestFields: ['datasets', 'filter', 'vesselGroups', 'vesselGroupsUpdatedAt'],
     timed: true,
     tileLayerProps: {
       minZoom: -1,
@@ -86,7 +86,7 @@ const CASES: LayerCase[] = [
     name: 'FourwingsFootprintTileLayer',
     Layer: FourwingsFootprintTileLayer,
     props: { startTime, endTime, sublayers: heatmapSublayers },
-    requestFields: ['datasets', 'filter', 'vesselGroups', 'vesselGroupsLength'],
+    requestFields: ['datasets', 'filter', 'vesselGroups', 'vesselGroupsUpdatedAt'],
     timed: true,
     tileLayerProps: {
       minZoom: 0,
@@ -245,7 +245,7 @@ describe.each(CASES)('$name', (layerCase) => {
       ['datasets', ['ds-other']],
       ['filter', "flag IN ('ESP')"],
       ['vesselGroups', ['vg-1']],
-      ['vesselGroupsLength', 3],
+      ['vesselGroupsUpdatedAt', '2026-01-02T00:00:00.000Z'],
     ]
     it.each(requestFieldChanges.filter(([field]) => layerCase.requestFields.includes(field)))(
       'changes when the sublayer %s changes',

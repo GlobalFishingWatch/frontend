@@ -62,7 +62,7 @@ export type FourwingsDeckSublayer = {
   highlightedSceneId?: string
   positionProperties?: string[]
   vesselGroups?: string | string[]
-  vesselGroupsLength?: number
+  vesselGroupsUpdatedAt?: string
   extentStart?: number
   extentEnd?: number
 }

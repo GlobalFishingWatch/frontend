@@ -70,3 +70,15 @@ describe('getFourwingsDataviewsResolved', () => {
     expect(getFourwingsDataviewsResolved(dataview)).toEqual([])
   })
 })
+
+describe('getFourwingsDataviewSublayers vessel group', () => {
+  // Swapping a vessel keeps the count, only updatedAt tells the layer to refetch the footprint
+  it('passes when the vessel group was updated', () => {
+    const vesselGroup = { id: 'vg-1', name: 'group', updatedAt: '2026-01-02T00:00:00.000Z' }
+    const [sublayer] = getFourwingsDataviewSublayers({
+      ...createDataview(createDataset()),
+      vesselGroup,
+    })
+    expect(sublayer.vesselGroupsUpdatedAt).toBe(vesselGroup.updatedAt)
+  })
+})

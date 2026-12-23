@@ -141,9 +141,7 @@ export function getFourwingsDataviewSublayers(dataview: UrlDataviewInstance) {
     minVisibleValue: config.minVisibleValue,
     maxVisibleValue: config.maxVisibleValue,
     vesselGroups: config['vessel-groups'],
-    vesselGroupsLength:
-      dataview.vesselGroup?.vesselsSummary?.distinctRelationIds ??
-      dataview.vesselGroup?.vessels?.length,
+    vesselGroupsUpdatedAt: dataview.vesselGroup?.updatedAt,
     maxZoom,
   }
 
