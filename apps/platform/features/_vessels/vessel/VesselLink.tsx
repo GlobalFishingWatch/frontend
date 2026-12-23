@@ -56,7 +56,7 @@ type VesselLinkProps = {
   fitBounds?: boolean
   identity?: VesselDataIdentity
   onClick?: (e: MouseEvent, vesselId?: string) => void
-  query?: Partial<Record<keyof QueryParams, string | number>>
+  query?: Partial<Record<keyof QueryParams, string | number | string[]>>
   showTooltip?: boolean
   testId?: string
   tooltip?: React.ReactNode

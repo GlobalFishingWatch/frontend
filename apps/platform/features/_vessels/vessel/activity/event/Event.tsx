@@ -35,6 +35,7 @@ export const EVENT_HEIGHT = 126
 const Event = (props: EventProps) => {
   const {
     event,
+    children,
     className = '',
     onInfoClick,
     onMapHover,
@@ -104,6 +105,7 @@ const Event = (props: EventProps) => {
               }}
             ></IconButton>
           )}
+          {children}
         </div>
       </div>
       {expanded && <EventDetail event={event} />}

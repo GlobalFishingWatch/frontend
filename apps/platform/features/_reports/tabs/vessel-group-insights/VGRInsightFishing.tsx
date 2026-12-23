@@ -142,6 +142,8 @@ const VesselGroupReportInsightFishing = ({ skip }: { skip?: boolean }) => {
                         : undefined
                     }
                     datasetId={vessel.datasets[0]}
+                    vesselDatasetId={vessel.identity.dataset as string}
+                    onVesselClick={onVesselClick}
                     start={reportFishingParams.start}
                     end={reportFishingParams.end}
                   />
