@@ -32,6 +32,17 @@ export const formatI18nNumber = (
   }
 }
 
+/** Size of a grid cell from its area in m² */
+export const formatI18nGridArea = (gridArea: number) => {
+  const isSquareKm = gridArea > 50000
+  const area = formatI18nNumber(isSquareKm ? gridArea / 1000000 : gridArea, {
+    style: 'unit',
+    unit: isSquareKm ? 'kilometer' : 'meter',
+    unitDisplay: 'short',
+  })
+  return `${area}²`
+}
+
 export const useI18nNumber = (number: I18Number) => {
   const { i18n } = useTranslation()
   return formatI18nNumber(number, i18n.language as Locale)

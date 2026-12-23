@@ -9,13 +9,14 @@ import type { EventType } from '@globalfishingwatch/api-types'
 
 import { getScrollElement } from 'features/_map/sidebar/sidebar.utils'
 import { setSelectedHighlightedEvent } from 'features/_map/timebar/timebar.slice'
+import { getEventBaseId } from 'features/_vessels/vessel/activity/event/event-activity.hooks'
 import type { ActivityEvent } from 'features/_vessels/vessel/activity/vessels-activity.selectors'
 import {
   selectVesselProfileEvents,
   selectVesselProfileGroup,
   selectVirtuosoVesselProfileEventsEvents,
 } from 'features/_vessels/vessel/activity/vessels-activity.selectors'
-import { setVesselEventId } from 'features/_vessels/vessel/vessel.slice'
+import { selectVesselEventId, setVesselEventId } from 'features/_vessels/vessel/vessel.slice'
 import { useAppDispatch } from 'features/app/app.hooks'
 
 const virtuosoScrollAtom = atom<{
@@ -124,8 +125,8 @@ export function useVesselProfileScrollToEvent() {
       if (eventId && eventType) {
         const eventIndex = (vesselProfileEvents as Record<EventType | number, ActivityEvent[]>)[
           eventType
-        ]?.findIndex((e) => e.id === eventId)
-        scrollToEvent({ eventIndex, eventId, behavior: 'auto' })
+        ]?.findIndex((e) => getEventBaseId(e.id) === getEventBaseId(eventId))
+        scrollToEvent({ eventIndex, eventId: getEventBaseId(eventId), behavior: 'auto' })
       }
     },
     [vesselProfileGroup, vesselProfileEvents, scrollToEvent]
@@ -143,19 +144,33 @@ export function useEventsScroll(
   const [{ selectedEventId, isScrollingRef }, setVirtuosoScrollAtom] = useAtom(virtuosoScrollAtom)
   const [scrollTop, setScrollTop] = useState(0)
 
+  const vesselEventId = useSelector(selectVesselEventId)
   const scrollToEvent = useVirtuosoScrollToEvent()
 
   const commitSelectedEvent = useMemo(
     () =>
-      debounce((eventId?: string) => {
-        dispatch(setVesselEventId(eventId || null))
+      debounce((eventId: string) => {
+        dispatch(setVesselEventId(eventId))
       }, 1000),
     [dispatch]
   )
 
   useEffect(() => {
-    commitSelectedEvent(selectedEventId)
+    // Fixes the links to events that did not scroll when the profile was slow to load
+    if (selectedEventId) {
+      commitSelectedEvent(selectedEventId)
+    }
+    // A pending commit of the previous event would overwrite the id set by a newer link
+    return () => commitSelectedEvent.cancel()
   }, [commitSelectedEvent, selectedEventId])
+
+  useEffect(() => {
+    // Fixes the links to events clicked with the profile already open
+    if (vesselEventId && vesselEventId !== selectedEventId) {
+      scrollToEvent({ eventId: vesselEventId })
+    }
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
+  }, [vesselEventId])
 
   const handleScroll = useCallback(() => {
     virtuosoRef.current?.getState((state) => {

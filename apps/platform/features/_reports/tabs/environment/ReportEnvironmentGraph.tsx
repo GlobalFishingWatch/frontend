@@ -42,7 +42,7 @@ import ReportStatsPlaceholder from 'features/_reports/shared/placeholders/Report
 import ReportSummaryTags from 'features/_reports/shared/summary/ReportSummaryTags'
 import ReportVectorGraphTooltip from 'features/_reports/tabs/environment/ReportVectorGraphTooltip'
 import { formatI18nDate } from 'features/i18n/i18nDate.utils'
-import { formatI18nNumber } from 'features/i18n/i18nNumber.utils'
+import { formatI18nGridArea, formatI18nNumber } from 'features/i18n/i18nNumber.utils'
 import { htmlSafeParse } from 'utils/html-parser'
 import { upperFirst } from 'utils/info'
 
@@ -76,9 +76,7 @@ function ReportEnvironmentGraph({
   const graphRef = useRef<HTMLDivElement>(null)
   if (!dataview) return null
 
-  const { min, mean, max } = (timeseriesStats?.[dataview.id] as FourwingsReportGraphStats) || {}
-  // Only a SUM layer reports min and max, see getFourwingsTimeseriesStats
-  const showMindAndMax = min !== undefined && max !== undefined
+  const stats = timeseriesStats?.[dataview.id] as FourwingsReportGraphStats | undefined
   // a dataview with no available intervals leaves interval undefined
   const intervalLabel = interval
     ? String(
@@ -199,34 +197,23 @@ function ReportEnvironmentGraph({
       )}
       {datasetError ? null : isLoading ? (
         <ReportStatsPlaceholder />
-      ) : mean !== undefined ? (
+      ) : stats ? (
         <p className={cx(styles.disclaimer, { [styles.marginTop]: isDynamic })}>
           {isDynamic
-            ? t(
-                (t) =>
-                  showMindAndMax
-                    ? t.analysis.statsDisclaimerDynamic
-                    : t.analysis.statsDisclaimerDynamicMean,
-                {
-                  interval: intervalLabel,
-                  min: formatI18nNumber(min ?? 0, { maximumFractionDigits: 2 }) as string,
-                  max: formatI18nNumber(max ?? 0, { maximumFractionDigits: 2 }) as string,
-                  mean: formatI18nNumber(mean, { maximumFractionDigits: 2 }) as string,
-                  unit: unit ?? '',
-                }
-              )
-            : t(
-                (t) =>
-                  showMindAndMax
-                    ? t.analysis.statsDisclaimerStatic
-                    : t.analysis.statsDisclaimerStaticMean,
-                {
-                  min: formatI18nNumber(min ?? 0, { maximumFractionDigits: 2 }) as string,
-                  max: formatI18nNumber(max ?? 0, { maximumFractionDigits: 2 }) as string,
-                  mean: formatI18nNumber(mean, { maximumFractionDigits: 2 }) as string,
-                  unit: unit ?? '',
-                }
-              )}{' '}
+            ? t((t) => t.analysis.statsDisclaimerDynamic, {
+                interval: intervalLabel,
+                size: formatI18nGridArea(stats.cellArea),
+                min: formatI18nNumber(stats.min, { maximumFractionDigits: 2 }) as string,
+                max: formatI18nNumber(stats.max, { maximumFractionDigits: 2 }) as string,
+                unit: unit ?? '',
+              })
+            : t((t) => t.analysis.statsDisclaimerStatic, {
+                size: formatI18nGridArea(stats.cellArea),
+                min: formatI18nNumber(stats.min, { maximumFractionDigits: 2 }) as string,
+                max: formatI18nNumber(stats.max, { maximumFractionDigits: 2 }) as string,
+                mean: formatI18nNumber(stats.mean, { maximumFractionDigits: 2 }) as string,
+                unit: unit ?? '',
+              })}{' '}
           {dataset?.source && dataset.source !== DATASETS_USER_SOURCE_ID && (
             <span>
               {t((t) => t.analysis.dataSource)}: {htmlSafeParse(dataset.source)}

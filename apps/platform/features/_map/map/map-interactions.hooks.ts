@@ -72,6 +72,7 @@ import {
 import {
   getAnalyticsEvent,
   getClickedCoordinatesParam,
+  getEventAnchoredToIcon,
   getNewClickedFeatures,
   getSliceInteractionEvent,
   getUpdatedClickedFeatures,
@@ -353,9 +354,13 @@ export const useClickedEventConnect = () => {
         return
       }
 
-      dispatch(setClickedEvent(event))
+      const anchoredEvent = getEventAnchoredToIcon(event)
+      dispatch(setClickedEvent(anchoredEvent))
       replaceQueryParams({
-        clickedCoordinates: getClickedCoordinatesParam(event.longitude, event.latitude),
+        clickedCoordinates: getClickedCoordinatesParam(
+          anchoredEvent.longitude,
+          anchoredEvent.latitude
+        ),
       })
 
       handleHeatmapInteraction(event)

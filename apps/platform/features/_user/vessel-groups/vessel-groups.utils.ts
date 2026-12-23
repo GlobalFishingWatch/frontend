@@ -143,6 +143,14 @@ export const getVesselGroupUniqVessels = (
   )
 }
 
+export const getVesselGroupVesselsWithRelated = (
+  vessels: VesselGroupVesselIdentity[]
+): VesselGroupVesselIdentity[] =>
+  vessels.flatMap((vessel) => {
+    const identities = getVesselGroupUniqVessels([vessel], { allIdentities: true })
+    return identities.length ? identities : vessel
+  })
+
 export const groupVesselGroupVessels = (
   vessels: VesselGroupVesselIdentity[],
   { property = 'ssvid' } = {} as { property: VesselPropertyApiSearch }

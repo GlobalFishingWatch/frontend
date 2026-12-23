@@ -3,10 +3,14 @@ import { DateTime } from 'luxon'
 import { max, mean, min } from 'simple-statistics'
 
 import { formatDateForInterval, getUTCDateTime } from '@globalfishingwatch/data-transforms'
-import type { FourwingsDeckSublayer, FourwingsLayerProps } from '@globalfishingwatch/deck-layers'
+import { GRID_AREA_BY_ZOOM_LEVEL } from '@globalfishingwatch/deck-layer-composer'
+import type {
+  FourwingsAggregationOperation,
+  FourwingsDeckSublayer,
+  FourwingsLayerProps,
+} from '@globalfishingwatch/deck-layers'
 import {
   aggregateCell,
-  FourwingsAggregationOperation,
   FourwingsLayer,
   getFourwingsChunk,
   getIntervalFrames,
@@ -209,6 +213,20 @@ export const getFourwingsTimeseries = ({ features, instance }: GetFourwingsTimes
   return fourwingsFeaturesToTimeseries(features, params)[0]
 }
 
+// Cells in each side of a tile, as in GRID_AREA_BY_ZOOM_LEVEL
+const CELLS_BY_TILE_SIDE = 112
+
+/**
+ * Nominal area in m² of a cell, the same the map legend shows. It comes from the cell and not from
+ * the zoom of the map, as the tiles stop at the max zoom of the dataset.
+ */
+const getCellArea = ({ coordinates }: FourwingsFeature) => {
+  const cellWidth = Math.abs(coordinates[2]! - coordinates[0]!)
+  const zoom = Math.round(Math.log2(360 / CELLS_BY_TILE_SIDE / cellWidth))
+  const maxZoom = GRID_AREA_BY_ZOOM_LEVEL.length - 1
+  return GRID_AREA_BY_ZOOM_LEVEL[Math.min(Math.max(zoom, 0), maxZoom)]!
+}
+
 export const getFourwingsTimeseriesStats = ({
   features,
   instance,
@@ -218,7 +236,6 @@ export const getFourwingsTimeseriesStats = ({
   const sublayer = (instance.props as FourwingsLayerProps).sublayers?.[0]
   const hasVisibleValuesFilter =
     sublayer?.minVisibleValue !== undefined || sublayer?.maxVisibleValue !== undefined
-  const showMinAndMax = instance.getAggregationOperation?.() === FourwingsAggregationOperation.Sum
   if (features?.[0]?.contained?.length > 0) {
     if ((instance as FourwingsLayer).props.static) {
       // The API already aggregated time away, so a static cell holds a single value
@@ -226,12 +243,18 @@ export const getFourwingsTimeseriesStats = ({
       const allValues = (features[0].contained as FourwingsFeature[])
         // Array.from: flatMap only flattens plain arrays, and the values are Float32Arrays
         .flatMap((f) => Array.from(f.properties?.values?.[0] ?? []))
-        .filter((value) => !hasVisibleValuesFilter || isSublayerValueVisible(value, sublayer))
+        .filter(
+          (value) =>
+            !Number.isNaN(value) &&
+            (!hasVisibleValuesFilter || isSublayerValueVisible(value, sublayer))
+        )
       if (allValues.length > 0) {
         return {
           type: 'fourwings' as const,
+          min: min(allValues),
+          max: max(allValues),
           mean: mean(allValues),
-          ...(showMinAndMax && { min: min(allValues), max: max(allValues) }),
+          cellArea: getCellArea(features[0].contained[0] as FourwingsFeature),
         }
       }
       return
@@ -275,6 +298,7 @@ export const getFourwingsTimeseriesStats = ({
         min: min(allValues),
         max: max(allValues),
         mean: mean(allValues),
+        cellArea: getCellArea(features[0].contained[0] as FourwingsFeature),
       }
     }
   }

@@ -10,12 +10,13 @@
   opacity: var(--opacity-secondary);
   transition: opacity 200ms ease-in;
   margin-left: auto;
-  display: none;
+  display: flex;
+  visibility: hidden;
 }
 
 .event.expanded .actions,
 .event:hover .actions {
-  display: flex;
+  visibility: visible;
 }
 
 .event:hover {

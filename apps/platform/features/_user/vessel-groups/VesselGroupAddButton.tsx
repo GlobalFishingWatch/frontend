@@ -19,7 +19,7 @@ import {
   useVesselGroupsModal,
   useVesselGroupsUpdate,
 } from './vessel-groups.hooks'
-import { parseVesselGroupVessels } from './vessel-groups.utils'
+import { getVesselGroupVesselsWithRelated, parseVesselGroupVessels } from './vessel-groups.utils'
 import VesselGroupListTooltip from './VesselGroupListTooltip'
 
 import styles from './VesselGroupListTooltip.module.css'
@@ -116,7 +116,7 @@ function VesselGroupAddButton(props: VesselGroupAddButtonProps) {
         if (resolvedVesselGroupVessels?.length) {
           const vesselGroup = await addVesselsToVesselGroup(
             vesselGroupId,
-            resolvedVesselGroupVessels
+            getVesselGroupVesselsWithRelated(resolvedVesselGroupVessels)
           )
           if (onAddToVesselGroup && vesselGroup) {
             onAddToVesselGroup(vesselGroup?.id, vesselGroup?.vessels?.length)

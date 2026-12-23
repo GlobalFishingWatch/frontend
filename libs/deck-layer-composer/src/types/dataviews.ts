@@ -20,7 +20,7 @@ export type FourwingsSublayerConfig = {
   maxVisibleValue?: DataviewConfig['maxVisibleValue']
   vesselGroups?: DataviewConfig['vessel-groups']
   /** Needed to update the layer when the vessel group is edited */
-  vesselGroupsLength?: number
+  vesselGroupsUpdatedAt?: string
   maxZoom?: number
 }
 

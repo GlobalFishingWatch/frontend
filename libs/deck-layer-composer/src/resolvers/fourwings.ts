@@ -89,7 +89,7 @@ export const resolveDeckFourwingsLayerProps: DeckResolverFunction<
       minVisibleValue: sublayer?.minVisibleValue,
       maxVisibleValue: sublayer?.maxVisibleValue,
       vesselGroups: sublayer?.vesselGroups,
-      vesselGroupsLength: sublayer?.vesselGroupsLength,
+      vesselGroupsUpdatedAt: sublayer?.vesselGroupsUpdatedAt,
       extentStart,
       extentEnd,
     }

@@ -45,9 +45,9 @@ const defaultProps: DefaultProps<FourwingsHeatmapStaticLayerProps> = {
 /**
  * A static dataset has no time dimension, so the tile is requested with `temporal-aggregation=true`
  */
-const STATIC_AVAILABLE_INTERVALS = ['YEAR'] as const
+const STATIC_AVAILABLE_INTERVALS = ['DAY'] as const
 const STATIC_START_TIME = 0
-const STATIC_END_TIME = Date.UTC(1971, 0, 1)
+const STATIC_END_TIME = Date.UTC(1970, 0, 2)
 export const STATIC_START_FRAME = 0
 export const STATIC_END_FRAME = 1
 

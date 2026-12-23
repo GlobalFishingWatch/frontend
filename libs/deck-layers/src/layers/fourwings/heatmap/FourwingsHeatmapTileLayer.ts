@@ -300,7 +300,6 @@ export class FourwingsHeatmapTileLayer extends FourwingsBaseTileLayer<
   }
 
   _onViewportLoad = (tiles: Tile2DHeader[]) => {
-    console.log('🚀 ~ tiles:', tiles)
     this.updateColorDomain()
     if (this.props.onViewportLoad) {
       this.props.onViewportLoad(tiles)

@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { getFourwingsCellTotals } from '@globalfishingwatch/deck-loaders'
 
+import { getCellLayerFrames } from '#layers/fourwings/fourwings-tile.utils'
+
+import { aggregateCell } from './fourwings-heatmap.utils'
 import { FourwingsHeatmapStaticLayer } from './FourwingsHeatmapStaticLayer'
 
 const colorObj = (v: number) => ({ r: v, g: v, b: v, a: 1 })
@@ -158,6 +161,15 @@ describe('FourwingsHeatmapStaticLayer', () => {
       expect(fits?.[0]?.extent).toEqual([1, 30])
       expect(layer.getColorScale().colorDomainFits).toBe(fits)
     })
+  })
+
+  it('gives its cells a window that holds their single value', () => {
+    const layer = makeLayer()
+    layer.context = { viewport: { zoom: 1 } } as any
+    const { props } = layer.renderLayers() as any
+    const { startFrame, endFrame } = getCellLayerFrames(props)!
+    const { properties } = staticFeature([3222])
+    expect(aggregateCell({ cell: properties, startFrame, endFrame })).toEqual([3222])
   })
 
   it('cacheHash tracks ramp dirtiness', () => {

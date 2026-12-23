@@ -4,6 +4,7 @@ import type {
   DeckLayerPickingObject,
   FourwingsClusterPickingObject,
 } from '@globalfishingwatch/deck-layers'
+import type { VesselDeckLayersEventData } from '@globalfishingwatch/deck-loaders'
 
 import { getContextValue } from 'features/_map/map/popups/map-popups.utils'
 import { TrackCategory } from 'features/app/analytics.hooks'
@@ -45,6 +46,28 @@ export const getClickedCoordinatesParam = (
   const round = (value: number) =>
     Math.round(value * CLICKED_COORDINATES_PRECISION) / CLICKED_COORDINATES_PRECISION
   return [round(longitude), round(latitude)]
+}
+
+/**
+ * Moves a clicked event to the position of its icon.
+ *
+ * Fixes the popup not restored from the url: icons have a fixed size in pixels, so the clicked point
+ * of an icon can be out of it once the zoom changes, and picking that point again found nothing.
+ * To reproduce: click near the edge of an event icon, zoom in and refresh the page.
+ */
+export const getEventAnchoredToIcon = (event: SliceInteractionEvent): SliceInteractionEvent => {
+  for (const feature of event.features || []) {
+    const coordinates =
+      feature.kind === 'vessel-event'
+        ? (feature as unknown as VesselDeckLayersEventData).coordinates
+        : feature.kind === 'fourwings-cluster'
+          ? feature.geometry?.coordinates
+          : undefined
+    if (coordinates) {
+      return { ...event, longitude: coordinates[0]!, latitude: coordinates[1]! }
+    }
+  }
+  return event
 }
 
 const getClickedFeatureKey = (feature: SliceExtendedFeature) =>
