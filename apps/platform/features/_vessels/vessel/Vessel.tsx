@@ -67,6 +67,7 @@ import { selectVesselId } from 'router/routes.selectors'
 import { AsyncReducerStatus } from 'utils/async-slice'
 
 import { useEventActivityToggle } from './activity/event/event-activity.hooks'
+import { useResetHighlightedEventsOnUnmount } from './activity/event/event-scroll.hooks'
 import VesselActivity from './activity/VesselActivity'
 import VesselIdentity from './identity/VesselIdentity'
 import type { VesselSection } from './vessel.types'
@@ -105,6 +106,7 @@ const Vessel = () => {
   const [expandedEventGroup] = useEventActivityToggle()
   const { dispatchClickedEvent, cancelPendingInteractionRequests } = useClickedEventConnect()
   useVesselFitBounds()
+  useResetHighlightedEventsOnUnmount()
   useUpdateVesselEventsVisibility()
   useSetVesselProfileEvents()
   useFetchDataviewResources(infoStatus === AsyncReducerStatus.Finished)

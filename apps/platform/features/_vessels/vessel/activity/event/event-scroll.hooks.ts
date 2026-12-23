@@ -3,12 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import type { GroupedVirtuosoHandle } from 'react-virtuoso'
 import { debounce } from 'es-toolkit'
-import { atom, useAtom, useAtomValue } from 'jotai'
+import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai'
 
 import type { EventType } from '@globalfishingwatch/api-types'
 
 import { getScrollElement } from 'features/_map/sidebar/sidebar.utils'
-import { setSelectedHighlightedEvent } from 'features/_map/timebar/timebar.slice'
+import {
+  setHighlightedEvents,
+  setSelectedHighlightedEvent,
+} from 'features/_map/timebar/timebar.slice'
 import { getEventBaseId } from 'features/_vessels/vessel/activity/event/event-activity.hooks'
 import type { ActivityEvent } from 'features/_vessels/vessel/activity/vessels-activity.selectors'
 import {
@@ -133,6 +136,20 @@ export function useVesselProfileScrollToEvent() {
   )
 
   return scrollToEventProfile
+}
+
+export function useResetHighlightedEventsOnUnmount() {
+  const dispatch = useAppDispatch()
+  const setVirtuosoScrollAtom = useSetAtom(virtuosoScrollAtom)
+
+  useEffect(
+    () => () => {
+      setVirtuosoScrollAtom((prev) => ({ ...prev, selectedEventId: undefined }))
+      dispatch(setSelectedHighlightedEvent(undefined))
+      dispatch(setHighlightedEvents(undefined))
+    },
+    [dispatch, setVirtuosoScrollAtom]
+  )
 }
 
 export function useEventsScroll(

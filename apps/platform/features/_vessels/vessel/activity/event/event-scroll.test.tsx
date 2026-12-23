@@ -8,8 +8,14 @@ import type { ApiEvent } from '@globalfishingwatch/api-types'
 import { EventTypes } from '@globalfishingwatch/api-types'
 
 import { SCROLL_CONTAINER_DOM_ID } from 'features/_map/sidebar/sidebar.utils'
+import {
+  selectHighlightedEvents,
+  setHighlightedEvents,
+  setSelectedHighlightedEvent,
+} from 'features/_map/timebar/timebar.slice'
 import ActivityByType from 'features/_vessels/vessel/activity/activity-by-type/ActivityByType'
 import ActivityByVoyage from 'features/_vessels/vessel/activity/activity-by-voyage/ActivityByVoyage'
+import { useResetHighlightedEventsOnUnmount } from 'features/_vessels/vessel/activity/event/event-scroll.hooks'
 import {
   setVesselEventId,
   setVesselEvents,
@@ -102,5 +108,23 @@ describe('scroll to the event of a vessel link', () => {
     await page.getByText(/^40 /).first().click()
     await wait(1500)
     expect(store.getState().vessel.voyage).toBeNull()
+  })
+})
+
+const ProfileWithReset = () => {
+  useResetHighlightedEventsOnUnmount()
+  return null
+}
+
+describe('close the vessel profile', () => {
+  it('clears the selected and hovered events', async () => {
+    const store = makeStore(defaultState)
+    const { unmount } = await renderComponent(<ProfileWithReset />, { store })
+    store.dispatch(setSelectedHighlightedEvent('event-1'))
+    store.dispatch(setHighlightedEvents(['event-2']))
+    expect(selectHighlightedEvents(store.getState())).toEqual(['event-1', 'event-2'])
+
+    await unmount()
+    expect(selectHighlightedEvents(store.getState())).toEqual([])
   })
 })
