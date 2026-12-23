@@ -5,10 +5,15 @@ import { defaultState } from 'test/utils/store'
 import { describe, expect, it } from 'vitest'
 
 import { selectTimeRange } from 'features/_map/workspace/selectors/app.timebar.selectors'
+import i18n from 'features/i18n/i18n'
+import { DEFAULT_NAMESPACE } from 'features/i18n/i18n.config'
 import { makeStore } from 'store'
 import type { QueryParams } from 'types'
 
+import sourceTranslations from '../../public/locales/source/translations.json'
+
 const TIME_RANGE_FIX = 'url-time-range-fix'
+const TIME_RANGE_ADJUSTED = 'url-time-range-adjusted'
 
 const makeStoreWithQuery = (query: QueryParams) =>
   makeStore({
@@ -54,15 +59,43 @@ describe('Workspace links with problems', () => {
     await expect.element(getByTestId('activity-add-layer-button')).toBeVisible()
   })
 
-  it('does not block dates that only need aligning', async () => {
+  it('explains dates aligned to full months without blocking', async () => {
+    // The dates are placed by the text itself, and en only has it after the Crowdin sync
+    await i18n.loadNamespaces(DEFAULT_NAMESPACE)
+    const { linkDatesAdjusted } = sourceTranslations.workspace
+    i18n.addResource('en', DEFAULT_NAMESPACE, 'workspace.linkDatesAdjusted', linkDatesAdjusted)
     const store = makeStoreWithQuery({
       start: '2025-01-15T00:00:00.000Z',
       end: '2025-07-15T00:00:00.000Z',
     })
-    const { getByTestId } = await render({ store })
+    const { getByTestId, getByRole } = await render({ store })
+    const adjusted = getByTestId(TIME_RANGE_ADJUSTED)
 
     await expect.element(getByTestId('activity-add-layer-button')).toBeVisible()
     await expect.element(getByTestId(TIME_RANGE_FIX)).not.toBeInTheDocument()
+    await expect
+      .element(adjusted.getByText(/We adjusted from: Jan 15, 2025 - Jul 15, 2025\s*to: Jan 2025/))
+      .toBeVisible()
+    expect(adjusted.element().querySelector('br')).not.toBeNull()
+    // The toast stays once the url has the adjusted dates
+    await expect
+      .poll(() => selectTimeRange(store.getState()))
+      .toEqual({ start: '2025-01-01T00:00:00.000Z', end: '2025-07-01T00:00:00.000Z' })
+    await expect.element(adjusted).toBeVisible()
+
+    await getByRole('button', { name: 'close', exact: true }).click()
+    await expect.element(adjusted).not.toBeInTheDocument()
+  })
+
+  it('does not explain dates that are already in full months', async () => {
+    const store = makeStoreWithQuery({
+      start: '2025-01-01T00:00:00.000Z',
+      end: '2025-07-01T00:00:00.000Z',
+    })
+    const { getByTestId } = await render({ store })
+
+    await expect.element(getByTestId('timebar-wrapper')).toBeVisible()
+    await expect.element(getByTestId(TIME_RANGE_ADJUSTED)).not.toBeInTheDocument()
   })
 
   it('lets the user ignore broken annotations and rulers', async () => {

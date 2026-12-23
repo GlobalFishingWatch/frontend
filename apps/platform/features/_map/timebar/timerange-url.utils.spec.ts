@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { alignTimeRange, getUrlTimeRangeFix, parseUrlTimeRange } from './timerange-url.utils'
+import {
+  alignTimeRange,
+  getUrlTimeRangeAdjustment,
+  getUrlTimeRangeFix,
+  parseUrlTimeRange,
+} from './timerange-url.utils'
 
 const range = (start: string, end: string) => ({
   start: `${start}T00:00:00.000Z`,
@@ -77,5 +82,29 @@ describe('getUrlTimeRangeFix', () => {
     const fix = getFix(range('1990-01-01', '2025-01-01'), available)
     expect(fix).toEqual(range('2010-01-01', '2025-01-01'))
     expect(getFix(fix!, available)).toBeNull()
+  })
+})
+
+describe('getUrlTimeRangeAdjustment', () => {
+  it.each([
+    ['MONTH', ['2026-06-23', '2026-12-23'], ['2026-07-01', '2027-01-01']],
+    ['YEAR', ['2020-03-10', '2024-08-20'], ['2020-01-01', '2025-01-01']],
+  ])('explains ranges aligned to a full %s', (interval, requested, adjusted) => {
+    const [start, end] = requested
+    expect(getUrlTimeRangeAdjustment(start, end)).toEqual({
+      interval,
+      requested: range(start, end),
+      adjusted: range(adjusted[0], adjusted[1]),
+    })
+  })
+
+  it.each([
+    ['short enough for days', '2025-09-23', '2025-12-23'],
+    ['already in full months', '2025-01-01', '2025-07-01'],
+    ['ending in the last millisecond of a month', '2025-01-01', '2025-06-30T23:59:59.999Z'],
+    ['reversed', '2025-07-15', '2025-01-15'],
+    ['unreadable', 'foo', '2025-01-15'],
+  ])('ignores ranges %s', (_, start, end) => {
+    expect(getUrlTimeRangeAdjustment(start, end)).toBeNull()
   })
 })

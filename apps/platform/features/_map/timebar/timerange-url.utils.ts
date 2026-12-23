@@ -1,4 +1,5 @@
 import { getUTCDate, stickToClosestInterval } from '@globalfishingwatch/data-transforms/dates'
+import { getFourwingsInterval } from '@globalfishingwatch/deck-loaders/fourwings/helpers'
 
 import type { TimeRange } from './timebar.slice'
 
@@ -53,8 +54,8 @@ type UrlTimeRangeFixParams = {
 
 /**
  * The range to use instead of the one in the link, or null when the link is fine.
- * Dates that only need aligning to the 4wings interval are fine: the map aligns them itself, and the
- * reason would be hard to explain to the user.
+ * Dates that only need aligning to the 4wings interval are fine: the map aligns them itself, and
+ * getUrlTimeRangeAdjustment tells the user.
  */
 export const getUrlTimeRangeFix = ({
   start,
@@ -72,4 +73,32 @@ export const getUrlTimeRangeFix = ({
   const aligned = alignTimeRange(timerange)
   const fix = clampTimeRange(aligned, available) || alignTimeRange(fallback)
   return !isReversed(timerange) && isSameTimeRange(fix, aligned) ? null : fix
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export type UrlTimeRangeAdjustment = {
+  interval: 'MONTH' | 'YEAR'
+  requested: TimeRange
+  adjusted: TimeRange
+}
+
+/** How the map aligns a long range to full months or years, or null when no day changes */
+export const getUrlTimeRangeAdjustment = (
+  start: unknown,
+  end: unknown
+): UrlTimeRangeAdjustment | null => {
+  const requested = parseUrlTimeRange(start, end)
+  if (!requested || isReversed(requested)) {
+    return null
+  }
+  const interval = getFourwingsInterval(requested.start, requested.end)
+  if (interval !== 'MONTH' && interval !== 'YEAR') {
+    return null
+  }
+  const adjusted = alignTimeRange(requested)
+  const isDayChanged = (['start', 'end'] as const).some(
+    (key) => Math.abs(Date.parse(adjusted[key]) - Date.parse(requested[key])) >= DAY_MS
+  )
+  return isDayChanged ? { interval, requested, adjusted } : null
 }
