@@ -21,6 +21,7 @@ import {
 import { isPrivateWorkspaceNotAllowed } from 'features/_map/workspace/workspace.utils'
 import { useMigrateWorkspaceToast } from 'features/_map/workspace/workspace-migration.hooks'
 import { useReadOnlyWorkspaceToast } from 'features/_map/workspace/workspace-read-only.hooks'
+import { useUrlTimeRangeAdjustedToast } from 'features/_map/workspace/workspace-time-range.hooks'
 import { selectUrlTimeRangeFix } from 'features/_map/workspace/workspace-time-range.selectors'
 import WorkspaceError from 'features/_map/workspace/WorkspaceError'
 import WorkspaceLinkError from 'features/_map/workspace/WorkspaceLinkError'
@@ -53,6 +54,7 @@ function Workspace() {
   useUserExpiredToast()
   useMigrateWorkspaceToast()
   useReadOnlyWorkspaceToast()
+  useUrlTimeRangeAdjustedToast()
   const dispatch = useAppDispatch()
   const { replaceQueryParams } = useReplaceQueryParams()
   const isWorkspacePasswordRequired = useSelector(selectIsWorkspacePasswordRequired)

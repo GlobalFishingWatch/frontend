@@ -56,6 +56,12 @@
   opacity: var(--opacity-secondary);
 }
 
+.timeRangeToast {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-S);
+}
+
 .linkErrorActions {
   display: flex;
   flex-direction: column;
