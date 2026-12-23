@@ -89,6 +89,7 @@ type NonPersistedWorkspaceStateKey =
   | 'timebarSelectedVGId'
   | 'vesselsColorBy'
   | 'skipColorDomainSampling'
+  | 'urlIssues'
 
 const selectWorkspaceReportState = createSelector(
   [

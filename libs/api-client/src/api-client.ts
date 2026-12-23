@@ -72,12 +72,25 @@ export type FetchOptions<T = unknown> = Partial<Omit<RequestInit, 'body' | 'head
   version?: ApiVersion
 }
 
+/** Merges header inits in order, a later one wins on a name in any case. Names come out lowercase */
+function mergeHeaders(...inits: (HeadersInit | false | '' | undefined)[]): Record<string, string> {
+  const merged: Record<string, string> = {}
+  inits.forEach(
+    (init) =>
+      init &&
+      new Headers(init).forEach((value, name) => {
+        merged[name] = value
+      })
+  )
+  return merged
+}
+
 type InternalFetchOptions<Body = unknown> = {
   url: string
-  options?: FetchOptions<Body> & { skipAuthRefresh?: boolean }
+  // captchaRequired: with no captcha token (the container went away mid-solve) nothing is sent
+  options?: FetchOptions<Body> & { skipAuthRefresh?: boolean; captchaRequired?: boolean }
   refreshRetries?: number
   waitLogin?: boolean
-  rateLimitRetried?: boolean
 }
 
 // Gets the captcha token for the protected refresh route, undefined without a captcha container
@@ -95,6 +108,10 @@ export type CaptchaChallengeState = {
 export type RateLimitChallengeState = 'idle' | 'resetting' | 'failed' | 'cancelled'
 
 export const IDLE_CAPTCHA_CHALLENGE: CaptchaChallengeState = { status: 'idle' }
+
+// A 204 or an empty body is no content: undefined. Any other body that is not JSON rejects
+const parseJSONBody = (res: Response) =>
+  res.text().then((text) => (text ? JSON.parse(text) : undefined))
 
 // Abort reasons that keep the request going: the widget restarts in the new container, or the
 // request is sent without a token once there is no container left
@@ -446,7 +463,7 @@ export class GFW_API_CLASS {
     this.setRateLimitChallengeState('resetting')
     this.rateLimitChallengeAttempt = (async () => {
       try {
-        const url = this.generateUrl(`/${VISUALIZE_LIMIT_RESET_PATH}`, { absolute: true })
+        const url = this.generateUrl(`/${VISUALIZE_LIMIT_RESET_PATH}`)
         this.debugRateLimit('reset request sent', { url, dataset })
         // json, not default: the parsed error message tells a rejected captcha from a session 401
         await this._internalFetch({
@@ -455,11 +472,13 @@ export class GFW_API_CLASS {
             method: 'POST',
             body: { dataset },
             captcha: CAPTCHA_ACTIONS.visualizeLimitReset,
+            // Never sent without a token: it would only get a 401
+            captchaRequired: true,
           },
         })
         if (isStale()) return
         this.debugRateLimit('reset succeeded', { dataset })
-        this.rateLimitResets.get(dataset)?.resolve()
+        this.rateLimitResets.get(dataset)!.resolve()
         this.rateLimitResets.delete(dataset)
         this.rateLimitedDatasets.delete(dataset)
         if (!this.rateLimitResets.size) this.setRateLimitChallengeState('idle')
@@ -494,10 +513,8 @@ export class GFW_API_CLASS {
   }
 
   retryRateLimitChallenge = () => {
-    if (this.rateLimitChallengeState === 'failed' && this.captchaContainer) {
-      this.debugRateLimit('challenge retried by the user')
-      this.runRateLimitChallengeAttempt()
-    }
+    this.debugRateLimit('challenge retried by the user')
+    this.runRateLimitChallengeAttempt()
   }
 
   /** Gives up after a failure: parked requests reject with their original 429 */
@@ -536,7 +553,7 @@ export class GFW_API_CLASS {
       challenge,
       new Promise<never>((_, reject) => {
         if (signal.aborted) reject(signal.reason)
-        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+        signal.addEventListener('abort', () => reject(signal.reason))
       }),
     ])
   }
@@ -582,18 +599,17 @@ export class GFW_API_CLASS {
     }
   }
 
-  private getStoredLocale(): string {
-    return safeLocalStorage.get('i18nextLng') || 'en'
+  /** An auth page URL under `/v3/auth`; `locale` falls back to the stored language, then `en` */
+  private getAuthUrl(path: string, { locale, ...params }: Record<string, string>) {
+    const query = new URLSearchParams({
+      ...params,
+      locale: locale || safeLocalStorage.get('i18nextLng') || 'en',
+    })
+    return this.generateUrl(`/${API_VERSION}/${AUTH_PATH}${path}?${query}`, { absolute: true })
   }
 
   getRegisterUrl(callbackUrl: string, { client = 'gfw', locale = '' } = {}) {
-    const resolvedLocale = locale || this.getStoredLocale()
-    return this.generateUrl(
-      `/${API_VERSION}/${AUTH_PATH}/${REGISTER_PATH}?client=${client}&callback=${encodeURIComponent(
-        callbackUrl
-      )}&locale=${resolvedLocale}`,
-      { absolute: true }
-    )
+    return this.getAuthUrl(`/${REGISTER_PATH}`, { client, locale, callback: callbackUrl })
   }
 
   getLoginUrl(
@@ -604,13 +620,12 @@ export class GFW_API_CLASS {
       hideHeader?: boolean
     }
   ) {
-    const params = new URLSearchParams({
+    return this.getAuthUrl('', {
       client,
-      locale: locale || this.getStoredLocale(),
+      locale,
       callback: callbackUrl,
       ...(hideHeader && { hideHeader: 'true' }),
     })
-    return this.generateUrl(`/${API_VERSION}/${AUTH_PATH}?${params.toString()}`, { absolute: true })
   }
 
   getSettingsUrl(
@@ -620,14 +635,7 @@ export class GFW_API_CLASS {
       locale?: string
     }
   ) {
-    const params = new URLSearchParams({
-      client,
-      locale: locale || this.getStoredLocale(),
-      callback: callbackUrl,
-    })
-    return this.generateUrl(`/${API_VERSION}/${AUTH_PATH}/${SETTINGS_PATH}?${params.toString()}`, {
-      absolute: true,
-    })
+    return this.getAuthUrl(`/${SETTINGS_PATH}`, { client, locale, callback: callbackUrl })
   }
 
   getLogoutSessionUrl(
@@ -636,14 +644,7 @@ export class GFW_API_CLASS {
       locale?: string
     }
   ) {
-    const params = new URLSearchParams({
-      client,
-      locale: locale || this.getStoredLocale(),
-    })
-    return this.generateUrl(
-      `/${API_VERSION}/${AUTH_PATH}/${LOGOUT_SESSION_PATH}?${params.toString()}`,
-      { absolute: true }
-    )
+    return this.getAuthUrl(`/${LOGOUT_SESSION_PATH}`, { client, locale })
   }
 
   getConfig() {
@@ -675,7 +676,7 @@ export class GFW_API_CLASS {
       this.debugAuth('reloadTokens', { hasRefreshToken: Boolean(refreshToken) })
     }
     return fetch(this.generateUrl(`/${AUTH_PATH}/tokens/reload`, { absolute: true }), {
-      headers: { ...headers, 'refresh-token': refreshToken },
+      headers: mergeHeaders(headers, { 'refresh-token': refreshToken }),
     })
       .then(processStatus)
       .then(parseJSON)
@@ -686,7 +687,7 @@ export class GFW_API_CLASS {
       this.debugAuth('revokeRefreshToken', { hasRefreshToken: Boolean(refreshToken) })
     }
     return fetch(this.generateUrl(`/${AUTH_PATH}/logout`, { absolute: true }), {
-      headers: { ...headers, 'refresh-token': refreshToken },
+      headers: mergeHeaders(headers, { 'refresh-token': refreshToken }),
     }).then(processStatus)
   }
 
@@ -710,9 +711,11 @@ export class GFW_API_CLASS {
       if (!isCaptchaError(e) && isTransientError(e) && reloadRetries < this.maxReloadRetries) {
         this.debugAuth(`Transient reload failure, retry attempt ${reloadRetries + 1}`)
         await new Promise((resolve) => setTimeout(resolve, 500 * (reloadRetries + 1)))
+        const captchaToken = await this.getCaptchaToken(CAPTCHA_ACTIONS.refreshToken)
+        // Another tab may have rotated the refresh token meanwhile, never replay the stale one
         return this.reloadAPIToken(
-          refreshToken,
-          await this.getCaptchaToken(CAPTCHA_ACTIONS.refreshToken),
+          this.refreshToken || refreshToken,
+          captchaToken,
           reloadRetries + 1
         )
       }
@@ -758,12 +761,10 @@ export class GFW_API_CLASS {
     })
   }
 
+  // Without a strategy, or when it fails, refresh anyway
   private async hasRefreshToken() {
-    if (!this.hasRefreshTokenStrategy) {
-      return true
-    }
     try {
-      return await this.hasRefreshTokenStrategy()
+      return (await this.hasRefreshTokenStrategy?.()) ?? true
     } catch (e) {
       this.debugAuthWarn('hasRefreshTokenStrategy failed, refreshing anyway', e)
       return true
@@ -829,13 +830,8 @@ export class GFW_API_CLASS {
     if (isUrlAbsolute(url)) {
       return url
     }
-    if (url.startsWith(`/${API_VERSION}/`)) {
-      return absolute ? `${this.baseUrl}${url}` : url
-    }
-    const apiVersion = version ?? this.apiVersion
-    const prefix = apiVersion ? `/${apiVersion}` : ''
-
-    return absolute ? `${this.baseUrl}${prefix}${url}` : `${prefix}${url}`
+    const path = url.startsWith(`/${API_VERSION}/`) || !version ? url : `/${version}${url}`
+    return absolute ? `${this.baseUrl}${path}` : path
   }
 
   fetch<Response, Body = unknown>(url: string, options: FetchOptions<Body> = {}) {
@@ -868,12 +864,7 @@ export class GFW_API_CLASS {
   private async _internalFetch<
     T = Record<string, unknown> | Blob | ArrayBuffer | Response,
     Body = unknown,
-  >({
-    url,
-    options = {},
-    refreshRetries = 0,
-    waitLogin = true,
-  }: InternalFetchOptions<Body>): Promise<T> {
+  >({ url, options = {}, waitLogin = true }: InternalFetchOptions<Body>): Promise<T> {
     if (this.logging && waitLogin && options.token == null) {
       this.debugAuth('waiting for login before fetch', { url })
       try {
@@ -884,7 +875,7 @@ export class GFW_API_CLASS {
       }
     }
     try {
-      return await this._fetchAttempt<T, Body>({ url, options, refreshRetries, waitLogin })
+      return await this._fetchAttempt<T, Body>({ url, options })
     } catch (e: any) {
       if (this.isDebugging('request')) {
         this.debugWarn(`GFWAPI: Error fetching ${url}`, e)
@@ -897,8 +888,6 @@ export class GFW_API_CLASS {
     url,
     options = {},
     refreshRetries = 0,
-    waitLogin = true,
-    rateLimitRetried = false,
   }: InternalFetchOptions<Body>): Promise<T> {
     const {
       method = 'GET',
@@ -912,30 +901,33 @@ export class GFW_API_CLASS {
       skipAuthRefresh = false,
       token,
       captcha,
+      captchaRequired,
     } = options
     try {
       const captchaToken = captcha ? await this.getCaptchaToken(captcha, signal) : undefined
+      if (captchaRequired && !captchaToken) throw new Error('GFWAPI: no captcha token')
       if (this.isDebugging('request')) {
         logDebugUrl('GFWAPI: Fetching URL: ', url)
         if (token != null) {
           this.debugLog('GFWAPI: stateless fetch (per-request token, no refresh/retry)')
         }
       }
-      const finalHeaders = {
-        ...this.defaultHeaders,
-        ...(typeof headers === 'function' ? headers() : headers),
-        ...(requestType === 'json' && { 'Content-Type': 'application/json' }),
-        ...(local && {
+      // The request's headers win over the defaults and Content-Type, the client's own win over all
+      const finalHeaders = mergeHeaders(
+        this.defaultHeaders,
+        requestType === 'json' && { 'Content-Type': 'application/json' },
+        typeof headers === 'function' ? headers() : headers,
+        local && {
           'x-gateway-url': API_GATEWAY,
           user: JSON.stringify({
             id: getEnv('VITE_LOCAL_API_USER_ID'),
             type: getEnv('VITE_LOCAL_API_USER_TYPE'),
             email: getEnv('VITE_LOCAL_API_USER_EMAIL'),
           }),
-        }),
-        ...(captchaToken && { [CAPTCHA_HEADER]: captchaToken }),
-        Authorization: `Bearer ${token ?? this.token}`,
-      }
+        },
+        captchaToken && { [CAPTCHA_HEADER]: captchaToken },
+        { Authorization: `Bearer ${token ?? this.token}` }
+      )
       const fetchUrl = isUrlAbsolute(url) ? url : this.baseUrl + url
       const data = await fetch(fetchUrl, {
         method,
@@ -955,19 +947,9 @@ export class GFW_API_CLASS {
             case 'default':
               return res
             case 'json':
-              return parseJSON(res).catch(() => {
-                // When an error occurs while parsing and
-                // http response is no content, returns an
-                // empty response instead of an raising error
-                if (res.status === 204) return
-              })
+              return parseJSONBody(res)
             case 'withHeaders':
-              return parseJSON(res)
-                .catch((e) => {
-                  if (res.status === 204) return
-                  throw e
-                })
-                .then((data) => ({ data, headers: res.headers }))
+              return parseJSONBody(res).then((data) => ({ data, headers: res.headers }))
             case 'blob':
               return res.blob()
             case 'text':
@@ -994,21 +976,23 @@ export class GFW_API_CLASS {
         : undefined
       const rateLimited = getIsRateLimitExceeded(e) && !!rateLimitDataset
       if (rateLimited) this.rateLimitedDatasets.add(rateLimitDataset)
-      if (rateLimited && !rateLimitRetried && this.captchaContainer) {
+      // The parked retry spends the request's one retry: at most 2 data calls per request
+      if (rateLimited && refreshRetries < this.maxRefreshRetries && this.captchaContainer) {
         this.debugRateLimit('429: request parked until the challenge resets the limit', {
           url: getRateLimitLogUrl(url),
           dataset: rateLimitDataset,
         })
         try {
-          await this.waitForRateLimitChallenge(rateLimitDataset, options.signal)
+          await this.waitForRateLimitChallenge(rateLimitDataset, signal)
         } catch (challengeError: any) {
           this.debugRateLimit(
-            options.signal?.aborted
+            signal?.aborted
               ? '429: parked request aborted'
               : '429: challenge failed, rejecting with the original 429',
             { url: getRateLimitLogUrl(url), error: challengeError?.message }
           )
-          throw e
+          // An abort is the caller's, it rejects with its reason like any aborted request
+          throw signal?.aborted ? signal.reason : e
         }
         this.debugRateLimit('429: limit reset, retrying parked request', {
           url: getRateLimitLogUrl(url),
@@ -1016,9 +1000,7 @@ export class GFW_API_CLASS {
         return this._fetchAttempt<T, Body>({
           url,
           options,
-          refreshRetries,
-          waitLogin,
-          rateLimitRetried: true,
+          refreshRetries: refreshRetries + 1,
         })
       }
       // Its 401 is about the captcha, refreshing the session would not help
@@ -1027,7 +1009,7 @@ export class GFW_API_CLASS {
         throw e
       }
       // 401 = not authenticated, 403 = not authorized => try to refresh the token.
-      if (refreshRetries > this.maxRefreshRetries) {
+      if (refreshRetries >= this.maxRefreshRetries) {
         this.debugLog(`GFWAPI: retry attempts exceeded for ${url}`)
         this.debugWarn(`GFWAPI: Error fetching ${url}`, e)
         throw e
@@ -1071,7 +1053,8 @@ export class GFW_API_CLASS {
         }
       }
       // No 5xx retry on captcha protected requests, each one would solve another widget
-      if (!stateless && ((authError && !skipAuthRefresh) || (e.status >= 500 && !captcha))) {
+      // An abort may reject with any reason, null included
+      if (!stateless && ((authError && !skipAuthRefresh) || (e?.status >= 500 && !captcha))) {
         this.debugLog(`GFWAPI: retrying fetch (attempt ${refreshRetries + 1})`, {
           url,
           reason: authError ? 'auth' : '5xx',
@@ -1081,7 +1064,6 @@ export class GFW_API_CLASS {
           url,
           options,
           refreshRetries: refreshRetries + 1,
-          waitLogin,
         })
       }
       throw e

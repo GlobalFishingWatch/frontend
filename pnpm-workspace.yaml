@@ -63,3 +63,5 @@ patchedDependencies:
 
 minimumReleaseAgeExclude:
   - i18next-cli@1.82.2
+  - '@tanstack/eslint-plugin-oracles@0.0.2'
+  - '@tanstack/oracles@0.0.8'

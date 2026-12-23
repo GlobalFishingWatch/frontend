@@ -9,43 +9,39 @@ import type { UrlDataviewInstance } from './types'
 import { PRIVATE_GROUP_DATASET_CODE } from './user-groups'
 
 export const removeDatasetVersion = (datasetId: string) => {
-  return datasetId ? datasetId?.split(':')[0] : ''
+  return datasetId ? datasetId.split(':')[0] : ''
 }
 
 export const getDatasetVersion = (datasetId: string) => {
-  return datasetId ? datasetId?.split(':')[1] : ''
+  return datasetId ? datasetId.split(':')[1] : ''
 }
 
+// A version is v?N(.N)*: Number() would also read '', ' ', '0x10' or '1e3' as numbers
+const DATASET_VERSION_REGEX = /^v?(\d+(?:\.\d+)*)$/
 const parseDatasetVersion = (datasetId: string) =>
-  getDatasetVersion(datasetId)?.replace(/^v/, '').split('.').map(Number) ?? []
+  DATASET_VERSION_REGEX.exec(getDatasetVersion(datasetId) ?? '')?.[1]
+    .split('.')
+    .map(Number)
 
 /**
  * the API reports pre-released datasets as deprecated by the current latest version
  */
 export const getIsDatasetVersionDowngrade = (deprecatedId: string, latestId: string) => {
-  if (!deprecatedId || !latestId) {
-    return false
-  }
   if (removeDatasetVersion(deprecatedId) !== removeDatasetVersion(latestId)) {
     return false
   }
   const deprecatedVersion = parseDatasetVersion(deprecatedId)
   const latestVersion = parseDatasetVersion(latestId)
-  if (
-    !deprecatedVersion.length ||
-    !latestVersion.length ||
-    deprecatedVersion.some(isNaN) ||
-    latestVersion.some(isNaN)
-  ) {
+  if (!deprecatedVersion || !latestVersion) {
     return false
   }
-  for (let i = 0; i < Math.max(deprecatedVersion.length, latestVersion.length); i++) {
-    const diff = (deprecatedVersion[i] ?? 0) - (latestVersion[i] ?? 0)
-    if (diff) {
-      return diff > 0
-    }
-  }
-  return false
+  // The first part that differs decides; a missing part counts as 0
+  const length = Math.max(deprecatedVersion.length, latestVersion.length)
+  const diff =
+    Array.from({ length }, (_, i) => (deprecatedVersion[i] ?? 0) - (latestVersion[i] ?? 0)).find(
+      Boolean
+    ) ?? 0
+  return diff > 0
 }
 
 export const isPrivateDatasetId = (datasetId = '') =>
@@ -96,10 +92,10 @@ export const getDatasetsExtent = <Format = 'string' | 'number'>(
   { format }: { format: 'isoString' | 'timestamp' } = { format: 'isoString' }
 ) => {
   const startRanges = datasets?.flatMap((d) =>
-    d?.startDate ? DateTime.fromISO(d.startDate, { zone: 'utc' }).toMillis() : []
+    d.startDate ? DateTime.fromISO(d.startDate, { zone: 'utc' }).toMillis() : []
   )
   const endRanges = datasets?.flatMap((d) =>
-    d?.endDate ? DateTime.fromISO(d.endDate, { zone: 'utc' }).plus({ day: 1 }).toMillis() : []
+    d.endDate ? DateTime.fromISO(d.endDate, { zone: 'utc' }).plus({ day: 1 }).toMillis() : []
   )
   const extentStartDate = startRanges?.length
     ? DateTime.fromMillis(Math.min(...startRanges), { zone: 'utc' })
@@ -122,18 +118,11 @@ export const getDatasetsLatestEndDate = (
   datasets: Dataset[],
   datasetCategory?: DatasetCategory
 ): string | undefined => {
-  const datasetsWithEndDate = datasets.filter((dataset) => dataset.endDate)
-  if (!datasetsWithEndDate.length) {
-    return undefined
-  }
-  const latestDate = datasetsWithEndDate.reduce((acc, dataset) => {
-    const endDate = dataset.endDate as string
-    if (datasetCategory && dataset.category !== datasetCategory) {
-      return acc
-    }
-    return endDate > acc ? endDate : acc
-  }, datasetsWithEndDate?.[0].endDate || '')
-  return latestDate
+  const endDates = datasets.flatMap(({ endDate, category }) =>
+    endDate && (!datasetCategory || category === datasetCategory) ? [endDate] : []
+  )
+  // ISO strings of one shape sort as their dates
+  return endDates.sort()[endDates.length - 1]
 }
 
 type RelatedDatasetByTypeParams = {
@@ -141,39 +130,28 @@ type RelatedDatasetByTypeParams = {
   vesselType?: VesselType
 }
 
-export const getRelatedDatasetByType = (
-  dataset?: Dataset,
-  datasetType?: DatasetTypes,
-  { fullDatasetAllowed = false } = {} as RelatedDatasetByTypeParams
-) => {
-  if (fullDatasetAllowed) {
-    const fullDataset = dataset?.relatedDatasets?.find(
-      (relatedDataset) =>
-        relatedDataset.type === datasetType && relatedDataset.id.startsWith(DATASET_FULL_PREFIX)
-    )
-    if (fullDataset) {
-      return fullDataset
-    }
-  }
-  return dataset?.relatedDatasets?.find((relatedDataset) => relatedDataset.type === datasetType)
-}
+// Full datasets are `full-…`: a bare startsWith('full') would also take `fullness-…`
+const isFullDataset = (id: string) => id.startsWith(`${DATASET_FULL_PREFIX}-`)
 
 export const getRelatedDatasetsByType = (
   dataset?: Dataset,
   datasetType?: DatasetTypes,
   fullDatasetAllowed = false
 ) => {
-  if (fullDatasetAllowed) {
-    const fullDataset = dataset?.relatedDatasets?.filter(
-      (relatedDataset) =>
-        relatedDataset.type === datasetType && relatedDataset.id.startsWith(DATASET_FULL_PREFIX)
-    )
-    if (fullDataset && fullDataset.length > 0) {
-      return fullDataset
-    }
-  }
-  return dataset?.relatedDatasets?.filter((relatedDataset) => relatedDataset.type === datasetType)
+  const ofType = dataset?.relatedDatasets?.filter(
+    (relatedDataset) => relatedDataset.type === datasetType
+  )
+  const fullDatasets = fullDatasetAllowed
+    ? ofType?.filter((relatedDataset) => isFullDataset(relatedDataset.id))
+    : undefined
+  return fullDatasets?.length ? fullDatasets : ofType
 }
+
+export const getRelatedDatasetByType = (
+  dataset?: Dataset,
+  datasetType?: DatasetTypes,
+  { fullDatasetAllowed = false } = {} as RelatedDatasetByTypeParams
+) => getRelatedDatasetsByType(dataset, datasetType, fullDatasetAllowed)?.[0]
 
 export const VMS_DATASET_ID = 'VMS'
 export const getIsVMSDataset = (datasetId: string): boolean => {

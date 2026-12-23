@@ -21,7 +21,6 @@ export type ParseFourwingsOptions = {
   cols: number[]
   rows: number[]
   tile?: TileLoadProps
-  bufferedStartDate: number
   interval: FourwingsInterval
   /** `temporal-aggregation=true` tiles hold one `(cellNum, value)` pair per cell, no frames */
   temporalAggregation?: boolean
@@ -36,7 +35,7 @@ export type ParseFourwingsOptions = {
 
 export type ParseFourwingsClustersOptions = Omit<
   ParseFourwingsOptions,
-  'aggregationOperation' | 'sublayers' | 'bufferedStartDate' | 'buffersLength'
+  'aggregationOperation' | 'sublayers' | 'buffersLength'
 > & {
   temporalAggregation?: boolean
 }
@@ -62,7 +61,7 @@ export type FourwingsVectorsLoaderOptions = StrictLoaderOptions & {
 export type FourwingsFeatureValues = Float32Array[]
 /**
  * A cell's values plus their running totals, all indexed by sublayer and frame (relative to
- * `startOffsets[sublayer]`). Running totals are `values[s].length + 1` long, so the window
+ * `startOffsets[sublayer]`, an absolute frame). Running totals are `values[s].length + 1` long, so the window
  * `[from, to)` is `sums[s][to] - sums[s][from]`. Built by the parser through
  * `fillFourwingsRunningTotals`; views share a few ArrayBuffers per tile.
  */
@@ -77,13 +76,12 @@ export type FourwingsCellTotals = {
 }
 export type FourwingsFeatureProperties = FourwingsCellTotals & {
   id?: string
+  /**
+   * Absolute frame (since the epoch, in the tile's interval) of each sublayer's first value: no
+   * per-chunk base, so a cell reads the same whatever chunk its tile was requested for. Value `i`
+   * is at `getFourwingsValueTimestamp(interval, startOffsets[s], i)`. 0 with temporal aggregation
+   */
   startOffsets: number[]
-  // Deprecated: dates are no longer stored. Use getFourwingsSublayerStartFrame and
-  // getFourwingsValueTimestamp from ../helpers/timestamps instead.
-  // dates?: FourwingsFeatureValues
-  // Absolute interval frame of the tile's buffered start; combined with startOffsets
-  // to derive each value's timestamp via getFourwingsValueTimestamp.
-  tileStartFrame?: number
   cellId: number
   cellNum: number
   col: number

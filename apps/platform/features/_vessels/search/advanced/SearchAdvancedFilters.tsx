@@ -9,7 +9,7 @@ import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import type { SelectOption } from '@globalfishingwatch/ui-components'
 import { InputDate, MultiSelect, Select, Spinner } from '@globalfishingwatch/ui-components'
 
-import { AVAILABLE_END, AVAILABLE_START } from 'data/map/config'
+import { AVAILABLE_START, LAST_DATA_UPDATE } from 'data/map/config'
 import DatasetLabel from 'features/_map/datasets/DatasetLabel'
 import { selectDatasetsStatus } from 'features/_map/datasets/datasets.slice'
 import { getActiveDatasetsInDataview, getDatasetLabel } from 'features/_map/datasets/datasets.utils'
@@ -299,7 +299,7 @@ function SearchAdvancedFilters() {
       <div>
         <InputDate
           value={transmissionDateTo || ''}
-          max={AVAILABLE_END.slice(0, 10) as string}
+          max={LAST_DATA_UPDATE.slice(0, 10)}
           min={AVAILABLE_START.slice(0, 10) as string}
           label={t((t) => t.common.active_after)}
           onChange={(e) => {
@@ -317,7 +317,7 @@ function SearchAdvancedFilters() {
       <div>
         <InputDate
           value={transmissionDateFrom || ''}
-          max={AVAILABLE_END.slice(0, 10) as string}
+          max={LAST_DATA_UPDATE.slice(0, 10)}
           min={AVAILABLE_START.slice(0, 10) as string}
           label={t((t) => t.common.active_before)}
           onChange={(e) => {
