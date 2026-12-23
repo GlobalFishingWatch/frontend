@@ -1,6 +1,7 @@
 import { Fragment, useMemo } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useSelector } from 'react-redux'
+import cx from 'classnames'
 import { groupBy } from 'es-toolkit'
 
 import type {
@@ -12,9 +13,11 @@ import type {
 import { DatasetTypes, EventTypes } from '@globalfishingwatch/api-types'
 import type { VesselEventPickingObject } from '@globalfishingwatch/deck-layers'
 import { isLonglineSetEvent } from '@globalfishingwatch/deck-loaders'
-import { IconButton } from '@globalfishingwatch/ui-components'
+import { Button, IconButton } from '@globalfishingwatch/ui-components'
 
 import { selectVesselsDataviews } from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
+import { selectWorkspace } from 'features/_map/workspace/workspace.selectors'
+import PortsReportLink from 'features/_reports/report-port/PortsReportLink'
 import { DEFAULT_VESSEL_IDENTITY_ID } from 'features/_vessels/vessel/vessel.config'
 import { getVesselProperty } from 'features/_vessels/vessel/vessel.utils'
 import type { VesselPinOnClickCb } from 'features/_vessels/vessel/vessel-pin.hooks'
@@ -22,7 +25,7 @@ import VesselLink from 'features/_vessels/vessel/VesselLink'
 import VesselPin from 'features/_vessels/vessel/VesselPin'
 import { selectVisibleResources } from 'features/data/resources/resources.selectors'
 import { getDatasetSourceTranslated } from 'features/i18n/utils.datasets'
-import { selectIsAnyVesselLocation } from 'router/routes.selectors'
+import { selectIsAnyVesselLocation, selectIsPortReportLocation } from 'router/routes.selectors'
 import { getEventDescription, getTimeLabels } from 'utils/events'
 import { formatInfoField } from 'utils/info'
 
@@ -111,6 +114,34 @@ function EventDescription({
   )
 }
 
+const getEventPortId = (event: VesselEventPickingObject) =>
+  event.type === EventTypes.Port ? event.port_visit?.intermediateAnchorage?.id : undefined
+
+function EventPortReportLink({ event }: { event: VesselEventPickingObject }) {
+  const { t } = useTranslation()
+  const dataviews = useSelector(selectVesselsDataviews)
+  const workspace = useSelector(selectWorkspace)
+  const isPortReportLocation = useSelector(selectIsPortReportLocation)
+  const { id, name, flag } = event.port_visit?.intermediateAnchorage ?? {}
+
+  // The report needs a workspace, standalone vessel profiles may not have one
+  if (event.type !== EventTypes.Port || !id || !workspace || isPortReportLocation) {
+    return null
+  }
+
+  const portDataset = dataviews
+    .find((dataview) => dataview.id === event.layerId)
+    ?.datasets?.find((dataset) => dataset.subcategory === EventTypes.Port)
+
+  return (
+    <PortsReportLink port={{ id, name, country: flag, datasetId: portDataset?.id }}>
+      <Button size="small" className={cx(styles.btnLarge, styles.portReportBtn, 'print-hidden')}>
+        <span className={styles.btnLabel}>{t((t) => t.portsReport.seePortReport)}</span>
+      </Button>
+    </PortsReportLink>
+  )
+}
+
 type VesselEventsTooltipSectionProps = {
   features: VesselEventPickingObject[]
   showFeaturesDetails?: boolean
@@ -126,6 +157,13 @@ function VesselEventsTooltipSection({
     const maxFeatures = overflows ? features.slice(0, MAX_TOOLTIP_LIST) : features
     return groupBy(maxFeatures, (f) => f.vesselId)
   }, [overflows, features])
+
+  // Several visits to the same port share one link, after the last of them
+  const lastEventByPort = useMemo(
+    () =>
+      new Map(Object.values(featuresByType).flatMap((f) => f.map((e) => [getEventPortId(e), e]))),
+    [featuresByType]
+  )
 
   const resources = useSelector(selectVisibleResources)
   const isAnyVesselLocation = useSelector(selectIsAnyVesselLocation)
@@ -163,16 +201,22 @@ function VesselEventsTooltipSection({
         >
           {featureByType.map((feature, index) => {
             return (
-              <div key={index} className={styles.row}>
-                {showFeaturesDetails ? (
-                  <EventDescription
-                    event={feature}
-                    vesselOrigin={isAnyVesselLocation ? 'vesselProfile' : undefined}
-                  />
-                ) : (
-                  getEventDescription(feature, { source })?.description
-                )}
-              </div>
+              <Fragment key={index}>
+                <div className={styles.row}>
+                  {showFeaturesDetails ? (
+                    <EventDescription
+                      event={feature}
+                      vesselOrigin={isAnyVesselLocation ? 'vesselProfile' : undefined}
+                    />
+                  ) : (
+                    getEventDescription(feature, { source })?.description
+                  )}
+                </div>
+                {showFeaturesDetails &&
+                  lastEventByPort.get(getEventPortId(feature)) === feature && (
+                    <EventPortReportLink event={feature} />
+                  )}
+              </Fragment>
             )
           })}
           {overflows && (

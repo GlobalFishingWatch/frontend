@@ -401,6 +401,11 @@
   margin-top: var(--space-S);
 }
 
+/* the link wrapping the button is the sibling of the next event, no gap needed after the last one */
+:not(:last-child) > .portReportBtn {
+  margin-bottom: var(--space-S);
+}
+
 .bathymetryDisclaimer {
   cursor: default;
 }
