@@ -16,6 +16,7 @@ import type {
 import {
   API_LOGIN_REQUIRED,
   DataviewCategory,
+  EndpointId,
   VesselIdentitySourceEnum,
 } from '@globalfishingwatch/api-types'
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
@@ -462,13 +463,22 @@ export function getSkylightLink({ skylightId }: { skylightId: string }): string 
   return `https://app.skylight.earth/vesseldetails/${skylightId}`
 }
 
+// Vessels pinned without config.info (ie: only { visible } in the url) take the info dataset from
+// their template, which is only available in datasetsConfig. Ignoring it migrated them as activity
+// layers, creating a dataview instance without the vessel id
 export const getIsVesselDataviewOutdated = (
-  dataview: Pick<UrlDataviewInstance, 'category' | 'config' | 'datasets'>,
+  dataview: Pick<UrlDataviewInstance, 'category' | 'config' | 'datasets' | 'datasetsConfig'>,
   deprecatedDatasets: DatasetsMigration
-) =>
-  !!dataview.config?.info &&
-  dataview.category === DataviewCategory.Vessels &&
-  !!getVesselLatestDatasetId(dataview.config.info, deprecatedDatasets, dataview.datasets)
+) => {
+  const infoDatasetId =
+    dataview.config?.info ||
+    dataview.datasetsConfig?.find(({ endpoint }) => endpoint === EndpointId.Vessel)?.datasetId
+  return (
+    !!infoDatasetId &&
+    dataview.category === DataviewCategory.Vessels &&
+    !!getVesselLatestDatasetId(infoDatasetId, deprecatedDatasets, dataview.datasets)
+  )
+}
 
 // Deprecated vessels can already have the latest id (ie: pinned with old datasets in the url),
 // so the copy needs a different one to not overwrite the deprecated layer
@@ -480,7 +490,10 @@ const getLatestVesselDataviewInstanceId = (dataview: Pick<UrlDataviewInstance, '
 // Same as getIsDataviewMigrated for activity: the copy is found by its content, not by its id
 export const getIsVesselDataviewMigrated = (
   dataview: Pick<UrlDataviewInstance, 'id'>,
-  dataviewInstances: Pick<UrlDataviewInstance, 'id' | 'category' | 'config' | 'datasets'>[],
+  dataviewInstances: Pick<
+    UrlDataviewInstance,
+    'id' | 'category' | 'config' | 'datasets' | 'datasetsConfig'
+  >[],
   deprecatedDatasets: DatasetsMigration
 ) => {
   const vesselId = getVesselIdFromInstanceId(dataview.id)

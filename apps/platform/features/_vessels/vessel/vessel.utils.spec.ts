@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest'
 
 import type { IdentityVessel } from '@globalfishingwatch/api-types'
-import { VesselIdentitySourceEnum } from '@globalfishingwatch/api-types'
+import {
+  DataviewCategory,
+  EndpointId,
+  VesselIdentitySourceEnum,
+} from '@globalfishingwatch/api-types'
+import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
+import {
+  getVesselDataviewInstanceId,
+  getVesselIdFromInstanceId,
+} from '@globalfishingwatch/dataviews-client'
 
-import { getVesselTransmissionDates, isTimerangeOutsideTransmissions } from './vessel.utils'
+import {
+  getIsVesselDataviewMigrated,
+  getIsVesselDataviewOutdated,
+  getLatestVesselDataviewInstances,
+  getVesselTransmissionDates,
+  isTimerangeOutsideTransmissions,
+} from './vessel.utils'
 
 const vessel = {
   dataset: 'public-global-vessel-identity:v4.0',
@@ -59,5 +74,43 @@ describe('isTimerangeOutsideTransmissions', () => {
     expect(
       isTimerangeOutsideTransmissions({ start: '2023-01-01', end: '2024-01-01' }, '', '')
     ).toBe(false)
+  })
+})
+
+describe('vessel dataview migration without config.info', () => {
+  const OLD_INFO = 'public-global-vessel-identity:v4.0'
+  const LATEST_INFO = 'public-global-vessel-identity:v5.0'
+  const deprecatedDatasets = { [OLD_INFO]: LATEST_INFO }
+  const getDataview = (vesselId: string, version: string, datasetId: string) =>
+    ({
+      id: getVesselDataviewInstanceId(vesselId, version),
+      dataviewId: 'fishing-map-vessel-track-v-4',
+      category: DataviewCategory.Vessels,
+      config: { visible: false },
+      datasetsConfig: [{ endpoint: EndpointId.Vessel, datasetId, params: [] }],
+    }) as UrlDataviewInstance
+  const outdated = getDataview('f904c1e60-0b19', 'v4.0', OLD_INFO)
+
+  it('detects the outdated info dataset from datasetsConfig', () => {
+    expect(getIsVesselDataviewOutdated(outdated, deprecatedDatasets)).toBe(true)
+    const latest = getDataview('f904c1e60-0b19', 'v5.0', LATEST_INFO)
+    expect(getIsVesselDataviewOutdated(latest, deprecatedDatasets)).toBe(false)
+  })
+
+  it('keeps the vessel id in the latest copy', () => {
+    const [copy] = getLatestVesselDataviewInstances(outdated, deprecatedDatasets)
+    expect(getVesselIdFromInstanceId(copy.id)).toBe('f904c1e60-0b19')
+    expect(copy.dataviewId).not.toBe(outdated.dataviewId)
+  })
+
+  it('is only migrated by a latest copy of the same vessel', () => {
+    const sameVessel = getDataview('f904c1e60-0b19', 'v5.0', LATEST_INFO)
+    const otherVessel = getDataview('a1b2c3d4e-5f60', 'v5.0', LATEST_INFO)
+    const otherOutdated = { ...outdated, id: `${outdated.id}-1` }
+    const isMigrated = (instances: UrlDataviewInstance[]) =>
+      getIsVesselDataviewMigrated(outdated, instances, deprecatedDatasets)
+    expect(isMigrated([outdated, sameVessel])).toBe(true)
+    expect(isMigrated([outdated, otherVessel])).toBe(false)
+    expect(isMigrated([outdated, otherOutdated])).toBe(false)
   })
 })
