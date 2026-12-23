@@ -80,7 +80,11 @@ function LayerFilters({
 
   const sourceOptions = getSourcesOptionsInDataview(dataview, [DatasetTypes.Fourwings])
   const showSourceFilter =
-    sourceOptions && sourceOptions?.length > 1 && !isHeatmapVectorsDataview(dataview)
+    sourceOptions &&
+    sourceOptions?.length > 1 &&
+    !isHeatmapVectorsDataview(dataview) &&
+    // The sources of a vessel group come from its vessels
+    dataview.category !== DataviewCategory.VesselGroups
   const showGapsFilter = isTrackDataview(dataview) && vesselGapsThresholdFilter
   const showHistogramFilter = isHistogramDataviewSupported(dataview)
 
@@ -89,6 +93,10 @@ function LayerFilters({
     migramarData,
     isGuestUser,
   })
+
+  // The sources can't be selected in a vessel group
+  const showDisabledFilters =
+    filtersDisabled.length >= 1 && dataview.category !== DataviewCategory.VesselGroups
 
   usePorts(filtersAllowed.some((f) => f.id === 'next_port_id'))
 
@@ -142,7 +150,7 @@ function LayerFilters({
           {t((t) => t.common.confirm)}
         </Button>
       </div>
-      {filtersDisabled.length >= 1 && (
+      {showDisabledFilters && (
         <p className={styles.filtersDisabled}>
           {t((t) => t.layer.filtersDisabled, {
             filters: listAsSentence(filtersDisabled.map((filter) => filter.label)) ?? '',

@@ -39,8 +39,10 @@ import { selectVesselTemplateDataviews } from 'features/_map/dataviews/selectors
 import { getNextColor } from 'features/_map/workspace/workspace.utils'
 import {
   getVesselGroupActivityDataviewInstance,
+  getVesselGroupActivityFilters,
   getVesselGroupDataviewInstance,
   getVesselGroupEventsDataviewInstance,
+  isVesselGroupReportDataview,
 } from 'features/_reports/report-vessel-group/vessel-group-report.dataviews'
 import {
   selectVGRFishingDataview,
@@ -202,6 +204,7 @@ export const selectVGRDataviewInstancesInjected = createSelector(
     selectReportVesselGroupId,
     selectVGRPresenceDataview,
     selectVGRFishingDataview,
+    selectAllDatasets,
   ],
   (
     workspaceDataviewInstancesMerged,
@@ -209,19 +212,32 @@ export const selectVGRDataviewInstancesInjected = createSelector(
     reportCategory,
     reportVesselGroupId,
     presenceDataview,
-    fishingDataview
+    fishingDataview,
+    allDatasets
   ): UrlDataviewInstance[] | undefined => {
     if (!workspaceDataviewInstancesMerged) {
       return [] as UrlDataviewInstance[]
     }
     const dataviewInstancesInjected = [] as UrlDataviewInstance[]
+    // What the user changed within the report prevails over the injected config
+    const mergeUrlDataviewInstance = (dataviewInstance: UrlDataviewInstance) => {
+      const urlDataviewInstance = workspaceDataviewInstancesMerged.find(
+        ({ id }) => id === dataviewInstance.id
+      )
+      return urlDataviewInstance
+        ? mergeWorkspaceUrlDataviewInstances([dataviewInstance], [urlDataviewInstance])![0]
+        : dataviewInstance
+    }
     if (isVesselGroupReportLocation) {
       const { dataviewSlug: presenceDataviewSlug, datasets: vesselGroupPresenceDatasets } =
         presenceDataview
       const { dataviewSlug: fishingDataviewSlug, datasets: vesselGroupFishingDatasets } =
         fishingDataview
-      let vesselGroupDataviewInstance = workspaceDataviewInstancesMerged?.find((dataview) =>
-        dataviewHasVesselGroupId(dataview, reportVesselGroupId)
+      let vesselGroupDataviewInstance = workspaceDataviewInstancesMerged?.find(
+        (dataview) =>
+          dataviewHasVesselGroupId(dataview, reportVesselGroupId) &&
+          // The filters changed within the report are stored in the url with the same vessel group
+          !isVesselGroupReportDataview(dataview.id)
       )
       if (!vesselGroupDataviewInstance) {
         vesselGroupDataviewInstance = getVesselGroupDataviewInstance(
@@ -239,6 +255,8 @@ export const selectVGRDataviewInstancesInjected = createSelector(
           ? ['fishing', 'presence']
           : ['fishing']
         activityReportSubCategories.forEach((category) => {
+          const datasets =
+            category === 'presence' ? vesselGroupPresenceDatasets : vesselGroupFishingDatasets
           const activitySubcategoryInstance = getVesselGroupActivityDataviewInstance({
             vesselGroupId: reportVesselGroupId,
             color: vesselGroupDataviewInstance?.config?.color,
@@ -246,11 +264,17 @@ export const selectVGRDataviewInstancesInjected = createSelector(
             activityType: category,
             presenceDataviewId: presenceDataviewSlug,
             fishingDataviewId: fishingDataviewSlug,
-            datasets:
-              category === 'presence' ? vesselGroupPresenceDatasets : vesselGroupFishingDatasets,
+            datasets,
+            ...getVesselGroupActivityFilters(
+              vesselGroupDataviewInstance?.category === DataviewCategory.VesselGroups
+                ? vesselGroupDataviewInstance.config
+                : undefined,
+              datasets,
+              allDatasets
+            ),
           })
           if (activitySubcategoryInstance) {
-            dataviewInstancesInjected.push(activitySubcategoryInstance)
+            dataviewInstancesInjected.push(mergeUrlDataviewInstance(activitySubcategoryInstance))
           }
         })
       }
@@ -261,17 +285,7 @@ export const selectVGRDataviewInstancesInjected = createSelector(
             category
           )
           if (eventsDataviewInstance) {
-            const urlDataviewInstance = workspaceDataviewInstancesMerged?.find(
-              (dataview) => dataview.id === eventsDataviewInstance.id
-            )
-            const mergedDataviewInstance = urlDataviewInstance
-              ? (mergeWorkspaceUrlDataviewInstances(
-                  [eventsDataviewInstance],
-                  [urlDataviewInstance]
-                )?.[0] as UrlDataviewInstance)
-              : eventsDataviewInstance
-
-            dataviewInstancesInjected.push(mergedDataviewInstance)
+            dataviewInstancesInjected.push(mergeUrlDataviewInstance(eventsDataviewInstance))
           }
         })
       }

@@ -1,12 +1,16 @@
+import { pickBy } from 'es-toolkit'
+
 import type {
   ColorCyclingType,
   Dataset,
   Dataview,
+  DataviewConfig,
   DataviewInstance,
   DataviewType,
 } from '@globalfishingwatch/api-types'
 import { DatasetTypes, DataviewCategory, EventTypes } from '@globalfishingwatch/api-types'
 import {
+  getDatasetFiltersAllowed,
   getRelatedDatasetByType,
   removeDatasetVersion,
   replaceDatasetPrivateToPublic,
@@ -146,6 +150,14 @@ export const VESSEL_GROUP_EVENTS_DATAVIEW_IDS: VesselGroupEventsDataviewId[] = [
   VESSEL_GROUP_GAPS_EVENTS_ID,
 ]
 
+/** Dataviews that only exist within the report, unlike the vessel group layer of the workspace */
+export function isVesselGroupReportDataview(dataviewId: string) {
+  return (
+    isVesselGroupActivityDataview(dataviewId) ||
+    VESSEL_GROUP_EVENTS_DATAVIEW_IDS.includes(dataviewId as VesselGroupEventsDataviewId)
+  )
+}
+
 type VGReportEventsSubCategory = Exclude<ReportEventsSubCategory, 'fishing'>
 export const DATAVIEW_ID_BY_VESSEL_GROUP_EVENTS: Record<
   VGReportEventsSubCategory,
@@ -212,12 +224,35 @@ export const getVesselGroupDataviewInstance = (
   }
 }
 
+/** The filters of the vessel group layer that every dataset of the activity dataview supports */
+export function getVesselGroupActivityFilters(
+  layerConfig: UrlDataviewInstance['config'],
+  datasetIds: string[],
+  allDatasets: Dataset[]
+): Pick<DataviewConfig, 'filters' | 'filterOperators'> {
+  const datasetsFilters = allDatasets
+    .filter(({ id }) => datasetIds.includes(id))
+    .map((dataset) => getDatasetFiltersAllowed(dataset) as string[])
+  const isSupported = (filter: string) =>
+    filter !== 'vessel-groups' &&
+    datasetsFilters.length > 0 &&
+    datasetsFilters.every((filters) => filters.includes(filter))
+  return {
+    filters: pickBy(layerConfig?.filters || {}, (_, filter) => isSupported(filter as string)),
+    filterOperators: pickBy(layerConfig?.filterOperators || {}, (_, filter) =>
+      isSupported(filter as string)
+    ) as DataviewConfig['filterOperators'],
+  }
+}
+
 export const getVesselGroupActivityDataviewInstance = ({
   vesselGroupId,
   color,
   colorRamp,
   activityType,
   datasets,
+  filters,
+  filterOperators,
   presenceDataviewId = PRESENCE_DATAVIEW_SLUG,
   fishingDataviewId = FISHING_ALL_DATAVIEW_SLUG,
 }: {
@@ -226,6 +261,8 @@ export const getVesselGroupActivityDataviewInstance = ({
   colorRamp?: ColorRampId
   activityType: ReportActivitySubCategory
   datasets?: string[]
+  filters?: DataviewConfig['filters']
+  filterOperators?: DataviewConfig['filterOperators']
   presenceDataviewId?: string
   fishingDataviewId?: string
 }): DataviewInstance<DataviewType> | undefined => {
@@ -239,8 +276,10 @@ export const getVesselGroupActivityDataviewInstance = ({
         ...(colorRamp && { colorRamp }),
         ...(datasets?.length && { datasets }),
         filters: {
+          ...filters,
           'vessel-groups': [vesselGroupId],
         },
+        ...(filterOperators && { filterOperators }),
       },
       dataviewId: activityType === 'presence' ? presenceDataviewId : fishingDataviewId,
     }
