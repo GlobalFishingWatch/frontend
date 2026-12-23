@@ -14,7 +14,7 @@ import MapLegendPlaceholder from 'features/_map/workspace/shared/MapLegendPlaceh
 import { useDataviewInstancesConnect } from 'features/_map/workspace/workspace.hook'
 import { TrackCategory, trackEvent } from 'features/app/analytics.hooks'
 import { t } from 'features/i18n/i18n'
-import { formatI18nNumber } from 'features/i18n/i18nNumber.utils'
+import { formatI18nGridArea } from 'features/i18n/i18nNumber.utils'
 import { getEventLabel } from 'utils/analytics'
 
 import styles from './MapLegend.module.css'
@@ -41,16 +41,7 @@ const getLegendLabelTranslated = (legend?: DeckLegendAtom, tFn = t) => {
           : legend.label
 
   if (legend.label?.includes('²')) {
-    const isSquareKm = (legend.gridArea as number) > 50000
-    const gridArea = isSquareKm ? (legend.gridArea as number) / 1000000 : legend.gridArea
-    const gridAreaFormatted = gridArea
-      ? formatI18nNumber(gridArea, {
-          style: 'unit',
-          unit: isSquareKm ? 'kilometer' : 'meter',
-          unitDisplay: 'short',
-        })
-      : ''
-    label = `${label} / ${gridAreaFormatted}²`
+    label = `${label} / ${legend.gridArea ? formatI18nGridArea(legend.gridArea as number) : '²'}`
   }
   return { ...legend, label } as DeckLegendAtom
 }

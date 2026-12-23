@@ -152,10 +152,8 @@
       "uploadRaster": "You can upload your own raster data as a GeoTIFF or NetCDF file and show it as a heatmap alongside our layers.",
       "vesselGroups": "You can save a list of vessels as a vessel group and get a report on their activity together."
     },
-    "statsDisclaimerDynamic": "During this time, the minimum and maximum values at any given {{interval}} and place inside your area were {{min}} {{unit}} and {{max}} {{unit}}.",
-    "statsDisclaimerDynamicMean": "During this time, the average value at any given {{interval}} and place inside your area was {{mean}} {{unit}}.",
-    "statsDisclaimerStatic": "The average value for your area is {{mean}} {{unit}}. The minimum and maximum are {{min}} {{unit}} and {{max}} {{unit}}.",
-    "statsDisclaimerStaticMean": "The average value for your area is {{mean}} {{unit}}.",
+    "statsDisclaimerDynamic": "During this time, the minimum and maximum values at any given {{interval}} and cell of approximately {{size}} inside your area were {{min}} {{unit}} and {{max}} {{unit}}.",
+    "statsDisclaimerStatic": "The average value of a cell of approximately {{size}} in your area is {{mean}} {{unit}}. The minimum and maximum are {{min}} {{unit}} and {{max}} {{unit}}.",
     "summary": "<strong>{{vessels}} vessels{{sources}} </strong> had <strong>{{activityQuantity}} {{activityUnit}}</strong> of <strong>{{activityType}}</strong> {{area}} between <strong>{{start}}</strong> and <strong>{{end}}</strong>",
     "summaryEvents": "<strong>{{vessels}} vessels</strong> from <strong>{{flags}} flags</strong> had <strong>{{activityQuantity}} {{activityUnit}}</strong> {{area}} between <strong>{{start}}</strong> and <strong>{{end}}</strong>",
     "summaryEventsNoVessels": "<strong>{{activityQuantity}} {{activityUnit}}</strong> {{area}} between <strong>{{start}}</strong> and <strong>{{end}}</strong>",

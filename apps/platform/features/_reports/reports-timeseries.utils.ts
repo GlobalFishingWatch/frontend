@@ -133,8 +133,11 @@ export const getTimeseriesStats = <T extends ReportDeckLayer>({
   end,
 }: GetTimeseriesStatsParams<T>) => {
   const timeseriesStats = {} as ReportGraphStats
-  instances.forEach((instance, index) => {
-    const features = featuresFiltered?.[index]
+  instances.forEach((instance) => {
+    const features = featuresFiltered?.find((f) => f[0]?.instanceId === instance.id)
+    if (!features) {
+      return
+    }
     if (isInstanceOfPolygonLayer(instance)) {
       const sublayers = instance.props.layers?.[0]?.sublayers as ContextSubLayerConfig[] | undefined
       const stats = getPolygonsTimeseriesStats({

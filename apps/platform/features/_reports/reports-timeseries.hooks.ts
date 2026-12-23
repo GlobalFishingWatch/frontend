@@ -103,9 +103,9 @@ export interface ReportGraphProps {
 export type FourwingsReportGraphStats = {
   type: 'fourwings'
   mean: number
-  /** Only for a SUM layer: an averaged cell's extremes belong to the tile zoom, not the area */
-  min?: number
-  max?: number
+  min: number
+  max: number
+  cellArea: number
 }
 
 export type PointsReportGraphStats = {
