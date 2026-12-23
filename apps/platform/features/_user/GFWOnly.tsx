@@ -51,18 +51,20 @@ function GFWOnly(props: GFWOnlyProps) {
 
   if (type === 'only-icon') {
     return userGroup === 'jac' ? (
-      <span title={content as string}>🔓</span>
+      <span className="print-hidden" title={content as string}>
+        🔓
+      </span>
     ) : (
       <IconLogo
         {...defaultIconProps}
         style={{ ...defaultIconProps.style, ...style }}
-        className={className}
+        className={cx('print-hidden', className)}
         tooltip={content}
       />
     )
   }
   return (
-    <span className={cx(styles.GFWOnly, className)}>
+    <span className={cx(styles.GFWOnly, 'print-hidden', className)}>
       {userGroup === 'jac' ? `🔓` : <IconLogo {...defaultIconProps} />}
       {content}
     </span>
