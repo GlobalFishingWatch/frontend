@@ -35,6 +35,8 @@ export interface LocationState {
     pathname: string
     to?: RoutePathValues
   }
+  /** Dates in the link the app was opened with. In-app navigation keeps them */
+  openedTimeRange?: Pick<QueryParams, 'start' | 'end'>
 }
 
 export const locationInitialState: LocationState = {
@@ -48,8 +50,8 @@ const locationSlice = createSlice({
   name: 'location',
   initialState: locationInitialState,
   reducers: {
-    setLocation: (_state, action: PayloadAction<LocationState>) => {
-      return action.payload
+    setLocation: (state, action: PayloadAction<LocationState>) => {
+      return { openedTimeRange: state.openedTimeRange, ...action.payload }
     },
   },
 })

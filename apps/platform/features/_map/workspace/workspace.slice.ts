@@ -562,7 +562,11 @@ export const fetchWorkspaceThunk = createAsyncThunk(
       }
       if (!workspaceId || workspaceId === DEFAULT_WORKSPACE_ID) {
         const currentWorkspaceId = selectCurrentWorkspaceId(rootState)
-        return DEFAULT_WORKSPACE_ID !== currentWorkspaceId
+        // When another workspace fails to load, the data is still the default one
+        return (
+          DEFAULT_WORKSPACE_ID !== currentWorkspaceId ||
+          workspaceStatus === AsyncReducerStatus.Error
+        )
       }
 
       const isLoading = workspaceStatus === AsyncReducerStatus.Loading

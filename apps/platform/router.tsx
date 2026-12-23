@@ -12,13 +12,16 @@ import { reportRouteError } from 'features/app/sentry'
 import { getActiveI18nState } from 'features/i18n/i18n'
 import type { QueryParams } from 'types'
 
+import { getLinkErrors } from './router/link-errors'
 import { setRouterRef } from './router/router-ref'
 import { routeTree } from './routes/routeTree.gen'
 import { makeStore } from './store/store'
 import { getDehydratedReduxState, serializeReduxState } from './store/store.dehydrated-state'
 
 const parseAppWorkspace = (searchStr: string): QueryParams => {
-  return parseWorkspace(searchStr) as QueryParams
+  const { urlIssues, ...search } = parseWorkspace(searchStr)
+  const linkErrors = import.meta.env.SSR ? getLinkErrors(urlIssues) : []
+  return (linkErrors.length ? { ...search, linkErrors } : search) as QueryParams
 }
 
 const normalizeSearchString = (searchStr: string): string => {

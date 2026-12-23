@@ -21,8 +21,11 @@ import {
 import { isPrivateWorkspaceNotAllowed } from 'features/_map/workspace/workspace.utils'
 import { useMigrateWorkspaceToast } from 'features/_map/workspace/workspace-migration.hooks'
 import { useReadOnlyWorkspaceToast } from 'features/_map/workspace/workspace-read-only.hooks'
+import { selectUrlTimeRangeFix } from 'features/_map/workspace/workspace-time-range.selectors'
 import WorkspaceError from 'features/_map/workspace/WorkspaceError'
+import WorkspaceLinkError from 'features/_map/workspace/WorkspaceLinkError'
 import WorkspacePassword from 'features/_map/workspace/WorkspacePassword'
+import WorkspaceTimeRangeError from 'features/_map/workspace/WorkspaceTimeRangeError'
 import WorkspaceTitle from 'features/_map/workspace/WorkspaceTitle'
 import { useUserExpiredToast } from 'features/_user/user-expired.hooks'
 import { selectWorkspaceVessselGroupsIds } from 'features/_user/vessel-groups/vessel-groups.selectors'
@@ -33,6 +36,7 @@ import {
 import { useAppDispatch } from 'features/app/app.hooks'
 import { useFetchDataviewResources } from 'features/data/resources/resources.hooks'
 import { useReplaceQueryParams } from 'router/routes.hook'
+import { selectLinkErrors } from 'router/routes.selectors'
 import { AsyncReducerStatus } from 'utils/async-slice'
 
 import ActivitySection from './activity/ActivitySection'
@@ -59,6 +63,8 @@ function Workspace() {
   const workspaceVesselGroupsStatus = useSelector(selectWorkspaceVesselGroupsStatus)
   const workspaceVesselGroupsIds = useSelector(selectWorkspaceVessselGroupsIds)
   const readOnly = useSelector(selectReadOnly)
+  const linkErrors = useSelector(selectLinkErrors)
+  const urlTimeRangeFix = useSelector(selectUrlTimeRangeFix)
 
   useFetchDataviewResources()
 
@@ -104,6 +110,14 @@ function Workspace() {
     workspaceVesselGroupsStatus === AsyncReducerStatus.Error
   ) {
     return <WorkspaceError />
+  }
+
+  if (linkErrors?.length) {
+    return <WorkspaceLinkError errors={linkErrors} />
+  }
+
+  if (urlTimeRangeFix) {
+    return <WorkspaceTimeRangeError fix={urlTimeRangeFix} />
   }
 
   return (

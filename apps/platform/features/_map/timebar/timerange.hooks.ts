@@ -15,6 +15,7 @@ import { selectHintsDismissed, setHintDismissed } from 'features/hints/hints.sli
 import { useReplaceQueryParams } from 'router/routes.hook'
 
 import type { TimeRange } from './timebar.slice'
+import { alignTimeRange, parseUrlTimeRange } from './timerange-url.utils'
 
 /**
  * The map timerange, split out of timebar.hooks.ts.
@@ -27,24 +28,16 @@ import type { TimeRange } from './timebar.slice'
  * Keep this module free of runtime timebar / deck-layer-composer / deck.gl imports.
  */
 
-const isValidISODate = (value: string) => !isNaN(Date.parse(value))
-
 const getTimerangeFromUrl = (locationUrl = window.location.toString()) => {
   try {
     const url = new URL(locationUrl)
-    const start = url.searchParams.get('start')
-    const end = url.searchParams.get('end')
-    if (start && end) {
-      const decodedStart = decodeURIComponent(start)
-      const decodedEnd = decodeURIComponent(end)
-      if (isValidISODate(decodedStart) && isValidISODate(decodedEnd)) {
-        // Historical data granularity bottoms out at HOUR, so a hand-written or stale url
-        // with minute/second precision has to be snapped like any in-app change would be.
-        // Real time keeps the exact timestamps it gets from the latest update.
-        const isRealTime = url.searchParams.get('timeMode') === 'realTime'
-        const timerange = { start: decodedStart, end: decodedEnd }
-        return isRealTime ? timerange : stickToClosestInterval(timerange)
-      }
+    const timerange = parseUrlTimeRange(url.searchParams.get('start'), url.searchParams.get('end'))
+    if (timerange) {
+      // Historical data granularity bottoms out at HOUR, so a hand-written or stale url
+      // with minute/second precision has to be snapped like any in-app change would be.
+      // Real time keeps the exact timestamps it gets from the latest update.
+      const isRealTime = url.searchParams.get('timeMode') === 'realTime'
+      return isRealTime ? timerange : alignTimeRange(timerange)
     }
   } catch (e) {
     console.warn(e)
