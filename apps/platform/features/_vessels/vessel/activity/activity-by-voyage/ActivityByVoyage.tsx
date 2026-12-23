@@ -26,8 +26,9 @@ import {
 } from 'features/_vessels/vessel/activity/vessels-activity.selectors'
 import { selectVesselPrintMode } from 'features/_vessels/vessel/selectors/vessel.selectors'
 import { useVesselProfileLayer } from 'features/_vessels/vessel/vessel.hooks'
-import { selectVesselEventId } from 'features/_vessels/vessel/vessel.slice'
+import { selectVesselEventId, setVesselVoyage } from 'features/_vessels/vessel/vessel.slice'
 import type { VesselEvent } from 'features/_vessels/vessel/vessel.types'
+import { useAppDispatch } from 'features/app/app.hooks'
 import { useReplaceQueryParams } from 'router/routes.hook'
 
 import styles from '../ActivityGroupedList.module.css'
@@ -35,6 +36,7 @@ import styles from '../ActivityGroupedList.module.css'
 const ActivityByVoyage = () => {
   const { t } = useTranslation()
   const voyages = useSelector(selectEventsGroupedByVoyages)
+  const dispatch = useAppDispatch()
   const { replaceQueryParams } = useReplaceQueryParams()
 
   const isSmallScreen = useSmallScreen()
@@ -64,11 +66,24 @@ const ActivityByVoyage = () => {
     // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [events])
 
+  useEffect(() => {
+    // Fixes the links to events that did not scroll in voyage mode
+    const voyage =
+      selectedVesselEventId &&
+      Object.values(voyages)
+        .flat()
+        .find((event) => event.id.includes(selectedVesselEventId))?.voyage
+    if (voyage) {
+      dispatch(setVesselVoyage(voyage))
+    }
+  }, [dispatch, selectedVesselEventId, voyages])
+
   const handleToggleClick = useCallback(
     (voyage: number) => {
       setSelectedEventGroup(voyage !== selectedEventGroup ? ({ voyage } as ActivityEvent) : null)
+      setSelectedEventId(undefined)
     },
-    [setSelectedEventGroup, selectedEventGroup]
+    [setSelectedEventGroup, selectedEventGroup, setSelectedEventId]
   )
 
   const handleEventClick = useCallback(

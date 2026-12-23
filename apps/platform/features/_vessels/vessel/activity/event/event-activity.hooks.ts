@@ -15,6 +15,8 @@ import {
 } from 'features/_vessels/vessel/vessel.slice'
 import { useAppDispatch } from 'features/app/app.hooks'
 
+export const getEventBaseId = (id: string) => id.split('.')[0]
+
 export const useEventActivityToggle = () => {
   const dispatch = useAppDispatch()
   const activityMode = useSelector(selectVesselActivityMode)
@@ -25,15 +27,13 @@ export const useEventActivityToggle = () => {
   const setEventGroup = useCallback(
     (event: ActivityEvent | null) => {
       if (activityMode === 'voyage') {
-        let voyage = event
+        const voyage = event
           ? event.voyage ||
-            Object.values(eventsGroupedByVoyages).findIndex((events) =>
-              events.some((e) => e.id === event.id)
-            ) + parseInt(Object.keys(eventsGroupedByVoyages)[0])
+            Object.values(eventsGroupedByVoyages)
+              .flat()
+              .find((e) => getEventBaseId(e.id) === getEventBaseId(event.id))?.voyage ||
+            null
           : null
-        if (voyage === 0) {
-          voyage = null
-        }
         dispatch(setVesselVoyage(voyage))
         dispatch(setVesselEventId(null))
         return voyage
