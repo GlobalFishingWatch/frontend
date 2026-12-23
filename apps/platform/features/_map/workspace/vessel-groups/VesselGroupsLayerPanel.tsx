@@ -43,11 +43,14 @@ import { useAppDispatch } from 'features/app/app.hooks'
 import { AsyncReducerStatus } from 'utils/async-slice'
 import { formatInfoField } from 'utils/info'
 
+import ExpandedContainer from '../shared/ExpandedContainer'
+import LayerFilters from '../shared/LayerFilters'
 import LayerProperties from '../shared/LayerProperties'
 import LayerSwitch from '../shared/LayerSwitch'
 import Remove from '../shared/Remove'
 import Title from '../shared/Title'
 
+import VesselGroupFilterTags from './VesselGroupFilterTags'
 import VesselGroupNotFound from './VesselGroupNotFound'
 
 import styles from 'features/_map/workspace/shared/LayerPanel.module.css'
@@ -74,6 +77,7 @@ function VesselGroupLayerPanel({
   const { items, attributes, listeners, setNodeRef, setActivatorNodeRef, style } =
     useLayerPanelDataviewSort(dataview.id)
   const [colorOpen, setColorOpen] = useState(false)
+  const [filterOpen, setFilterOpen] = useState(false)
   const layerActive = dataview?.config?.visible ?? true
   const { isOutdated, hasDeprecatedVesselGroupVessels, hasDeletedDatasets } =
     useVesselGroupDatasetStatus(vesselGroup?.vesselsSummary?.datasets, vesselGroup)
@@ -132,8 +136,13 @@ function VesselGroupLayerPanel({
     setColorOpen(!colorOpen)
   }
 
+  const onToggleFilterOpen = () => {
+    setFilterOpen(!filterOpen)
+  }
+
   const closeExpandedContainer = () => {
     setColorOpen(false)
+    setFilterOpen(false)
   }
 
   const onUpdateDeprecatedLayerClick = () => {
@@ -175,7 +184,7 @@ function VesselGroupLayerPanel({
     <div
       className={cx(
         styles.LayerPanel,
-        { [styles.expandedContainerOpen]: colorOpen },
+        { [styles.expandedContainerOpen]: colorOpen || filterOpen },
         { 'print-hidden': !layerActive }
       )}
       ref={setNodeRef}
@@ -234,6 +243,26 @@ function VesselGroupLayerPanel({
                   onClickOutside={closeExpandedContainer}
                   colorType="fill"
                 />
+                <ExpandedContainer
+                  onClickOutside={closeExpandedContainer}
+                  visible={filterOpen}
+                  component={
+                    <LayerFilters dataview={dataview} onConfirmCallback={onToggleFilterOpen} />
+                  }
+                >
+                  <div>
+                    <IconButton
+                      testId={`vessel-group-layer-panel-btn-filter-${dataview.id}`}
+                      icon={filterOpen ? 'filter-on' : 'filter-off'}
+                      size="small"
+                      onClick={onToggleFilterOpen}
+                      tooltip={
+                        filterOpen ? t((t) => t.layer.filterClose) : t((t) => t.layer.filterOpen)
+                      }
+                      tooltipPlacement="top"
+                    />
+                  </div>
+                </ExpandedContainer>
               </Fragment>
             )}
             {!readOnly && (
@@ -303,6 +332,13 @@ function VesselGroupLayerPanel({
           />
         )}
       </div>
+      {layerActive && !hasDeletedDatasets && (
+        <div className={styles.properties}>
+          <div className={styles.filters}>
+            <VesselGroupFilterTags dataview={dataview} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

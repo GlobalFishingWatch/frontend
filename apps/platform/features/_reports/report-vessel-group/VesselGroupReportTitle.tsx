@@ -5,8 +5,12 @@ import { DateTime } from 'luxon'
 
 import { Button, Icon } from '@globalfishingwatch/ui-components'
 
+import { selectVGRFootprintDataview } from 'features/_map/dataviews/selectors/dataviews.categories.selectors'
+import VesselGroupFilterTags from 'features/_map/workspace/vessel-groups/VesselGroupFilterTags'
 import { selectIsWorkspaceOwnerOrDefault } from 'features/_map/workspace/workspace.selectors'
 import { selectUserIsVesselGroupOwner } from 'features/_reports/report-vessel-group/vessel-group-report.selectors'
+import { selectReportCategory } from 'features/_reports/reports.selectors'
+import { ReportCategory } from 'features/_reports/reports.types'
 import VGRTitlePlaceholder from 'features/_reports/shared/placeholders/VGRTitlePlaceholder'
 import {
   selectReportVesselGroupFlags,
@@ -55,6 +59,13 @@ export default function VesselGroupReportTitle() {
     isWorkspaceOwner && (hasDeprecatedVesselGroupVessels || hasDeletedDatasets)
   const loading = reportStatus === AsyncReducerStatus.Loading
   const isClientHydrated = useIsClientHydrated()
+  const footprintDataview = useSelector(selectVGRFootprintDataview)
+  const reportCategory = useSelector(selectReportCategory)
+  // Activity and events show their own dataviews, the filters of the layer don't apply to them
+  const showFilterTags =
+    footprintDataview &&
+    reportCategory !== ReportCategory.Activity &&
+    reportCategory !== ReportCategory.Events
 
   const onEditClick = useCallback(() => {
     if (vesselGroup?.id || !vesselGroup?.vessels?.length) {
@@ -114,6 +125,7 @@ export default function VesselGroupReportTitle() {
             )}
             <DataTerminology terminologyKey="vessels" />
           </h2>
+          {showFilterTags && <VesselGroupFilterTags dataview={footprintDataview} />}
         </div>
         <a className={styles.reportLink} href={isClientHydrated ? getCurrentAppUrl() : undefined}>
           {t((t) => t.vesselGroupReport.linkToReport)}

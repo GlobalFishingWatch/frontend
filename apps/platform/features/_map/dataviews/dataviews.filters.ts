@@ -497,6 +497,10 @@ export const getFiltersInDataview = (
     // This filter avoids to show the selector for the vessel ids in fourwings layers
     fieldsIds = fieldsIds.filter((f) => f !== 'vessel_id')
   }
+  if (dataview.category === DataviewCategory.VesselGroups) {
+    // The group is what the layer shows, changing it here would leave the layer without its group
+    fieldsIds = fieldsIds.filter((f) => f !== 'vessel-groups')
+  }
 
   const fieldsOrder = dataview.filtersConfig?.order as SupportedDatasetFilter[]
   const fieldsAllowed = fieldsIds.filter((f) => isDataviewFilterSupported(dataview, f))
