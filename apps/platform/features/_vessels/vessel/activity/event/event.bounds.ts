@@ -49,7 +49,7 @@ export function useVesselEventBounds(vesselLayer: DeckLayerAtom<VesselLayer> | u
           ])
         ) as Bbox
         if (bounds) {
-          fitMapBounds(bounds, { padding: 60, fitZoom: true, flyTo: true, maxZoom: 18 })
+          fitMapBounds(bounds, { padding: 60, fitZoom: true, flyTo: true, maxZoom: 12 })
         }
       }
       if (isSmallScreen) {
