@@ -12,6 +12,7 @@ import {
 import { CLUSTER_PORT_VISIT_EVENTS_DATAVIEW_SLUG } from '@platform/config/map/dataviews'
 
 import { REPORT_ONLY_VISIBLE_LAYERS } from 'data/map/config'
+import { findRelatedVesselDataview } from 'features/_map/dataviews/dataviews.utils'
 import {
   getReportCategoryFromDataview,
   getReportSubCategoryFromDataview,
@@ -53,6 +54,13 @@ export const findVesselProfileDataviewInstance = (
     )
     if (vesselProfileDataviewInstances.length === 1) {
       return vesselProfileDataviewInstances[0]
+    }
+    if (!vesselProfileDataviewInstances.length) {
+      return findRelatedVesselDataview(
+        dataviewInstances as UrlDataviewInstance[],
+        vesselId,
+        vesselDatasetId
+      )
     }
     // A deprecated vessel and its latest copy can share the id version, but not the dataset
     const datasetMatches = vesselProfileDataviewInstances.filter(
@@ -278,12 +286,14 @@ export const selectVesselProfileColor = createSelector(
 )
 
 export const selectActiveTrackDataviews = createDeepEqualSelector(
-  [selectTrackDataviews, selectIsAnyVesselLocation, selectVesselId],
-  (dataviews, isAnyVesselLocation, vesselId) => {
+  [selectTrackDataviews, selectIsAnyVesselLocation, selectVesselId, selectVesselProfileDataview],
+  (dataviews, isAnyVesselLocation, vesselId, vesselProfileDataview) => {
     return dataviews?.filter(({ config, id, origin }) => {
       if (isAnyVesselLocation) {
         return (
-          (id === getVesselDataviewInstanceId(vesselId) || origin === 'vesselProfile') &&
+          (id === getVesselDataviewInstanceId(vesselId) ||
+            id === vesselProfileDataview?.id ||
+            origin === 'vesselProfile') &&
           config?.visible
         )
       }

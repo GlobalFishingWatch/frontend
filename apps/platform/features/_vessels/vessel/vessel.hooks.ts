@@ -17,7 +17,10 @@ import {
   selectActiveVesselsDataviews,
   selectCustomUserDataviews,
 } from 'features/_map/dataviews/selectors/dataviews.categories.selectors'
-import { selectActiveTrackDataviews } from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
+import {
+  selectActiveTrackDataviews,
+  selectVesselProfileDataview,
+} from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
 import { useVisibleVesselEvents } from 'features/_map/workspace/vessels/vessel-events.hooks'
 import {
   selectCurrentVesselEvent,
@@ -30,7 +33,11 @@ import { selectVesselId } from 'router/routes.selectors'
 
 export const useVesselProfileLayer = () => {
   const vesselId = useSelector(selectVesselId)
-  const vesselLayer = useVesselLayer(getVesselDataviewInstanceId(vesselId))
+  // The track of the profile can be the one of a related identity, with another id
+  const vesselProfileDataview = useSelector(selectVesselProfileDataview)
+  const vesselLayer = useVesselLayer(
+    vesselProfileDataview?.id ?? getVesselDataviewInstanceId(vesselId)
+  )
   return vesselLayer
 }
 

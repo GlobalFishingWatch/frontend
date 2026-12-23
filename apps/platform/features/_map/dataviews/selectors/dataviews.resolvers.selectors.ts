@@ -19,6 +19,7 @@ import { BASEMAP_LABELS_DATAVIEW_SLUG } from '@platform/config/map/dataviews'
 import { selectAllDatasets, selectDeprecatedDatasets } from 'features/_map/datasets/datasets.slice'
 import { selectAllDataviews } from 'features/_map/dataviews/dataviews.slice'
 import {
+  findRelatedVesselDataview,
   isDataviewDeprecated,
   isDataviewInTimeMode,
   resolveVesselDataviewInstance,
@@ -137,8 +138,14 @@ export const selectAllDataviewInstancesResolved = createSelector(
       datasets,
       vesselGroups
     )
+    const vesselInstanceId = getVesselDataviewInstanceId(vesselId)
     const longlineVesselDataviewInstanceId =
-      longlineSetsOnMap && vesselId ? getVesselDataviewInstanceId(vesselId) : undefined
+      longlineSetsOnMap && vesselId
+        ? (
+            dataviewInstancesResolved.find(({ id }) => id === vesselInstanceId) ||
+            findRelatedVesselDataview(dataviewInstancesResolved, vesselId)
+          )?.id
+        : undefined
 
     const dataviewInstancesResolvedWithConfigInjected = dataviewInstancesResolved.map(
       (dataview) => {

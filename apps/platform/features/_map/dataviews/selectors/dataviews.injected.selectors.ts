@@ -27,6 +27,7 @@ import { selectAllDatasets, selectDatasetsStatus } from 'features/_map/datasets/
 import { getVesselTrackDatasetIds } from 'features/_map/datasets/datasets.utils'
 import {
   dataviewHasVesselGroupId,
+  findRelatedVesselDataview,
   getHasVesselProfileInstance,
   getVesselDataviewInstance,
   getVesselDataviewInstanceDatasetConfig,
@@ -60,6 +61,7 @@ import {
   selectCurrentVesselEvent,
   selectVesselInfoData,
 } from 'features/_vessels/vessel/selectors/vessel.selectors'
+import { selectIncludeRelatedIdentities } from 'features/_vessels/vessel/vessel.config.selectors'
 import {
   getRelatedIdentityVesselIds,
   getVesselProperty,
@@ -94,6 +96,7 @@ export const selectVesselProfileDataviewInstancesInjected = createSelector(
     selectVesselId,
     selectVesselInfoData,
     selectTracksDatasets,
+    selectIncludeRelatedIdentities,
   ],
   (
     workspaceDataviewInstancesMerged,
@@ -103,7 +106,8 @@ export const selectVesselProfileDataviewInstancesInjected = createSelector(
     currentVesselEvent,
     vesselId,
     vesselInfoData,
-    trackDatasets
+    trackDatasets,
+    includeRelatedIdentities
   ): UrlDataviewInstance[] | undefined => {
     if (!workspaceDataviewInstancesMerged) {
       return [] as UrlDataviewInstance[]
@@ -115,9 +119,15 @@ export const selectVesselProfileDataviewInstancesInjected = createSelector(
       : undefined
     const eventEndDateTime = hasCurrentEvent ? getUTCDateTime(currentVesselEvent.end) : undefined
     if (isAnyVesselLocation) {
-      const existingDataviewInstance = workspaceDataviewInstancesMerged?.find(
-        ({ id }) => vesselId && id?.includes(vesselId)
-      )
+      const existingDataviewInstance =
+        workspaceDataviewInstancesMerged?.find(({ id }) => vesselId && id?.includes(vesselId)) ||
+        (includeRelatedIdentities
+          ? findRelatedVesselDataview(
+              workspaceDataviewInstancesMerged,
+              vesselId,
+              vesselInfoData?.info
+            )
+          : undefined)
       if (!existingDataviewInstance && vesselInfoData?.identities) {
         const { trackRealTime } = getVesselTrackDatasetIds(vesselInfoData.dataset, trackDatasets)
         const vesselDatasets = {

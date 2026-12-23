@@ -5,13 +5,17 @@ import { Link } from '@tanstack/react-router'
 
 import type { Dataview, DataviewConfigVessel, EventType } from '@globalfishingwatch/api-types'
 import { VesselIdentitySourceEnum } from '@globalfishingwatch/api-types'
+import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import { getIsEncounteredVesselDataviewInstanceId } from '@globalfishingwatch/dataviews-client'
 import { Tooltip } from '@globalfishingwatch/ui-components'
 import { DEFAULT_WORKSPACE_CATEGORY } from '@platform/config/map/workspaces'
 import { ROUTE_PATHS } from '@platform/config/routes'
 import { VESSEL_PROFILE_LINK_TESTID } from '@platform/config/selectors/vessels'
 
-import { getVesselDataviewInstance } from 'features/_map/dataviews/dataviews.utils'
+import {
+  findRelatedVesselDataview,
+  getVesselDataviewInstance,
+} from 'features/_map/dataviews/dataviews.utils'
 import { selectVesselsDataviews } from 'features/_map/dataviews/selectors/dataviews.instances.selectors'
 import { selectVesselTemplateDataviews } from 'features/_map/dataviews/selectors/dataviews.static.selectors'
 import {
@@ -131,11 +135,17 @@ const VesselLink = ({
 
   if (!vesselId) return children
 
-  const dataviewInstanceToUpdateId = vesselDataviews.find(
+  const vesselTrack = vesselDataviews.find(
     (instance) =>
       (!getIsEncounteredVesselDataviewInstanceId(instance.id) && instance.id.includes(vesselId)) ||
       instance.id === dataviewId
-  )?.id
+  )
+  // A related identity is already drawn by its track, adding its own would duplicate the vessel
+  const relatedTrack =
+    !vesselTrack && String(query?.includeRelatedIdentities) !== 'false'
+      ? findRelatedVesselDataview(vesselDataviews as UrlDataviewInstance[], vesselId, datasetId)
+      : undefined
+  const dataviewInstanceToUpdateId = (vesselTrack || relatedTrack)?.id
 
   let dataviewInstances = locationQuery?.dataviewInstances || []
   if (dataviewInstanceToUpdateId || dataviewTemplateId) {
@@ -158,6 +168,14 @@ const VesselLink = ({
         }
         return instance
       })
+    } else if (relatedTrack) {
+      // The injected track isn't in the url, the profile of the related identity injects its own
+      if (!relatedTrack.injected) {
+        dataviewInstances = [
+          ...dataviewInstances,
+          { id: relatedTrack.id, config: { visible: true }, deleted: false },
+        ]
+      }
     } else {
       const vesselDataviewInstance = getVesselDataviewInstance({
         vessel: { id: vesselId, ssvid: identity?.ssvid },

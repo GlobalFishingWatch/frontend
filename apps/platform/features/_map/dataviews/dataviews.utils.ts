@@ -30,6 +30,7 @@ import {
 import type { UrlDataviewInstance } from '@globalfishingwatch/dataviews-client'
 import {
   getEncounteredVesselDataviewInstanceId,
+  getIsEncounteredVesselDataviewInstanceId,
   getVesselDataviewInstanceId,
   getVesselIdFromInstanceId,
 } from '@globalfishingwatch/dataviews-client'
@@ -132,6 +133,28 @@ export const getVesselDataview = ({
   })
   return vesselInWorkspace
 }
+
+/**
+ * Track on the map that already draws a vessel as one of its related identities.
+ *
+ * Fixes the duplicated vessel: a track groups several self reported identities but its id has only
+ * one of them, so opening the profile of another one didn't find it and added a second track.
+ * To reproduce: pin a vessel with two identities, open the profile of the identity that isn't in the
+ * id of the track, and go back to the map keeping the vessel: it is listed twice.
+ */
+export const findRelatedVesselDataview = <D extends UrlDataviewInstance>(
+  dataviews: D[] = [],
+  vesselId: string,
+  infoDatasetId?: string
+): D | undefined =>
+  dataviews.find(
+    ({ id, config, deleted }) =>
+      !deleted &&
+      !getIsEncounteredVesselDataviewInstanceId(id) &&
+      config?.relatedVesselIds?.includes(vesselId) &&
+      // The same vessel id can exist in several datasets
+      (!infoDatasetId || !config.info || config.info === infoDatasetId)
+  )
 
 export function getHasVesselProfileInstance({
   dataviews = [],
