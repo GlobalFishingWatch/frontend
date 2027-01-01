@@ -371,8 +371,8 @@ importers:
         specifier: npm:typescript@7.1.2
         version: typescript@7.1.2
       '@uiw/react-json-view':
-        specifier: 2.0.0-alpha.46
-        version: 2.0.0-alpha.46(@babel/runtime@7.29.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 2.0.0-alpha.47
+        version: 2.0.0-alpha.47(@babel/runtime@7.29.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@zumer/snapdom':
         specifier: 3.11.0
         version: 3.11.0
@@ -6447,8 +6447,8 @@ packages:
     resolution: {integrity: sha512-KZlacW7zFdcIOAcpNiV5U9fy0Tfgw7xdEc4rVyuUtQS+UR1Sn32PXuAz+AJ70Y0yzTWh62/pEEpFmWUJl6YySw==}
     engines: {node: '>=22.0.0'}
 
-  '@uiw/react-json-view@2.0.0-alpha.46':
-    resolution: {integrity: sha512-fCgbqA3iVo8IwK2M3OeOok3cepGtt60SaBSeqLzLYdgQu+TB62FBoGcJbOihNZzRNHor1WiYZDDezdoFPuKiDg==}
+  '@uiw/react-json-view@2.0.0-alpha.47':
+    resolution: {integrity: sha512-5YC1IbBfUDS6nGqTD/Tt7mHrq0knY+pKXQftYpyOJ7F99eRWkbIXAwmomFZq+OWiFtx3Tvs78tZ78djQedDHEg==}
     peerDependencies:
       '@babel/runtime': '>=7.10.0'
       react: '>=18.0.0'
@@ -18464,7 +18464,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@uiw/react-json-view@2.0.0-alpha.46(@babel/runtime@7.29.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@uiw/react-json-view@2.0.0-alpha.47(@babel/runtime@7.29.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@babel/runtime': 7.29.7
       react: 19.3.1
