@@ -81,7 +81,7 @@ jobs:
           cloudrun-service-account: ${{ inputs.cloudrun_service_account }}
 
       - name: Comment preview URL on PR
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: ${{ inputs.comment_header }}
           message: |
@@ -119,7 +119,7 @@ jobs:
             --quiet || echo "Service $SERVICE_NAME not found, skipping"
 
       - name: Remove preview comment
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: ${{ inputs.comment_header }}
           delete: true
